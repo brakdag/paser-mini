@@ -218,6 +218,7 @@ class InterfaceCommands {
       ["/paim <msg>", "Simulate AI response (Pishin AI Message)"],
       ["/join <#ch>", "Change channel and mode (#charla, #work)"],
       ["/s [file]", "Save last request payload to JSON"],
+      ["/paste", "Paste system clipboard content as user turn"],
       ["/q, /quit, /exit", "Exit application"],
     ];
 

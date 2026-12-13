@@ -5,6 +5,7 @@ import ModelCommands from "./commandHandlers/models.js";
 import ConfigCommands from "./commandHandlers/config.js";
 import FavoriteCommands from "./commandHandlers/favorites.js";
 import SessionCommands from "./commandHandlers/session.js";
+import PasteCommands from "./commandHandlers/paste.js";
 import InterfaceCommands from "./commandHandlers/interface.js";
 import AICommands from "./commandHandlers/ai.js";
 
@@ -148,6 +149,12 @@ const COMMAND_MAP = {
    * @returns {Promise<boolean>} Always true.
    */
   "/mcp": (cm, ui) => SystemCommands.handleMcp(cm, ui, ""),
+  /**
+   * @param {import("./chatManager.js").default} cm The chat manager.
+   * @param {object} ui The UI.
+   * @returns {Promise<boolean>} Always true.
+   */
+  "/paste": (cm, ui) => PasteCommands.handlePaste(cm, ui),
 };
 
 /**

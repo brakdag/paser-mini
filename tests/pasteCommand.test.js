@@ -1,0 +1,74 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import ChatManager from "../src/core/chatManager.js";
+import PasteCommands from "../src/core/commandHandlers/paste.js";
+import GeminiAdapter from "../src/infrastructure/gemini/adapter.js";
+
+function harness(t) {
+  const errors = [];
+  const messages = [];
+  const payloads = [];
+  const answers = [];
+  const configManager = {
+    get(key, fallback) { return key === "rpm_limit" ? 60000000 : fallback; },
+    save() {},
+  };
+  const ui = {
+    setBashEnabled() {},
+    setCommandHandler() {},
+    setRenderingMode() {},
+    setIdentities(_user, model) { this.model = model; },
+    displayError(message) { errors.push(message); },
+    displayInfo() {},
+    displayChatMessage(nick, message) { messages.push({ nick, message }); },
+  };
+  const assistant = new GeminiAdapter({ ui, configManager });
+  t.mock.method(assistant.client, "post", async (_url, payload) => {
+    payloads.push(structuredClone(payload));
+    const answer = answers.shift();
+    assert.equal(typeof answer, "string", "Every request needs an explicit offline response");
+    return { data: { candidates: [{ content: { parts: [{ text: answer }] } }] } };
+  });
+  const manager = new ChatManager({
+    assistant, ui, configManager, tools: {}, systemInstruction: "Test system",
+    user: { nickname: "user" },
+    model: { nickname: "agent", name: "test-model", temperature: 0.7 },
+  });
+  assistant.startChat(manager.model.name, manager.systemInstruction);
+  return { manager, errors, messages, payloads, answers };
+}
+
+test("/paste reads clipboard and sends it as a user turn", async (t) => {
+  const h = harness(t);
+  h.answers.push("Acknowledged");
+  const fakeExecutor = async () => ({ stdout: "Hello from clipboard" });
+
+  await PasteCommands.handlePaste(h.manager, h.manager.ui, fakeExecutor);
+
+  assert.equal(h.messages.length, 2);
+  assert.equal(h.messages[0].message, "Hello from clipboard");
+  assert.equal(h.payloads.length, 1);
+  assert.match(JSON.stringify(h.payloads[0]), /Hello from clipboard/);
+});
+
+test("/paste handles empty clipboard gracefully", async (t) => {
+  const h = harness(t);
+  const fakeExecutor = async () => ({ stdout: "   " });
+
+  await PasteCommands.handlePaste(h.manager, h.manager.ui, fakeExecutor);
+
+  assert.equal(h.errors.length, 1);
+  assert.match(h.errors[0], /Clipboard is empty/);
+  assert.equal(h.payloads.length, 0);
+});
+
+test("/paste handles clipboard execution errors gracefully", async (t) => {
+  const h = harness(t);
+  const fakeExecutor = async () => { throw new Error("xclip not found"); };
+
+  await PasteCommands.handlePaste(h.manager, h.manager.ui, fakeExecutor);
+
+  assert.equal(h.errors.length, 1);
+  assert.match(h.errors[0], /Error reading clipboard: xclip not found/);
+  assert.equal(h.payloads.length, 0);
+});
