@@ -105,6 +105,9 @@ class GeminiAdapter extends BaseAdapter {
         top_p: 0.95,
         top_k: 64,
         maxOutputTokens: this.getMaxOutputTokens(),
+        thinkingConfig: {
+          thinkingLevel: "high", // O "low", "medium", "xhigh" según prefieras
+        },
       },
     };
 

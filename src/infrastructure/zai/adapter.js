@@ -198,7 +198,7 @@ class ZaiAdapter extends BaseAdapter {
       thinking: {
         type: "enabled",
       },
-      reasoning_effort: "max",
+      reasoning_effort: "low",
       max_tokens: MAX_TOKENS,
       stream: false,
     };

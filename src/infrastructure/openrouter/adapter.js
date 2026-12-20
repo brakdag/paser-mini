@@ -216,7 +216,7 @@ class OpenRouterAdapter extends BaseAdapter {
       model: this.currentModel,
       messages: payloadMessages,
       temperature: this.temperature,
-      reasoning: { effort: "max" },
+      reasoning: { effort: "medium" },
       max_tokens: parseInt(this.configManager.get("max_tokens", 4096), 10),
     };
   }

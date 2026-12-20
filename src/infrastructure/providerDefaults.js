@@ -14,7 +14,6 @@ const DEFAULT_MODELS = Object.freeze({
   COHERE: "command-r-plus",
   CLOUDFLARE: "@cf/meta/llama-3.1-8b-instruct",
   ZAI: "glm-4.7-flash",
-  POOLSIDE: "poolside/laguna-s-2.1",
 });
 
 export default DEFAULT_MODELS;
