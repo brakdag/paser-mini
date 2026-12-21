@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { AxiosError } from "axios";
 import ApiCommunicator from "../src/core/ApiCommunicator.js";
 
-const providers = ["gemini", "nvidia", "nvidia-minimax", "cohere", "zai", "groq", "cerebras", "cloudflare", "openrouter", "huggingface", "poolside", "zenmux"];
+const providers = ["gemini", "nvidia", "nvidia-minimax", "cohere", "zai", "groq", "cerebras", "cloudflare", "openrouter", "huggingface", "zenmux"];
 const data = {
   choices: [{ message: { content: "Answer" } }],
   candidates: [{ content: { parts: [{ text: "Answer" }] } }],

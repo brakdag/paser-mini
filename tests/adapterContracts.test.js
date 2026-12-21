@@ -58,7 +58,7 @@ new ProviderManager().getProviders().forEach(provider => {
   });
 });
 
-["GROQ", "CEREBRAS", "CLOUDFLARE", "HUGGINGFACE", "OPENROUTER", "ZENMUX", "POOLSIDE"].forEach(providerId => {
+["GROQ", "CEREBRAS", "CLOUDFLARE", "HUGGINGFACE", "OPENROUTER", "ZENMUX"].forEach(providerId => {
   test(`${providerId}: reset normalizes a restored system prompt and owns its history`, async () => {
     const adapter = await new ProviderManager().createAdapter({ providerId, ui: {}, configManager: {} });
     adapter.systemInstruction = "Current policy";

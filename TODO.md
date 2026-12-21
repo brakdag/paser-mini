@@ -2,7 +2,7 @@
 
 ## Tareas pendientes
 
-- [ ] **P01 · P1 · Comando `/paste` para enviar el contenido del portapapeles como un turno de usuario.**
+- [x] **P01 · P1 · Comando `/paste` para enviar el contenido del portapapeles como un turno de usuario.**
   - Alcance: agregar el comando `/paste` que lea el contenido del portapapeles del sistema e inyecte dicho contenido como un único mensaje de usuario.
   - Criterios: comando registrado, lectura limpia del portapapeles, envío como turno de usuario, manejo de errores y tests pasando.
 

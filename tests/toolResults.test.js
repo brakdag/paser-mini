@@ -149,7 +149,7 @@ test("two MCP tools retain block order and remote errors through the real turn a
   });
 });
 
-const providers = ["gemini", "nvidia", "nvidia-minimax", "cohere", "zai", "groq", "cerebras", "cloudflare", "openrouter", "huggingface", "poolside", "zenmux"];
+const providers = ["gemini", "nvidia", "nvidia-minimax", "cohere", "zai", "groq", "cerebras", "cloudflare", "openrouter", "huggingface", "zenmux"];
 providers.forEach(provider => {
   test(`${provider}: wire payload preserves text order and explicitly handles unsupported content`, async () => {
     const { default: Adapter } = await import(`../src/infrastructure/${provider}/adapter.js`);

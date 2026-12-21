@@ -4,6 +4,11 @@ import ChatManager from "../src/core/chatManager.js";
 import PasteCommands from "../src/core/commandHandlers/paste.js";
 import GeminiAdapter from "../src/infrastructure/gemini/adapter.js";
 
+/**
+ * Creates a test harness for the chat manager and assistant.
+ * @param {object} t - Test context.
+ * @returns {object} Test harness utilities.
+ */
 function harness(t) {
   const errors = [];
   const messages = [];
@@ -12,6 +17,7 @@ function harness(t) {
   const configManager = {
     get(key, fallback) { return key === "rpm_limit" ? 60000000 : fallback; },
     save() {},
+    setTemporary() {},
   };
   const ui = {
     setBashEnabled() {},
@@ -41,6 +47,10 @@ function harness(t) {
 test("/paste reads clipboard and sends it as a user turn", async (t) => {
   const h = harness(t);
   h.answers.push("Acknowledged");
+  /**
+   * Simulates clipboard command execution returning text.
+   * @returns {Promise<{stdout: string}>} Simulated command output.
+   */
   const fakeExecutor = async () => ({ stdout: "Hello from clipboard" });
 
   await PasteCommands.handlePaste(h.manager, h.manager.ui, fakeExecutor);
@@ -53,6 +63,10 @@ test("/paste reads clipboard and sends it as a user turn", async (t) => {
 
 test("/paste handles empty clipboard gracefully", async (t) => {
   const h = harness(t);
+  /**
+   * Simulates clipboard command execution returning empty text.
+   * @returns {Promise<{stdout: string}>} Simulated command output.
+   */
   const fakeExecutor = async () => ({ stdout: "   " });
 
   await PasteCommands.handlePaste(h.manager, h.manager.ui, fakeExecutor);
@@ -64,6 +78,10 @@ test("/paste handles empty clipboard gracefully", async (t) => {
 
 test("/paste handles clipboard execution errors gracefully", async (t) => {
   const h = harness(t);
+  /**
+   * Simulates clipboard command execution failing.
+   * @returns {Promise<never>} Simulated command failure.
+   */
   const fakeExecutor = async () => { throw new Error("xclip not found"); };
 
   await PasteCommands.handlePaste(h.manager, h.manager.ui, fakeExecutor);

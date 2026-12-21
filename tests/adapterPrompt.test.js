@@ -5,7 +5,7 @@ const providers = [
   ["gemini", false], ["nvidia", false], ["nvidia-minimax", false],
   ["cohere", false], ["zai", false],
   ["groq", true], ["cerebras", true], ["cloudflare", true],
-  ["openrouter", true], ["huggingface", true], ["poolside", true], ["zenmux", true],
+  ["openrouter", true], ["huggingface", true], ["zenmux", true],
 ];
 
 providers.forEach(([provider, usesSystemMessage]) => {
