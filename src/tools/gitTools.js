@@ -61,7 +61,7 @@ export default class GitTools {
       const child = execFile(
         this.#executable,
         [...this.#executableArgs, ...args],
-        { cwd: this.#cwd, timeout: this.#timeoutMs, maxBuffer: 10 * 1024 * 1024 },
+        { cwd: this.#cwd, timeout: this.#timeoutMs, maxBuffer: 10 * 1024 * 1024, env: { ...process.env, LC_ALL: "C" } },
         (error, stdout, stderr) => {
           commandComplete = true;
           clearTimeout(stdinErrorTimer);
