@@ -8,6 +8,93 @@ import mcpManager from "../infrastructure/McpManager.js";
 import logger from "./logger.js";
 
 const APP_ROOT = fileURLToPath(new URL("../../", import.meta.url));
+const DEFAULT_STAFF_PATH = ".paser-mini/staff/default.log";
+
+/**
+ * Keeps built-in tools named in the list, plus every MCP tool.
+ * @param {object} availableTools - Built-in and MCP tools.
+ * @param {string[]} names - Built-in tool names to keep.
+ * @returns {object} Filtered tools.
+ */
+function selectTools(availableTools, names) {
+  return Object.fromEntries(
+    Object.entries(availableTools).filter(([name]) => names.includes(name) || name.startsWith("mcp_")),
+  );
+}
+
+/**
+ * Applies a TOOLS_AVAILABLE list found in an instruction file, keeping all tools if it cannot be parsed.
+ * @param {string} injection - Instruction file text.
+ * @param {string} injectionFile - Instruction file path, used in warnings.
+ * @param {object} availableTools - Built-in and MCP tools.
+ * @returns {object} Allowed tools.
+ */
+function toolsForInjection(injection, injectionFile, availableTools) {
+  const toolsMatch = injection.match(/TOOLS_AVAILABLE\s*=\s*(\[.*?\])/s);
+  if (toolsMatch) {
+    try {
+      return selectTools(availableTools, JSON.parse(toolsMatch[1]));
+    } catch (e) {
+      logger.warn(`Could not parse TOOLS_AVAILABLE array in ${injectionFile}: ${e.message}`);
+    }
+  }
+  return { ...availableTools };
+}
+
+/**
+ * Reads the instruction file or inline injection and derives the tools it allows.
+ * @param {object} options - The parsed CLI options.
+ * @param {string | null} injectionFile - Instruction file in use, if any.
+ * @param {object} availableTools - Built-in and MCP tools.
+ * @returns {Promise<{injection: string, filteredTools: object}>} Injected text and allowed tools.
+ */
+async function readInjection(options, injectionFile, availableTools) {
+  if (options.injectSystemInstruction) {
+    return { injection: options.injectSystemInstruction, filteredTools: { ...availableTools } };
+  }
+  if (!injectionFile) {
+    return { injection: "", filteredTools: { ...availableTools } };
+  }
+  const injection = await fsp.readFile(injectionFile, "utf8");
+  return { injection, filteredTools: toolsForInjection(injection, injectionFile, availableTools) };
+}
+
+/**
+ * Wraps the base instruction with the injected role and today's date.
+ * @param {string} injection - Injected role text, empty when absent.
+ * @param {string} baseInstr - Base operational instruction.
+ * @returns {string} Final system instruction.
+ */
+function composeInstruction(injection, baseInstr) {
+  return injection
+    ? `PERSON AND ROLE:\n${injection}\n\nCORE OPERATIONAL PROTOCOLS:\n${baseInstr}\n\n DATE:${new Date().toDateString()}`
+    : baseInstr;
+}
+
+/**
+ * Builds the startup cache record in its persisted key order.
+ * @param {object} fingerprint - Fingerprint from _fingerprint.
+ * @param {object} options - The parsed CLI options.
+ * @param {object} filteredTools - Tools exposed to the model.
+ * @param {string} systemInstruction - Final system instruction.
+ * @returns {object} Cache record.
+ */
+function buildCacheRecord(fingerprint, options, filteredTools, systemInstruction) {
+  return {
+    date: fingerprint.date,
+    catalogKey: fingerprint.catalogKey,
+    hashes: fingerprint.hashes,
+    dependencies: fingerprint.dependencies,
+    mtimes: fingerprint.mtimes,
+    options: {
+      pureMode: false,
+      injectSystemInstruction: options.injectSystemInstruction,
+      systemInstruction: options.systemInstruction,
+    },
+    filteredToolNames: Object.keys(filteredTools),
+    systemInstruction,
+  };
+}
 
 /**
  * SystemPromptManager handles the construction of the system prompt,
@@ -76,14 +163,47 @@ export class SystemPromptManager {
 
     // --- MCP Integration ---
     await mcpManager.initialize();
-    const mcpTools = mcpManager.getTools();
-    const availableTools = { ...AVAILABLE_TOOLS, ...mcpTools };
+    const availableTools = { ...AVAILABLE_TOOLS, ...mcpManager.getTools() };
     const mcpSchemas = mcpManager.getSchemas();
     // -----------------------
 
-    const defaultPath = ".paser-mini/staff/default.log";
-    const injectionFile = options.fileSystemInstruction || ((await this._exists(defaultPath)) ? defaultPath : null);
+    const injectionFile =
+      options.fileSystemInstruction || ((await this._exists(DEFAULT_STAFF_PATH)) ? DEFAULT_STAFF_PATH : null);
+    const fingerprint = await this._fingerprint(injectionFile, availableTools, mcpSchemas);
 
+    const cacheData = this._forceRebuild ? null : await this._readValidCache(fingerprint, options);
+    if (cacheData) {
+      this._pendingCache = null;
+      return {
+        systemInstruction: cacheData.systemInstruction,
+        filteredTools: selectTools(availableTools, cacheData.filteredToolNames),
+        pureMode: false,
+      };
+    }
+
+    const { injection, filteredTools } = await readInjection(options, injectionFile, availableTools);
+    const baseInstr = options.systemInstruction ?? generateSystemInstruction(Object.keys(filteredTools), mcpSchemas);
+    const finalInstruction = composeInstruction(injection, baseInstr);
+
+    this._pendingCache = buildCacheRecord(fingerprint, options, filteredTools, finalInstruction);
+    this._forceRebuild = false;
+
+    return {
+      systemInstruction: finalInstruction,
+      filteredTools,
+      pureMode: false,
+    };
+  }
+
+  /**
+   * Collects the dependency paths, hashes, modification times and catalogue key that validate the cache.
+   * @param {string | null} injectionFile - Instruction file in use, if any.
+   * @param {object} availableTools - Built-in and MCP tools.
+   * @param {object} mcpSchemas - MCP tool schemas.
+   * @returns {Promise<{date: string, catalogKey: string, hashes: Array<string | null>, dependencies: string[], mtimes: number[]}>} Cache fingerprint.
+   * @private
+   */
+  async _fingerprint(injectionFile, availableTools, mcpSchemas) {
     const dependencies = [
       path.join(APP_ROOT, "src/infrastructure/toolDefinitions.js"),
       path.join(APP_ROOT, "src/core/schemas.js"),
@@ -93,7 +213,7 @@ export class SystemPromptManager {
     ];
 
     const dependencyPaths = dependencies.map((file) => path.resolve(file));
-    const currentMtimes = await this._getMtimes(dependencyPaths);
+    const mtimes = await this._getMtimes(dependencyPaths);
     const hashes = await Promise.all(
       dependencyPaths.map(async (file) => {
         try {
@@ -106,92 +226,37 @@ export class SystemPromptManager {
       }),
     );
     const catalogKey = JSON.stringify({ names: Object.keys(availableTools).sort(), schemas: mcpSchemas });
-    const date = new Date().toDateString();
+    return { date: new Date().toDateString(), catalogKey, hashes, dependencies: dependencyPaths, mtimes };
+  }
 
-    if (!this._forceRebuild) {
-      try {
-        const cacheData = JSON.parse(await fsp.readFile(this.cacheFile, "utf8"));
-        const isCacheValid =
-          cacheData.date === date &&
-          cacheData.catalogKey === catalogKey &&
-          JSON.stringify(cacheData.hashes) === JSON.stringify(hashes) &&
-          JSON.stringify(cacheData.dependencies) === JSON.stringify(dependencyPaths) &&
-          dependencyPaths.every((_, i) => cacheData.mtimes[i] === currentMtimes[i]);
+  /**
+   * Reads the startup cache and returns it only when every dependency and option still matches.
+   * @param {object} fingerprint - Current fingerprint from _fingerprint.
+   * @param {object} options - Current CLI options.
+   * @returns {Promise<object | null>} The cached record, or null when it cannot be used.
+   * @private
+   */
+  async _readValidCache(fingerprint, options) {
+    try {
+      const cacheData = JSON.parse(await fsp.readFile(this.cacheFile, "utf8"));
+      const isCacheValid =
+        Array.isArray(cacheData.filteredToolNames) &&
+        cacheData.date === fingerprint.date &&
+        cacheData.catalogKey === fingerprint.catalogKey &&
+        JSON.stringify(cacheData.hashes) === JSON.stringify(fingerprint.hashes) &&
+        JSON.stringify(cacheData.dependencies) === JSON.stringify(fingerprint.dependencies) &&
+        fingerprint.dependencies.every((_, i) => cacheData.mtimes[i] === fingerprint.mtimes[i]);
 
-        const optionsMatch =
-          cacheData.options.pureMode === false &&
-          cacheData.options.injectSystemInstruction === options.injectSystemInstruction &&
-          cacheData.options.systemInstruction === options.systemInstruction;
+      const optionsMatch =
+        cacheData.options.pureMode === false &&
+        cacheData.options.injectSystemInstruction === options.injectSystemInstruction &&
+        cacheData.options.systemInstruction === options.systemInstruction;
 
-        if (isCacheValid && optionsMatch) {
-          const filteredTools = Object.fromEntries(
-            Object.entries(availableTools).filter(
-              ([name]) => cacheData.filteredToolNames.includes(name) || name.startsWith("mcp_"),
-            ),
-          );
-
-          this._pendingCache = null;
-
-          return {
-            systemInstruction: cacheData.systemInstruction,
-            filteredTools,
-            pureMode: false,
-          };
-        }
-      } catch (err) {
-        logger.warn(`Cache read failed, rebuilding: ${err.message}`);
-      }
+      return isCacheValid && optionsMatch ? cacheData : null;
+    } catch (err) {
+      logger.warn(`Cache read failed, rebuilding: ${err.message}`);
+      return null;
     }
-
-    let injection = "";
-    let filteredTools = { ...availableTools };
-
-    if (options.injectSystemInstruction) {
-      injection = options.injectSystemInstruction;
-    } else if (injectionFile) {
-      injection = await fsp.readFile(injectionFile, "utf8");
-
-      const toolsMatch = injection.match(/TOOLS_AVAILABLE\s*=\s*(\[.*?\])/s);
-      if (toolsMatch) {
-        try {
-          const availableList = JSON.parse(toolsMatch[1]);
-          filteredTools = Object.fromEntries(
-            Object.entries(availableTools).filter(([name]) => availableList.includes(name) || name.startsWith("mcp_")),
-          );
-        } catch (e) {
-          logger.warn(`Could not parse TOOLS_AVAILABLE array in ${injectionFile}: ${e.message}`);
-        }
-      }
-    }
-
-    const baseInstr = options.systemInstruction ?? generateSystemInstruction(Object.keys(filteredTools), mcpSchemas);
-
-    const finalInstruction = injection
-      ? `PERSON AND ROLE:\n${injection}\n\nCORE OPERATIONAL PROTOCOLS:\n${baseInstr}\n\n DATE:${new Date().toDateString()}`
-      : baseInstr;
-
-    this._pendingCache = {
-      date,
-      catalogKey,
-      hashes,
-      dependencies: dependencyPaths,
-      mtimes: currentMtimes,
-      options: {
-        pureMode: false,
-        injectSystemInstruction: options.injectSystemInstruction,
-        systemInstruction: options.systemInstruction,
-      },
-      filteredToolNames: Object.keys(filteredTools),
-      systemInstruction: finalInstruction,
-    };
-
-    this._forceRebuild = false;
-
-    return {
-      systemInstruction: finalInstruction,
-      filteredTools,
-      pureMode: false,
-    };
   }
 
   /**
