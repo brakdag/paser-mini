@@ -25,7 +25,7 @@ Origen: [Diagnóstico.md](Diagnóstico.md), donde está el detalle de cada halla
 - [x] **D01 · Fuga de la API key de Gemini.** La clave viaja en la cabecera `x-goog-api-key` y los errores fatales ya no imprimen la petición (`src/utils/describeError.js`).
 - [x] **D02 · Aviso de recorte en `glob` y `grep`.** Se mantiene el máximo de 10 resultados; el modelo recibe un aviso cuando hay más o la búsqueda se detuvo.
 - [x] **D03 · Modelo predeterminado de Groq.** Ahora es `openai/gpt-oss-20b`, con `openai/gpt-oss-120b` como respaldo.
-- [x] **D04 · CI.** Solo Node 26 y compilación de `node-pty`. Falta confirmar el resultado en GitHub tras el próximo push.
+- [x] **D04 · CI.** Solo Node 26 y compilación de `node-pty`. Confirmado en verde en GitHub Actions el 2026-12-23.
 - [x] **D05 · Adaptadores unificados.** Nueve proveedores heredan de `OpenAICompatibleAdapter`; Gemini y Cohere usan protocolos propios.
 - [x] **D06 · `ChatManager` dividido.** Salieron `chatLoop.js`, `assistantStartup.js`, `turnCheckpoint.js` y `contextUsage.js`.
 - [x] **C01 · Ejecutar comandos de consola del usuario con `!`.** `! ls -la` (o `!ls -la`) reemplaza a `/run ls -la` como forma principal, siguiendo el estándar de Claude Code. `/run` se conserva como alias.
