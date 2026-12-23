@@ -1,4 +1,4 @@
-import { UserInterruptException } from "./exceptions.js";
+import { UserInterruptException } from "../shared/exceptions.js";
 
 /**
  * Handles communication with the API, including cancellation.

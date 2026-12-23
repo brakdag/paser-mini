@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import validator from "../src/core/schemaRegistry.js";
+import validator from "../src/infrastructure/schemaRegistry.js";
 import SmartToolParser from "../src/core/smartParser.js";
 import { createTools, generateSystemInstruction } from "../src/infrastructure/registry.js";
 import ExecutionEngine from "../src/core/executionEngine.js";

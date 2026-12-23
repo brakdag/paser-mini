@@ -4,7 +4,7 @@ import fs from "fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
 import PathValidator from "../utils/pathValidator.js";
-import { registerSchemas } from "../core/schemaRegistry.js";
+import { registerSchemas } from "../infrastructure/schemaRegistry.js";
 
 const EXEC_TIMEOUT_MS = 60000;
 const require = createRequire(import.meta.url);

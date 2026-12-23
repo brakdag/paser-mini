@@ -22,6 +22,15 @@ The "Hands". A minimalist, schema-driven toolset.
 - **Dynamic Loading**: Tools are loaded dynamically and exposed via central schemas (Zod).
 - **Surgicality**: Each tool is designed to perform the smallest possible change to minimize token consumption.
 
+### 🧱 Shared Modules (`src/shared/`)
+
+Logging, configuration storage, errors and tool schemas used by every layer. Dependencies
+point in one direction, enforced by ESLint (`eslint.limits.js`):
+
+`core` → `infrastructure`, `tools` → `shared`, `utils`, `formats`
+
+Infrastructure and tools never import `core`, and shared modules never import the layers that use them.
+
 ### 🛡️ Containment & Security Strategy
 
 Containment depends on the tool; the application as a whole is not sandboxed:

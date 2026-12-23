@@ -1,9 +1,9 @@
 import axios from "axios";
-import { ApiError } from "../../core/exceptions.js";
+import { ApiError } from "../../shared/exceptions.js";
 import DEFAULT_MODELS from "../providerDefaults.js";
 import { contentBlocks } from "../contentBlocks.js";
 import BaseAdapter from "../baseAdapter.js";
-import logger from "../../core/logger.js";
+import logger from "../../shared/logger.js";
 import IRCFormatter from "../../utils/ircFormatter.js";
 import RetryHandler from "../../utils/retryHandler.js";
 import { normalizeRole, normalizeContent } from "../historyNormalizer.js";
@@ -235,7 +235,7 @@ class CohereAdapter extends BaseAdapter {
 
   /**
    * Formats an API error into a standardized Error object.
-   * @param {import("../../core/exceptions/ApiError.js").TransportError} error - The caught error object.
+   * @param {import("../../shared/exceptions/ApiError.js").TransportError} error - The caught error object.
    * @private
    * @returns {Error} A formatted Error object with name "APIError".
    */

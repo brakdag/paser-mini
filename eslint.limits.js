@@ -1,6 +1,20 @@
 /** Size limits for every function in src and scripts. */
 const LIMITS = { complexity: 12, lines: 50, depth: 4, params: 4 };
 
+/** Dependencies point downwards: core, then infrastructure and tools, then shared, utils and formats. */
+const LAYERS = [
+  {
+    target: ["./src/infrastructure", "./src/tools"],
+    from: "./src/core",
+    message: "Infrastructure and tools must not depend on core; move common code to src/shared.",
+  },
+  {
+    target: ["./src/shared", "./src/utils", "./src/formats"],
+    from: ["./src/core", "./src/infrastructure", "./src/tools"],
+    message: "Shared code must not depend on the layers that use it.",
+  },
+];
+
 /**
  * Files that exceeded the limits when they were introduced, with their worst value.
  * Lower or delete entries after simplifying a file; never raise them or add new ones.
@@ -51,6 +65,13 @@ const rules = ({ complexity, lines, depth, params }) => ({
 });
 
 export default [
-  { files: ["src/**/*.js", "scripts/**/*.js"], rules: { ...rules(LIMITS), "import-x/no-cycle": "error" } },
+  {
+    files: ["src/**/*.js", "scripts/**/*.js"],
+    rules: {
+      ...rules(LIMITS),
+      "import-x/no-cycle": "error",
+      "import-x/no-restricted-paths": ["error", { zones: LAYERS }],
+    },
+  },
   ...Object.entries(DEBT).map(([file, worst]) => ({ files: [file], rules: rules({ ...LIMITS, ...worst }) })),
 ];

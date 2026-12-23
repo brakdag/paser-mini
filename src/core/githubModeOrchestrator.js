@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import GithubTools from "../tools/githubTools.js";
 import GitHubUI from "./githubUI.js";
-import ConfigManager from "./configManager.js";
+import ConfigManager from "../shared/configManager.js";
 import createSession from "./sessionFactory.js";
 
 const TRUSTED_ASSOCIATIONS = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);

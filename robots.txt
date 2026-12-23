@@ -27,7 +27,7 @@ Allow: /src/core/executionEngine.js
 # [PRIORITY: MEDIUM] - Tool definitions and supporting docs
 Allow: /docs/
 Allow: /src/tools/
-Allow: /src/core/schemas/
+Allow: /src/shared/schemas.js
 
 # [PRIORITY: LOW] - Implementation details and config
 Allow: /src/

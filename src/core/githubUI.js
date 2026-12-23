@@ -1,5 +1,5 @@
 import GithubTools from "../tools/githubTools.js";
-import logger from "./logger.js";
+import logger from "../shared/logger.js";
 
 /**
  * Provides a UI implementation for interacting with GitHub issues, acting as a bridge

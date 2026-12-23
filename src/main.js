@@ -6,11 +6,11 @@ import PipelineUI from "./core/pipelineUI.js";
 import readPipelineInput from "./core/pipeline.js";
 import TerminalUI from "./core/terminalUI.js";
 import createSession from "./core/sessionFactory.js";
-import ConfigManager from "./core/configManager.js";
+import ConfigManager from "./shared/configManager.js";
 import promptManager from "./core/systemPromptManager.js";
 import mcpManager from "./infrastructure/McpManager.js";
 import { shutdownTools } from "./infrastructure/registry.js";
-import logger from "./core/logger.js";
+import logger from "./shared/logger.js";
 import ApplicationLifecycle, { runProcess } from "./core/applicationLifecycle.js";
 
 /**

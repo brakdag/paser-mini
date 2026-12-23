@@ -2,11 +2,13 @@
 
 ## Tareas pendientes
 
-Origen: [Diagnóstico.md](Diagnóstico.md), donde está el detalle de cada hallazgo.
+Las tareas D01 a D19 del [Diagnóstico.md](Diagnóstico.md) están terminadas. Quedan detalles menores:
 
-### Siguientes
-
-- [ ] **D11 · Separar las capas (M4).** Mover `logger`, `exceptions`, `configManager` y `schemas` fuera de `core`.
+- [ ] **D20 · Nombres de archivo.** Conviven `TerminalRenderer.js` y `terminalUI.js`; elegir una convención.
+- [ ] **D21 · Actualización automática de dependencias.** Dependabot o Renovate, y `npm audit` en la CI.
+- [ ] **D22 · Contenido ajeno al código.** Decidir si `qms/` y la copia de la norma ISO 9001 deben estar en el repositorio, y revisar sus derechos.
+- [ ] **D23 · Versiones.** Etiquetar las versiones en Git; hoy no hay ninguna etiqueta.
+- [ ] **D24 · Excepciones de tamaño.** Reducir las de `eslint.limits.js` al tocar cada archivo.
 
 ## Completadas sin archivar
 
@@ -28,6 +30,7 @@ Origen: [Diagnóstico.md](Diagnóstico.md), donde está el detalle de cada halla
 - [x] **D12 · Deuda de tipos de `src/`.** Quedó en 0 con una clase `ApiError` común. Las 104 entradas restantes son de pruebas.
 - [x] **D09 · Funciones más complejas divididas.** `webTools`, `McpManager`, `systemPromptManager`, `inspectTools` y `smartParser` cumplen los límites generales.
 - [x] **D10 · Registro único de comandos.** `src/core/commandRegistry.js` define ejecución, `/help` y nombres reservados. También corrige que un mensaje como `constructor` se tomara por un comando.
+- [x] **D11 · Capas separadas.** Lo común vive en `src/shared/`; infraestructura y herramientas ya no importan el núcleo, y ESLint lo impide. Los errores `Gemini*` pasaron a `Model*`.
 - [x] **C01 · Ejecutar comandos de consola del usuario con `!`.** `! ls -la` (o `!ls -la`) reemplaza a `/run ls -la` como forma principal, siguiendo el estándar de Claude Code. `/run` se conserva como alias.
 
 ## Historial

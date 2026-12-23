@@ -1,6 +1,6 @@
-import SchemaValidator from "./schemaValidator.js";
-import TOOL_DEFINITIONS from "../infrastructure/toolDefinitions.js";
-import logger from "./logger.js";
+import SchemaValidator from "../shared/schemaValidator.js";
+import TOOL_DEFINITIONS from "./toolDefinitions.js";
+import logger from "../shared/logger.js";
 
 const validator = new SchemaValidator();
 

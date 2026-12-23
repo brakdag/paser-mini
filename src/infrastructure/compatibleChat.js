@@ -1,6 +1,6 @@
 import { addAbortSignal } from "node:stream";
 import readChatStream from "./chatStream.js";
-import { ApiError } from "../core/exceptions.js";
+import { ApiError } from "../shared/exceptions.js";
 
 /**
  * Preserves cancellation and HTTP metadata used by the common retry policy.

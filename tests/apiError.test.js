@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ApiError } from "../src/core/exceptions.js";
+import { ApiError } from "../src/shared/exceptions.js";
 
 test("ApiError keeps the APIError name and only defines the optional fields it was given", () => {
   const response = { status: 429, data: { message: "slow down" } };

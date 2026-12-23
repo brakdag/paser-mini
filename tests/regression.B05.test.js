@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import ConfigManager from "../src/core/configManager.js";
+import ConfigManager from "../src/shared/configManager.js";
 import UtilTools from "../src/tools/utilTools.js";
 
 test("B05 the agent nickname survives later saves by the same session", async (t) => {

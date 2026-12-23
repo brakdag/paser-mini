@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { generateSystemInstruction, AVAILABLE_TOOLS } from "../infrastructure/registry.js";
 import mcpManager from "../infrastructure/McpManager.js";
-import logger from "./logger.js";
+import logger from "../shared/logger.js";
 
 const APP_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const DEFAULT_STAFF_PATH = ".paser-mini/staff/default.log";
@@ -206,7 +206,7 @@ export class SystemPromptManager {
   async _fingerprint(injectionFile, availableTools, mcpSchemas) {
     const dependencies = [
       path.join(APP_ROOT, "src/infrastructure/toolDefinitions.js"),
-      path.join(APP_ROOT, "src/core/schemas.js"),
+      path.join(APP_ROOT, "src/shared/schemas.js"),
       path.join(APP_ROOT, "src/infrastructure/system_instruction.json"),
       path.join(".paser-mini", "config", "mcp.json"),
       ...(injectionFile ? [injectionFile] : []),

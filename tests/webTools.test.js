@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import WebTools from "../src/tools/webTools.js";
-import ConfigManager from "../src/core/configManager.js";
+import ConfigManager from "../src/shared/configManager.js";
 
 let tempDir;
 

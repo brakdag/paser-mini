@@ -6,7 +6,7 @@ import path from "node:path";
 import ChatManager from "../src/core/chatManager.js";
 import SessionCommands from "../src/core/commandHandlers/session.js";
 import GeminiAdapter from "../src/infrastructure/gemini/adapter.js";
-import { UserInterruptException } from "../src/core/exceptions.js";
+import { UserInterruptException } from "../src/shared/exceptions.js";
 import promptManager, { SystemPromptManager } from "../src/core/systemPromptManager.js";
 import mcpManager from "../src/infrastructure/McpManager.js";
 import { SystemTools } from "../src/tools/systemTools.js";

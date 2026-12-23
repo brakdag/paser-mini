@@ -1,4 +1,4 @@
-import SCHEMAS, { BINARY_FIELDS } from "../core/schemas.js";
+import SCHEMAS, { BINARY_FIELDS } from "../shared/schemas.js";
 
 /**
  * Adapts the public flat binary signature to the implementation options object.

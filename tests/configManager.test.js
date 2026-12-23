@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import ConfigManager from "../src/core/configManager.js";
+import ConfigManager from "../src/shared/configManager.js";
 
 /**
  * Creates isolated global and project configuration directories.

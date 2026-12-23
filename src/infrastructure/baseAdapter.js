@@ -4,11 +4,11 @@ import { providerContent } from "./contentBlocks.js";
 import IRCFormat from "../formats/IRCFormat.js";
 import CleanFormat from "../formats/CleanFormat.js";
 import FountainFormat from "../formats/FountainFormat.js";
-import logger from "../core/logger.js";
+import logger from "../shared/logger.js";
 import IRCFormatter from "../utils/ircFormatter.js";
 import RequestBudget from "../utils/requestBudget.js";
 import { contextSettings, estimateContextTokens, planContext } from "./contextBudget.js";
-import { MissingCredentialError } from "../core/exceptions.js";
+import { MissingCredentialError } from "../shared/exceptions.js";
 
 const PROBE_TIMEOUT_MS = 15000;
 /** Rejections that retrying cannot fix: invalid, forbidden, missing, unsupported or retired models. */

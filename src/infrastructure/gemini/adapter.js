@@ -2,16 +2,16 @@ import axios from "axios";
 import { normalizeRole } from "../historyNormalizer.js";
 import DEFAULT_MODELS from "../providerDefaults.js";
 import { contentBlocks, describeBlock } from "../contentBlocks.js";
-import logger from "../../core/logger.js";
+import logger from "../../shared/logger.js";
 import BaseAdapter from "../baseAdapter.js";
 import IRCFormatter from "../../utils/ircFormatter.js";
 import RetryHandler from "../../utils/retryHandler.js";
 import {
-  GeminiSafetyError,
-  GeminiEmptyResponseError,
+  ModelSafetyError,
+  ModelEmptyResponseError,
   UserInterruptException,
   ApiError,
-} from "../../core/exceptions.js";
+} from "../../shared/exceptions.js";
 
 const BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 
@@ -236,22 +236,22 @@ class GeminiAdapter extends BaseAdapter {
    * @private
    * @param {object} data - The raw response data from the API.
    * @returns {string} The filtered response text.
-   * @throws {GeminiEmptyResponseError|GeminiSafetyError} If the response is invalid or blocked.
+   * @throws {ModelEmptyResponseError|ModelSafetyError} If the response is invalid or blocked.
    */
   _processApiResponse(data) {
     const { candidates } = data;
     if (!candidates || candidates.length === 0) {
-      throw new GeminiEmptyResponseError("No response candidates returned (possible safety block).");
+      throw new ModelEmptyResponseError("No response candidates returned (possible safety block).");
     }
 
     const candidate = candidates[0];
     if (candidate.finishReason === "SAFETY") {
-      throw new GeminiSafetyError("Response blocked by safety filters.");
+      throw new ModelSafetyError("Response blocked by safety filters.");
     }
 
     const { content } = candidate;
     if (!content || !content.parts || content.parts.length === 0) {
-      throw new GeminiEmptyResponseError("No content parts returned.");
+      throw new ModelEmptyResponseError("No content parts returned.");
     }
 
     let textContent = content.parts.map((p) => p.text).join("");
@@ -262,21 +262,21 @@ class GeminiAdapter extends BaseAdapter {
       return textContent;
     }
 
-    throw new GeminiEmptyResponseError("Empty response");
+    throw new ModelEmptyResponseError("Empty response");
   }
 
   /**
    * Preserves domain/interruption errors and wraps transport errors with their cause.
    * @private
-   * @param {import("../../core/exceptions/ApiError.js").TransportError} error - The original error.
+   * @param {import("../../shared/exceptions/ApiError.js").TransportError} error - The original error.
    * @returns {Error} The original domain/interruption error or wrapped APIError.
    */
   _wrapApiError(error) {
     if (["AbortError", "TimeoutError"].includes(error.name) || ("code" in error && error.code === "ERR_CANCELED"))
       return error;
     if (
-      error instanceof GeminiSafetyError ||
-      error instanceof GeminiEmptyResponseError ||
+      error instanceof ModelSafetyError ||
+      error instanceof ModelEmptyResponseError ||
       error instanceof UserInterruptException
     ) {
       return error;

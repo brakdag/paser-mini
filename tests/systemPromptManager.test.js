@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { SystemPromptManager } from "../src/core/systemPromptManager.js";
 import mcpManager from "../src/infrastructure/McpManager.js";
-import logger from "../src/core/logger.js";
+import logger from "../src/shared/logger.js";
 
 test("prompt cache distinguishes instruction files with identical modification times", async (t) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "paser-prompt-cache-"));
@@ -34,7 +34,8 @@ test("prompt cache distinguishes instruction files with identical modification t
   const stored = JSON.parse(await fs.readFile(manager.cacheFile, "utf8"));
   assert.ok(stored.dependencies.every((file) => path.isAbsolute(file)));
   assert.equal(stored.dependencies.at(-1), second);
-  await fs.access(stored.dependencies[0]);
+  // A bundled source that moved would hash as missing and never invalidate the cache.
+  await Promise.all(stored.dependencies.slice(0, 3).map((file) => fs.access(file)));
 });
 
 test("prompt cache detects changed contents with a preserved timestamp", async (t) => {

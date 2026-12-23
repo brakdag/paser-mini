@@ -3,7 +3,7 @@ import { promisify } from "util";
 import fs from "fs/promises";
 import path from "path";
 import os from "os";
-import ConfigManager from "../core/configManager.js";
+import ConfigManager from "../shared/configManager.js";
 import PathValidator from "../utils/pathValidator.js";
 
 const execFilePromise = promisify(execFile);

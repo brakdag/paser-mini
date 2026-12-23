@@ -5,7 +5,7 @@ import fs from "fs/promises";
 import path from "path";
 import os from "os";
 import { randomUUID } from "crypto";
-import ConfigManager from "../core/configManager.js";
+import ConfigManager from "../shared/configManager.js";
 
 const CHUNK_SIZE = 10000;
 const SEARCH_TIMEOUT_MS = 20000;

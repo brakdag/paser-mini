@@ -4,7 +4,7 @@ import TurnProcessor from "../src/core/turnProcessor.js";
 import SmartToolParser from "../src/core/smartParser.js";
 import RepetitionDetector from "../src/core/repetitionDetector.js";
 import GeminiAdapter from "../src/infrastructure/gemini/adapter.js";
-import { GeminiSafetyError, GeminiEmptyResponseError, UserInterruptException } from "../src/core/exceptions.js";
+import { ModelSafetyError, ModelEmptyResponseError, UserInterruptException } from "../src/shared/exceptions.js";
 
 const TOOL_CALL = 'Əread("fixture.txt")';
 
@@ -71,10 +71,10 @@ function networkError() {
 }
 
 const invalidResponses = [
-  ["safety", { candidates: [{ finishReason: "SAFETY" }] }, GeminiSafetyError],
-  ["missing candidates", { candidates: [] }, GeminiEmptyResponseError],
-  ["missing parts", { candidates: [{ content: { parts: [] } }] }, GeminiEmptyResponseError],
-  ["blank text", { candidates: [{ content: { parts: [{ text: " " }] } }] }, GeminiEmptyResponseError],
+  ["safety", { candidates: [{ finishReason: "SAFETY" }] }, ModelSafetyError],
+  ["missing candidates", { candidates: [] }, ModelEmptyResponseError],
+  ["missing parts", { candidates: [{ content: { parts: [] } }] }, ModelEmptyResponseError],
+  ["blank text", { candidates: [{ content: { parts: [{ text: " " }] } }] }, ModelEmptyResponseError],
 ];
 
 [false, true].forEach((afterTools) => {
@@ -184,7 +184,7 @@ const invalidResponses = [
       });
       const before = structuredClone(h.adapter.getHistory());
 
-      await assert.rejects(h.processor.process("Current question"), GeminiSafetyError);
+      await assert.rejects(h.processor.process("Current question"), ModelSafetyError);
 
       assert.deepEqual(h.adapter.getHistory().slice(0, before.length), before);
       assert.equal(h.adapter.getHistory().length, before.length + (afterTools ? 2 : 0));
@@ -267,7 +267,7 @@ test("a transient network failure retries the same pending message and records o
   assert.deepEqual(h.messages, [{ nick: "agent", message: "Answer" }]);
 });
 
-[GeminiSafetyError, GeminiEmptyResponseError, UserInterruptException].forEach((ErrorType) => {
+[ModelSafetyError, ModelEmptyResponseError, UserInterruptException].forEach((ErrorType) => {
   test(`Gemini preserves the identity and cause of ${ErrorType.name}`, async (t) => {
     const cause = new Error("Original cause");
     const domainError = Object.assign(new ErrorType("Typed failure"), { cause });

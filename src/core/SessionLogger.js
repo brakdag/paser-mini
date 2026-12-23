@@ -1,4 +1,4 @@
-import logger from "./logger.js";
+import logger from "../shared/logger.js";
 
 /**
  * Handles logging of session events to a file.

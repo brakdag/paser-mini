@@ -3,7 +3,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import fsp from "fs/promises";
 import path from "path";
-import logger from "../core/logger.js";
+import logger from "../shared/logger.js";
 
 /**
  * Tells whether a resolved server configuration targets a remote Streamable HTTP endpoint.

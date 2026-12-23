@@ -55,7 +55,7 @@ class RetryHandler {
 
   /**
    * Checks if an error is recoverable based on its message or type.
-   * @param {import("../core/exceptions/ApiError.js").TransportError} error - The error to check.
+   * @param {import("../shared/exceptions/ApiError.js").TransportError} error - The error to check.
    * @param {Array<string>} recoverableMessages - List of error messages that trigger a retry.
    * @returns {boolean} True if the error is recoverable.
    * @private

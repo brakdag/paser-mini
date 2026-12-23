@@ -1,12 +1,12 @@
 import { toolResultsContent } from "./toolResult.js";
-import logger from "./logger.js";
-import { GeminiSafetyError, GeminiEmptyResponseError } from "./exceptions.js";
+import logger from "../shared/logger.js";
+import { ModelSafetyError, ModelEmptyResponseError } from "../shared/exceptions.js";
 import ApiCommunicator from "./ApiCommunicator.js";
 import ThoughtExtractor from "./thoughtExtractor.js";
 import ToolExecutor from "./toolExecutor.js";
 
 import TurnControl from "./turnControl.js";
-import TurnLimitError from "./exceptions/TurnLimitError.js";
+import TurnLimitError from "../shared/exceptions/TurnLimitError.js";
 
 /**
  * Orchestrates the processing of a single turn, including input handling,
@@ -147,7 +147,7 @@ class TurnProcessor {
     try {
       return await this.#send(processedInput);
     } catch (e) {
-      if (e instanceof GeminiSafetyError || e instanceof GeminiEmptyResponseError) {
+      if (e instanceof ModelSafetyError || e instanceof ModelEmptyResponseError) {
         this.ui.displayError(`Model Error: ${e.message}. Last message removed.`);
         return this.#send("Model Error: Safety or Empty response. Please rephrase.", { role: "user" });
       }
@@ -184,7 +184,7 @@ class TurnProcessor {
     try {
       return await this.#send(resultsPayload, { role: "user" });
     } catch (e) {
-      if (e instanceof GeminiSafetyError || e instanceof GeminiEmptyResponseError) {
+      if (e instanceof ModelSafetyError || e instanceof ModelEmptyResponseError) {
         this.ui.displayError(`Model Error during tool execution: ${e.message}`);
         return this.#send("Model Error during tool execution. Please rephrase.", { role: "user" });
       }

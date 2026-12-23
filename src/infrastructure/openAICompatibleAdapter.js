@@ -2,7 +2,7 @@ import axios from "axios";
 import BaseAdapter from "./baseAdapter.js";
 import { normalizeApiError, readErrorBody, requestChatText } from "./compatibleChat.js";
 import { normalizeContent, normalizeRole } from "./historyNormalizer.js";
-import logger from "../core/logger.js";
+import logger from "../shared/logger.js";
 import IRCFormatter from "../utils/ircFormatter.js";
 import RetryHandler from "../utils/retryHandler.js";
 

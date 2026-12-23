@@ -9,7 +9,7 @@ import { TerminalInput } from "../src/core/TerminalInput.js";
 
 const mainUrl = new URL("../src/main.js", import.meta.url);
 const lifecycleUrl = new URL("../src/core/applicationLifecycle.js", import.meta.url).href;
-const loggerUrl = new URL("../src/core/logger.js", import.meta.url).href;
+const loggerUrl = new URL("../src/shared/logger.js", import.meta.url).href;
 
 /**
  * Creates an empty project and HOME without inherited credentials.

@@ -1,9 +1,9 @@
 import * as acorn from "acorn";
-import validator from "./schemaRegistry.js";
+import validator from "../infrastructure/schemaRegistry.js";
 import mcpManager from "../infrastructure/McpManager.js";
 
 import TOOL_DEFINITIONS from "../infrastructure/toolDefinitions.js";
-import normalizeArgumentNames from "./toolArguments.js";
+import normalizeArgumentNames from "../shared/toolArguments.js";
 
 const OPEN = "\u018f"; // Latin Capital Schwa
 const CLOSE = "\u0259"; // Latin Small Schwa

@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import logger from "../core/logger.js";
+import logger from "../shared/logger.js";
 
 const SOUND_PATH = fileURLToPath(new URL("../assets/type.wav", import.meta.url));
 const PLAYERS = ["aplay", "afplay", "play"];

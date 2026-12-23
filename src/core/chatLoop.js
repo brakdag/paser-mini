@@ -1,4 +1,4 @@
-import logger from "./logger.js";
+import logger from "../shared/logger.js";
 
 /** Interactive terminal loop: reads input, dispatches commands and reports failed turns. */
 export default class ChatLoop {

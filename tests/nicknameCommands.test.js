@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import TerminalUI from "../src/core/terminalUI.js";
-import ConfigManager from "../src/core/configManager.js";
+import ConfigManager from "../src/shared/configManager.js";
 import createSession from "../src/core/sessionFactory.js";
 import GeminiAdapter from "../src/infrastructure/gemini/adapter.js";
 

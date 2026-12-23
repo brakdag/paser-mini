@@ -7,7 +7,7 @@ import { PassThrough } from "node:stream";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import mcpManager, { McpManager } from "../src/infrastructure/McpManager.js";
 import { SystemPromptManager } from "../src/core/systemPromptManager.js";
-import logger from "../src/core/logger.js";
+import logger from "../src/shared/logger.js";
 
 test("stdio MCP receives resolved environment overrides without changing the parent environment", async (t) => {
   t.mock.method(Client.prototype, "connect", async () => {});

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { inspect } from "node:util";
-import logger from "./logger.js";
+import logger from "../shared/logger.js";
 
 /**
  * Tracks tool calls only when a programmatic repetition limit is explicitly enabled.

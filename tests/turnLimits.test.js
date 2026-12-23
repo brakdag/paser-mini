@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import TurnLimitError from "../src/core/exceptions/TurnLimitError.js";
+import TurnLimitError from "../src/shared/exceptions/TurnLimitError.js";
 import TurnProcessor from "../src/core/turnProcessor.js";
 import ExecutionEngine from "../src/core/executionEngine.js";
 import SmartToolParser from "../src/core/smartParser.js";
@@ -8,7 +8,7 @@ import RepetitionDetector from "../src/core/repetitionDetector.js";
 import TerminalUI from "../src/core/terminalUI.js";
 import ToolExecutor from "../src/core/toolExecutor.js";
 import TurnControl from "../src/core/turnControl.js";
-import { UserInterruptException, GeminiSafetyError } from "../src/core/exceptions.js";
+import { UserInterruptException, ModelSafetyError } from "../src/shared/exceptions.js";
 
 /**
  * Builds an offline turn with the production parser, engine and executor.
@@ -438,7 +438,7 @@ test("safety recovery uses the same model budget as the initial exchange", async
   /** @returns {Promise<never>} Simulates a rejected model response. */
   h.processor.api.assistant.sendMessage = async () => {
     h.requests.push("request");
-    throw new GeminiSafetyError("blocked");
+    throw new ModelSafetyError("blocked");
   };
   await assert.rejects(h.processor.process("go"), TurnLimitError);
   assert.equal(h.requests.length, 1);

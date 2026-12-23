@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 
-const loggerUrl = new URL("../src/core/logger.js", import.meta.url).href;
+const loggerUrl = new URL("../src/shared/logger.js", import.meta.url).href;
 
 /**
  * Runs the real singleton in an isolated project and waits for stream flushing.
