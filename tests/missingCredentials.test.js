@@ -26,14 +26,9 @@ function variablesFor(id) {
 function withoutEnv(t, names) {
   names.forEach(name => {
     const previous = process.env[name];
-    t.after(() => {
-      /** Restores one variable to its value before the test. */
-      const restore = () => {
-        if (previous === undefined) delete process.env[name];
-        else process.env[name] = previous;
-      };
-      restore();
-    });
+    // Already removed by this test: a second hook would delete the restored value.
+    if (previous === undefined) return;
+    t.after(() => { process.env[name] = previous; });
     delete process.env[name];
   });
 }
@@ -119,8 +114,6 @@ providers.forEach(({ id }) => {
  */
 test("CLOUDFLARE names the account variable when only the account is missing", async t => {
   withoutEnv(t, ["CLOUDFLARE_ACCOUNT_ID"]);
-  process.env.CLOUDFLARE_API_KEY = "test-credential";
-  t.after(() => { delete process.env.CLOUDFLARE_API_KEY; });
   const adapter = await new ProviderManager().createAdapter({ providerId: "CLOUDFLARE", ...adapterFixture() });
   assert.deepEqual(adapter.missingCredentials, ["CLOUDFLARE_ACCOUNT_ID"]);
   assert.throws(() => adapter.assertCredentials(), /Missing credentials: CLOUDFLARE_ACCOUNT_ID\./);

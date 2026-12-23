@@ -6,7 +6,6 @@ Origen: [Diagnóstico.md](Diagnóstico.md), donde está el detalle de cada halla
 
 ### Siguientes
 
-- [ ] **D08 · Dividir `handleMcp` y `handleSsh` (M3).** Una función por subcomando.
 - [ ] **D09 · Dividir las funciones más complejas (M3).** `fetchRaw`, `renderWeb`, `_connectServer`, `buildPrompt`, `inspect` y `_evaluateAST`.
 - [ ] **D10 · Registro único de comandos (M6).** Despacho, nombres reservados y `/help` desde una sola tabla.
 - [ ] **D11 · Separar las capas (M4).** Mover `logger`, `exceptions`, `configManager` y `schemas` fuera de `core`.
@@ -14,7 +13,6 @@ Origen: [Diagnóstico.md](Diagnóstico.md), donde está el detalle de cada halla
 - [ ] **D14 · Límites de complejidad y cobertura mínima** en ESLint y en las pruebas.
 - [ ] **D15 · Formato automático.** Prettier y `.editorconfig`.
 - [ ] **D16 · Ordenar el repositorio.** Mover los informes de la raíz y añadir `CHANGELOG.md`, `CONTRIBUTING.md` y `SECURITY.md`.
-- [ ] **D18 · Pruebas en paralelo.** Repartir la suite en procesos para reducir la espera.
 
 ## Completadas sin archivar
 
@@ -28,6 +26,8 @@ Origen: [Diagnóstico.md](Diagnóstico.md), donde está el detalle de cada halla
 - [x] **D17 · Vulnerabilidad de `semver`.** Actualizado en el lockfile; `npm audit` informa 0 vulnerabilidades.
 - [x] **D13 · Código sin uso y ubicación fija del log.** También se quitó la consulta inútil de Cerebras al arrancar, y OpenRouter avisa que solo lista modelos gratuitos.
 - [x] **D19 · Constructor sin escrituras.** `ChatManager` aplica el modo de visualización al iniciar y solo lo guarda cuando el usuario lo cambia.
+- [x] **D08 · `handleMcp` y `handleSsh` divididas.** Pasaron a `commandHandlers/mcp.js` y `commandHandlers/ssh.js`, con un método por subcomando y sin cambios de comportamiento.
+- [x] **D18 · Pruebas en paralelo.** `npm test` reparte la suite en cuatro grupos aislados: de 126 s a unos 58 s.
 - [x] **C01 · Ejecutar comandos de consola del usuario con `!`.** `! ls -la` (o `!ls -la`) reemplaza a `/run ls -la` como forma principal, siguiendo el estándar de Claude Code. `/run` se conserva como alias.
 
 ## Historial

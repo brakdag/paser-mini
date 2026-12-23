@@ -14,11 +14,17 @@ suite. They can also be run separately as `npm run lint`, `npm run typecheck` an
 `npm rebuild node-pty` after `npm ci --ignore-scripts`. `eslint.config.js` is the
 only lint configuration. ESLint 9 is retained for Airbnb 3 compatibility.
 
-`npm test` creates a temporary project and HOME, copies only test inputs and
+`npm test` splits the suite into up to four parallel groups, prints each group when
+it finishes and ends with the total. `npm test -- tests/name.test.js` runs only the
+given files, in one process with live output. If one file becomes much slower, update
+`SLOW_FILES` in `scripts/test.js` to keep the groups balanced. Files of a group share
+one process, so tests must restore any global state they change.
+
+Each group creates a temporary project and HOME, copies only test inputs and
 application code, and links the installed dependencies. It does not copy project
 configuration, logs, `.env` or user credentials, and does not pass credential
-environment variables to the test process. It removes the temporary project on
-completion. Tests have a 60-second deadline and the subprocess has a three-minute
+environment variables to the test process. It passes dummy provider
+keys instead, and removes the temporary project on completion. Tests have a 60-second deadline and each group has a three-minute
 deadline; no provider, GitHub, MCP or audio service is contacted.
 
 Type control currently checks for changes against existing debt. It does **not**
