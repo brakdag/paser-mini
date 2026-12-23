@@ -19,7 +19,8 @@ const loggerUrl = new URL("../src/core/logger.js", import.meta.url).href;
 async function fixture(t) {
   const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "paser-lifecycle-"));
   t.after(() => fs.rm(cwd, { recursive: true, force: true }));
-  const env = { PATH: process.env.PATH, HOME: cwd, PASER_MINI_LOG_LEVEL: "off" };
+  // The default provider needs a credential to start a turn; requests are intercepted below.
+  const env = { PATH: process.env.PATH, HOME: cwd, PASER_MINI_LOG_LEVEL: "off", GEMINI_API_KEY: "test-credential" };
   return { cwd, env, encoding: "utf8", timeout: 10000 };
 }
 

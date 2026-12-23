@@ -28,6 +28,12 @@ try {
   fs.symlinkSync(path.join(source, "node_modules"), path.join(project, "node_modules"), "dir");
   /** @type {Record<string, string|undefined>} */
   const env = { HOME: home, PASER_MINI_LOG_LEVEL: "off" };
+  // Dummy credentials keep providers constructible; tests use fake transports, never these values.
+  const credentials = ["GEMINI_API_KEY", "GROQ_API_KEY", "CEREBRAS_API_KEY", "HUGGINGFACE_API_KEY", "ZENMUX_API_KEY",
+    "CLOUDFLARE_API_KEY", "CLOUDFLARE_ACCOUNT_ID", "NVIDIA_API_KEY", "OPENROUTER_API_KEY", "ZAI_API_KEY", "COHERE_API_KEY"];
+  credentials.forEach((name) => {
+    env[name] = "test-credential";
+  });
   ["PATH", "TMPDIR", "TEMP", "TMP", "LANG", "LC_ALL", "TERM", "CI", "NO_COLOR", "FORCE_COLOR"].forEach((name) => {
     if (process.env[name] !== undefined) env[name] = process.env[name];
   });

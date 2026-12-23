@@ -21,14 +21,16 @@ export default class CloudflareAdapter extends OpenAICompatibleAdapter {
    * @param {string} [session.agentNickname] - The agent's nickname.
    */
   constructor(session) {
-    const accountURL = `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/ai`;
+    const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+    const accountURL = `https://api.cloudflare.com/client/v4/accounts/${accountId || ""}/ai`;
     super(session, {
       label: "Cloudflare",
       baseURL: `${accountURL}/v1`,
-      apiKey: process.env.CLOUDFLARE_API_KEY,
+      apiKeyEnv: "CLOUDFLARE_API_KEY",
       defaultModel: DEFAULT_MODELS.CLOUDFLARE,
       fallbackModels: FALLBACK_MODELS,
     });
+    if (!accountId) this.missingCredentials.push("CLOUDFLARE_ACCOUNT_ID");
     this.catalogURL = `${accountURL}/models/search`;
   }
 

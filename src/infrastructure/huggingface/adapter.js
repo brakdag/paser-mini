@@ -14,7 +14,7 @@ export default class HuggingFaceAdapter extends OpenAICompatibleAdapter {
     super(session, {
       label: "HuggingFace",
       baseURL: "https://router.huggingface.co/v1",
-      apiKey: process.env.HUGGINGFACE_API_KEY,
+      apiKeyEnv: "HUGGINGFACE_API_KEY",
       defaultModel: DEFAULT_MODELS.HUGGINGFACE,
       fallbackModels: ["meta-llama/Meta-Llama-3-8B-Instruct", "mistralai/Mistral-7B-Instruct-v0.2"],
     });

@@ -14,7 +14,7 @@ export default class ZenMuxAdapter extends OpenAICompatibleAdapter {
     super(session, {
       label: "ZenMux",
       baseURL: "https://zenmux.ai/api/v1",
-      apiKey: process.env.ZENMUX_API_KEY,
+      apiKeyEnv: "ZENMUX_API_KEY",
       defaultModel: DEFAULT_MODELS.ZENMUX,
       fallbackModels: ["google/gemini-3.1-pro-preview"],
     });

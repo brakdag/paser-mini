@@ -35,6 +35,7 @@ class GeminiAdapter extends BaseAdapter {
   }) {
     super({ ui, configManager, userNickname, agentNickname });
     this.apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+    if (!this.apiKey) this.missingCredentials = ["GEMINI_API_KEY or GOOGLE_API_KEY"];
     this.history = [];
     this.currentModel = DEFAULT_MODELS.GEMINI;
     this.systemInstruction = null;
@@ -44,7 +45,7 @@ class GeminiAdapter extends BaseAdapter {
     // The credential travels in a header: URLs end up in error reports and logs.
     this.client = axios.create({
       timeout: 600000,
-      headers: { "x-goog-api-key": this.apiKey },
+      headers: this.apiKey ? { "x-goog-api-key": this.apiKey } : {},
     });
     this.retryHandler = new RetryHandler();
   }
@@ -357,6 +358,7 @@ class GeminiAdapter extends BaseAdapter {
    */
   async getAvailableModels() {
     try {
+      this.assertCredentials();
       const url = `${BASE_URL}/models`;
       const response = await this.client.get(url, { timeout: 10000 });
       const { data } = response;

@@ -28,8 +28,6 @@ function endpoint(configManager) {
     baseURL: url.href.replace(/\/$/, ""),
     defaultModel: model,
     apiKey: key,
-    // Local endpoints may need no credential; an undefined header is not sent.
-    headers: { Authorization: key ? `Bearer ${key}` : undefined },
   };
 }
 

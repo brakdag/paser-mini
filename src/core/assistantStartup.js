@@ -60,6 +60,7 @@ export async function prepareAssistant(session, { providerId, model, configOverr
       get: (key, fallback) => Object.hasOwn(candidateConfig, key) ? candidateConfig[key] : configManager.get(key, fallback),
     },
   });
+  candidate.assertCredentials?.();
   candidate.setIdentities({ ...user }, model);
   candidate.setRenderingMode(session.renderingMode);
   candidate.setImmersionMode(session.immersionMode);

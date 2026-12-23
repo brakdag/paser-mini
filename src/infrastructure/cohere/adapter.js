@@ -26,6 +26,7 @@ class CohereAdapter extends BaseAdapter {
   constructor({ ui, configManager, userNickname = "user", agentNickname = "assistant" }) {
     super({ ui, configManager, userNickname, agentNickname });
     this.apiKey = process.env.COHERE_API_KEY;
+    if (!this.apiKey) this.missingCredentials = ["COHERE_API_KEY"];
     this.history = [];
     this.currentModel = DEFAULT_MODELS.COHERE;
     this.systemInstruction = null;
@@ -46,7 +47,7 @@ class CohereAdapter extends BaseAdapter {
       baseURL: BASE_URL,
       timeout: 600000,
       headers: {
-        "Authorization": `Bearer ${this.apiKey}`,
+        ...(this.apiKey ? { "Authorization": `Bearer ${this.apiKey}` } : {}),
         "Content-Type": "application/json",
       },
     });
@@ -300,6 +301,7 @@ class CohereAdapter extends BaseAdapter {
    */
   async getAvailableModels() {
     try {
+      this.assertCredentials();
       const response = await this.client.get("/models");
       return response.data.models.map((m) => m.name);
     } catch (error) {

@@ -20,7 +20,7 @@ export default class OpenRouterAdapter extends OpenAICompatibleAdapter {
     super(session, {
       label: "OpenRouter",
       baseURL: "https://openrouter.ai/api/v1",
-      apiKey: process.env.OPENROUTER_API_KEY,
+      apiKeyEnv: "OPENROUTER_API_KEY",
       defaultModel: DEFAULT_MODELS.OPENROUTER,
       fallbackModels: ["openai/gpt-3.5-turbo", "anthropic/claude-3-opus"],
       headers: {

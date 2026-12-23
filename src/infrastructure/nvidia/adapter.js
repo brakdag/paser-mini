@@ -22,7 +22,7 @@ export default class NvidiaAdapter extends OpenAICompatibleAdapter {
     super(session, {
       label: "Nvidia",
       baseURL: "https://integrate.api.nvidia.com/v1",
-      apiKey: process.env.NVIDIA_API_KEY,
+      apiKeyEnv: "NVIDIA_API_KEY",
       defaultModel: DEFAULT_MODELS.NVIDIA,
     });
   }

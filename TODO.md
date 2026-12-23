@@ -6,7 +6,6 @@ Origen: [Diagnóstico.md](Diagnóstico.md), donde está el detalle de cada halla
 
 ### Siguientes
 
-- [ ] **D07 · Credenciales ausentes (M5).** Informar qué variable falta en lugar de enviar `Bearer undefined`.
 - [ ] **D08 · Dividir `handleMcp` y `handleSsh` (M3).** Una función por subcomando.
 - [ ] **D09 · Dividir las funciones más complejas (M3).** `fetchRaw`, `renderWeb`, `_connectServer`, `buildPrompt`, `inspect` y `_evaluateAST`.
 - [ ] **D10 · Registro único de comandos (M6).** Despacho, nombres reservados y `/help` desde una sola tabla.
@@ -16,7 +15,6 @@ Origen: [Diagnóstico.md](Diagnóstico.md), donde está el detalle de cada halla
 - [ ] **D14 · Límites de complejidad y cobertura mínima** en ESLint y en las pruebas.
 - [ ] **D15 · Formato automático.** Prettier y `.editorconfig`.
 - [ ] **D16 · Ordenar el repositorio.** Mover los informes de la raíz y añadir `CHANGELOG.md`, `CONTRIBUTING.md` y `SECURITY.md`.
-- [ ] **D17 · Vulnerabilidad moderada de `semver`.** Ejecutar `npm audit fix` y revisar el lockfile.
 - [ ] **D19 · Constructor sin escrituras.** `ChatManager` guarda `rendering_mode` en disco cada vez que se crea; separar aplicar de guardar.
 - [ ] **D18 · Pruebas en paralelo.** Repartir la suite en procesos para reducir la espera.
 
@@ -28,6 +26,8 @@ Origen: [Diagnóstico.md](Diagnóstico.md), donde está el detalle de cada halla
 - [x] **D04 · CI.** Solo Node 26 y compilación de `node-pty`. Confirmado en verde en GitHub Actions el 2026-12-23.
 - [x] **D05 · Adaptadores unificados.** Nueve proveedores heredan de `OpenAICompatibleAdapter`; Gemini y Cohere usan protocolos propios.
 - [x] **D06 · `ChatManager` dividido.** Salieron `chatLoop.js`, `assistantStartup.js`, `turnCheckpoint.js` y `contextUsage.js`.
+- [x] **D07 · Credenciales ausentes.** Un error local nombra la variable que falta, sin enviar ninguna petición; `/connect` conserva el proveedor actual.
+- [x] **D17 · Vulnerabilidad de `semver`.** Actualizado en el lockfile; `npm audit` informa 0 vulnerabilidades.
 - [x] **C01 · Ejecutar comandos de consola del usuario con `!`.** `! ls -la` (o `!ls -la`) reemplaza a `/run ls -la` como forma principal, siguiendo el estándar de Claude Code. `/run` se conserva como alias.
 
 ## Historial

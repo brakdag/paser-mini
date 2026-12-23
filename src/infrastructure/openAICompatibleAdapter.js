@@ -32,14 +32,16 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
    * @param {string} provider.label - Provider name shown in messages.
    * @param {string} provider.baseURL - API root.
    * @param {string} provider.defaultModel - Model used until startChat selects another.
-   * @param {string} [provider.apiKey] - Bearer credential.
+   * @param {string} [provider.apiKey] - Bearer credential, already validated by the caller and never required.
+   * @param {string} [provider.apiKeyEnv] - Environment variable holding the Bearer credential, which is required.
    * @param {object} [provider.headers] - Additional HTTP headers.
    * @param {string[]} [provider.fallbackModels] - Models offered when the catalog is unavailable.
    */
-  constructor(session, { label, baseURL, defaultModel, apiKey, headers = {}, fallbackModels = [] }) {
+  constructor(session, { label, baseURL, defaultModel, apiKey, apiKeyEnv, headers = {}, fallbackModels = [] }) {
     super(session);
     this.label = label;
-    this.apiKey = apiKey;
+    this.apiKey = apiKeyEnv ? process.env[apiKeyEnv] : apiKey;
+    if (apiKeyEnv && !this.apiKey) this.missingCredentials = [apiKeyEnv];
     this.currentModel = defaultModel;
     this.fallbackModels = fallbackModels;
     this.history = [];
@@ -49,7 +51,7 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
     this.client = axios.create({
       baseURL,
       timeout: REQUEST_TIMEOUT_MS,
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", ...headers },
+      headers: { ...(this.apiKey ? { Authorization: `Bearer ${this.apiKey}` } : {}), "Content-Type": "application/json", ...headers },
     });
     this.retryHandler = new RetryHandler();
     // Some providers answer HTTP 200 without content while a model is degraded.
@@ -197,6 +199,7 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
    */
   async getAvailableModels() {
     try {
+      this.assertCredentials();
       return await this._fetchModels();
     } catch (error) {
       logger.error(`[${this.constructor.name}] Error fetching models: ${error.message}`);

@@ -20,7 +20,7 @@ export default class CerebrasAdapter extends OpenAICompatibleAdapter {
     super(session, {
       label: "Cerebras",
       baseURL: "https://api.cerebras.ai/v1",
-      apiKey: process.env.CEREBRAS_API_KEY,
+      apiKeyEnv: "CEREBRAS_API_KEY",
       defaultModel: DEFAULT_MODELS.CEREBRAS,
       fallbackModels: ["llama3.1-8b", "llama3.1-70b"],
     });
@@ -61,7 +61,7 @@ export default class CerebrasAdapter extends OpenAICompatibleAdapter {
    */
   async startChat(modelName, systemInstruction, temperature, { signal } = {}) {
     this.currentModel = modelName || this.currentModel;
-    await this._syncContextLimit(signal);
+    if (!this.missingCredentials.length) await this._syncContextLimit(signal);
     signal?.throwIfAborted();
     super.startChat(modelName, systemInstruction, temperature);
   }

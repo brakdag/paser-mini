@@ -14,7 +14,7 @@ export default class GroqAdapter extends OpenAICompatibleAdapter {
     super(session, {
       label: "Groq",
       baseURL: "https://api.groq.com/openai/v1",
-      apiKey: process.env.GROQ_API_KEY,
+      apiKeyEnv: "GROQ_API_KEY",
       defaultModel: DEFAULT_MODELS.GROQ,
       fallbackModels: ["openai/gpt-oss-20b", "openai/gpt-oss-120b"],
     });

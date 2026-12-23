@@ -34,6 +34,8 @@ alone does not indicate a filesystem mounted read-only or a damaged device.
 Credentials are read from the launch environment; `dotenv/config` also reads
 the project `.env` at startup. Keep credentials out of version control.
 
+A provider whose required variables are missing still starts, but its requests fail locally with a `Missing credentials` error that names the variables, before any request is sent; `/connect` keeps the current provider in that case.
+
 | Provider ID | Environment variables |
 | --- | --- |
 | `GEMINI` | `GEMINI_API_KEY`, falling back to `GOOGLE_API_KEY` |

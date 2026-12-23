@@ -8,6 +8,7 @@ import logger from "../core/logger.js";
 import IRCFormatter from "../utils/ircFormatter.js";
 import RequestBudget from "../utils/requestBudget.js";
 import { contextSettings, estimateContextTokens, planContext } from "./contextBudget.js";
+import { MissingCredentialError } from "../core/exceptions.js";
 
 const PROBE_TIMEOUT_MS = 15000;
 /** Rejections that retrying cannot fix: invalid, forbidden, missing, unsupported or retired models. */
@@ -20,6 +21,9 @@ export default class BaseAdapter {
   systemInstructionInHistory = false;
 
   supportsImageParts = false;
+
+  /** @type {string[]} Descriptions of credentials this provider needs but does not have; set by subclasses. */
+  missingCredentials = [];
 
   /** @type {import("axios").AxiosInstance} HTTP client created by each provider. */
   client;
@@ -51,6 +55,14 @@ export default class BaseAdapter {
     this.renderingMode = "IRC";
     this.immersionMode = false;
     this.lastRequestTime = 0;
+  }
+
+  /**
+   * Rejects locally, before any request, when a required credential is absent.
+   * @throws {MissingCredentialError} When credentials are missing.
+   */
+  assertCredentials() {
+    if (this.missingCredentials.length) throw new MissingCredentialError(this.missingCredentials);
   }
 
   /**
@@ -320,6 +332,7 @@ export default class BaseAdapter {
    * @returns {Promise<string>} Model response.
    */
   async sendMessage(message, role = "user", options = {}) {
+    this.assertCredentials();
     if (this.#pendingEntries) throw new Error("A context request is already active");
     const history = this.getHistory();
     const before = structuredClone(history);
@@ -414,6 +427,7 @@ export default class BaseAdapter {
    * @returns {Promise<boolean>} False only when the provider rejects the model itself.
    */
   async checkAvailability(modelName) {
+    this.assertCredentials();
     try {
       await this._probeModel(modelName, { timeout: PROBE_TIMEOUT_MS });
       return true;

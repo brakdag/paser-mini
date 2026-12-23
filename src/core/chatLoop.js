@@ -82,7 +82,9 @@ export default class ChatLoop {
    */
   #report(error) {
     const { ui } = this.#session;
-    if (error.name === "UserInterruptException") {
+    if (error.name === "MissingCredentialError") {
+      ui.displayError(error.message);
+    } else if (error.name === "UserInterruptException") {
       logger.info("Turn interrupted by user input");
       ui.displayInfo("Agent interrupted. Processing new request...");
     } else if (error.name === "APIError") {
