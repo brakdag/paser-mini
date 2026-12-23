@@ -82,7 +82,7 @@ one complete reply. Failed attempts clear the preview before retrying.
 
 Set `"streaming_enabled": false` in configuration if the server needs full JSON
 responses. Adapters with a different transport continue to use complete replies.
-Streaming providers are those using `compatibleChat.js`: COMPATIBLE, Cerebras,
+Streaming providers are those extending `OpenAICompatibleAdapter`, except Z.AI: COMPATIBLE, Cerebras,
 Cloudflare, Groq, HuggingFace, NVIDIA, OpenRouter and ZenMux. NVIDIA and OpenRouter
 also accept replies cut by `max_tokens` (finish reason `length`), as they do for
 complete responses. NVIDIA parameters that vary by model, such as reasoning options,

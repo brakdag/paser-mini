@@ -1,6 +1,6 @@
 # Development and quality checks
 
-Use Debian/Linux with Node **24.x or 26.x** and npm. These are the supported lines
+Use Debian/Linux with Node **26.x** and npm. This is the supported line
 in the [Node release schedule](https://nodejs.org/en/about/previous-releases).
 Install the locked dependencies with `npm ci --ignore-scripts`, then run
 `npm start`. Git and GNU grep must be available for the CLI tools and test suite;
@@ -10,7 +10,8 @@ user namespaces. See the [run execution policy](local-tools.md#run-execution-pol
 
 `npm run check` runs lint, the reviewed JS type baseline and the complete test
 suite. They can also be run separately as `npm run lint`, `npm run typecheck` and
-`npm test`. CI runs the same checks on Node 24 and 26. `eslint.config.js` is the
+`npm test`. CI runs the same checks on Node 26 and builds `node-pty` with
+`npm rebuild node-pty` after `npm ci --ignore-scripts`. `eslint.config.js` is the
 only lint configuration. ESLint 9 is retained for Airbnb 3 compatibility.
 
 `npm test` creates a temporary project and HOME, copies only test inputs and

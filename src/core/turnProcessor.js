@@ -1,12 +1,12 @@
 import { toolResultsContent } from "./toolResult.js";
-import logger from './logger.js';
-import { GeminiSafetyError, GeminiEmptyResponseError } from './exceptions.js';
-import ApiCommunicator from './ApiCommunicator.js';
-import ThoughtExtractor from './thoughtExtractor.js';
-import ToolExecutor from './toolExecutor.js';
+import logger from "./logger.js";
+import { GeminiSafetyError, GeminiEmptyResponseError } from "./exceptions.js";
+import ApiCommunicator from "./ApiCommunicator.js";
+import ThoughtExtractor from "./thoughtExtractor.js";
+import ToolExecutor from "./toolExecutor.js";
 
-import TurnControl from './turnControl.js';
-import TurnLimitError from './exceptions/TurnLimitError.js';
+import TurnControl from "./turnControl.js";
+import TurnLimitError from "./exceptions/TurnLimitError.js";
 
 /**
  * Orchestrates the processing of a single turn, including input handling, 
@@ -34,6 +34,26 @@ class TurnProcessor {
     this.limits = limits;
     /** @type {TurnControl|null} */
     this.control = null;
+  }
+
+  /**
+   * Activates another adapter for subsequent turns.
+   * @param {object} assistant The prepared adapter.
+   */
+  setAssistant(assistant) {
+    this.assistant = assistant;
+    this.api.assistant = assistant;
+  }
+
+  /**
+   * Replaces the tools and execution mode, including those of the engine.
+   * @param {object} tools The new tools registry.
+   * @param {boolean} pureMode Whether tool execution is disabled.
+   */
+  setTools(tools, pureMode) {
+    this.tools = tools;
+    this.engine.tools = tools;
+    this.engine.strictPureMode = pureMode;
   }
 
   /**

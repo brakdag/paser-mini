@@ -19,8 +19,8 @@ expression and occurrence count. It ignores line numbers so adding comments does
 not require a refresh. New files have no exemptions. New or changed diagnostics,
 increased counts, and resolved diagnostics all fail the check. Syntax/configuration
 errors and unresolved imports cannot enter the baseline. The compiler version is
-pinned and also recorded in the inventory. Node types come from the locked Node 24
-definitions on both supported runtimes.
+pinned and also recorded in the inventory. Node types come from the locked
+`@types/node` 24 definitions, which remain the type baseline for the Node 26 runtime.
 
 T13 resolves two entries: the communicator now accepts the array payload already
 used for tool results, and the command test explicitly types its partial manager
@@ -33,6 +33,9 @@ T14 declares the session provider manager explicitly and resolves its two missin
 After T11–T23 the inventory contained **170 diagnostics**. A07 (2026-11-10) reduces it to **150 diagnostics** (46 in production, 104 in tests), with no new debt. T12 removes three occurrences from Z.AI’s obsolete Axios retry interceptor; it adds no exemptions. T11 removes 16 inherited-hook visibility diagnostics by making the shared context policy an explicit adapter contract.
 
 T19/T20 remove 37 occurrences: shared API error construction replaces seven copies (35), MCP shutdown now returns void (1), and the injectable inspector launcher documents the process seam used by fixtures (1). No new diagnostics or exemptions were added.
+
+Splitting `ChatManager` (2026-12-23) removes the undeclared `TurnProcessor.chatManager`
+property. The inventory now contains **135 diagnostics** (31 in production, 104 in tests).
 
 The retained diagnostics were reviewed by these groups:
 

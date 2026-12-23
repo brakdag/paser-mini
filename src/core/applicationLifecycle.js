@@ -1,3 +1,5 @@
+import describeError from "../utils/describeError.js";
+
 /** Owns application cleanup, including a final log flush, under one deadline. */
 export default class ApplicationLifecycle {
   /**
@@ -82,7 +84,7 @@ export async function runProcess(work, lifecycle) {
   const stop = (error) => {
     if (error) {
       exitCode = 1;
-      console.error("Paser Mini error:", error);
+      console.error("Paser Mini error:", describeError(error));
     }
     stopped.resolve();
   };
@@ -109,7 +111,7 @@ export async function runProcess(work, lifecycle) {
       await lifecycle.close();
     } catch (error) {
       exitCode = 1;
-      console.error("Paser Mini shutdown error:", error);
+      console.error("Paser Mini shutdown error:", describeError(error));
     }
     process.off("SIGINT", signal);
     process.off("SIGTERM", signal);

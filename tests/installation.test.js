@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 
 const run = promisify(execFile);
 
-["24", "26", "25"].forEach(major => {
+["26", "25", "24"].forEach(major => {
   test(`installer checks Node ${major} and uses locked dependencies with a portable launcher`, async (t) => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "paser-install-"));
     t.after(() => fs.rm(root, { recursive: true, force: true }));
@@ -32,9 +32,9 @@ fi
       PATH: `${fakeBin}:${process.env.PATH}`, HOME: home,
       PASER_TEST_CALLS: calls, PASER_TEST_MAJOR: major,
     };
-    if (major === "25") {
+    if (major !== "26") {
       await assert.rejects(run("bash", ["install.sh"], { cwd: project, env }), {
-        code: 1, stdout: /Node 24.x or 26.x is required/,
+        code: 1, stdout: /Node 26.x is required/,
       });
       await assert.rejects(fs.access(calls));
       return;

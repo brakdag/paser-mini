@@ -49,6 +49,23 @@ class ToolAttemptTracker {
   }
 
   /**
+   * Copies the tracked state.
+   * @returns {{attempts: Map<string, number>, outcomes: Map<string, object>}} Independent copy.
+   */
+  snapshot() {
+    return structuredClone({ attempts: this.attempts, outcomes: this.outcomes });
+  }
+
+  /**
+   * Restores a copied state.
+   * @param {{attempts: Map<string, number>, outcomes: Map<string, object>}} state - Result of snapshot().
+   */
+  restore({ attempts, outcomes }) {
+    this.attempts = attempts;
+    this.outcomes = outcomes;
+  }
+
+  /**
    * Resets all recorded attempts.
    */
   reset() {

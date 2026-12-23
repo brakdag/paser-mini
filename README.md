@@ -13,7 +13,7 @@ a minimal terminal interface with Markdown and NerdFonts.
 
 ## Quick start
 
-Requires Node **24.x or 26.x** and npm. Git and GNU grep are needed for Git
+Requires Node **26.x** and npm. Git and GNU grep are needed for Git
 and text-search tools; additional tool dependencies are listed in the
 [operating reference](docs/operations.md#executables-and-credentials).
 
@@ -33,7 +33,7 @@ the agent to access. The `paser_mini` npm command remains available as an alias.
 > **Note:** `/ssh` uses `node-pty`, which has no prebuilt Linux binary and is not
 > compiled by `npm ci --ignore-scripts`. To use `/ssh`, run `npm rebuild node-pty`
 > once after installing (requires Python, `make` and a C++ compiler). Without it,
-> `tests/sshSession.test.js` fails, which is why the GitHub Actions checks are red.
+> `tests/sshSession.test.js` fails. The CI workflow runs this step.
 
 ## Usage
 

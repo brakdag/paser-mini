@@ -1,293 +1,76 @@
-import axios from "axios";
-import { normalizeApiError } from "../compatibleChat.js";
 import DEFAULT_MODELS from "../providerDefaults.js";
-import BaseAdapter from "../baseAdapter.js";
-import logger from "../../core/logger.js";
-import IRCFormatter from "../../utils/ircFormatter.js";
-import HistoryManager from "./historyManager.js";
-import { parseBooleanFlag } from "./utils.js";
-import {
-  DEFAULT_MODELS as FALLBACK_MODELS,
-  HTTP_TIMEOUT,
-  MAX_TOKENS,
-} from "./constants.js";
-import RetryHandler from "../../utils/retryHandler.js";
+import OpenAICompatibleAdapter from "../openAICompatibleAdapter.js";
+
+const CODING_URL = "https://api.z.ai/api/coding/paas/v4";
+const STANDARD_URL = "https://api.z.ai/api/paas/v4";
+const MAX_TOKENS = 8192;
 
 /**
- * Adapter for the Z.AI API, providing chat capabilities and history management.
- * @augments BaseAdapter
+ * Chooses the endpoint: explicit URL, coding plan or standard API.
+ * @param {object} [configManager] - Configuration storage.
+ * @returns {string} API root.
  */
-class ZaiAdapter extends BaseAdapter {
-  /**
-   * @param {object} config - Configuration object.
-   * @param {object} config.ui - The UI interface for displaying information.
-   * @param {object} config.configManager - The configuration manager.
-   * @param {string} [config.userNickname] - The nickname of the user.
-   * @param {string} [config.agentNickname] - The nickname of the agent.
-   * @param {object} [config.httpClient] - The HTTP client to use.
-   */
-  constructor({
-    ui,
-    configManager,
-    userNickname = "user",
-    agentNickname = "assistant",
-    httpClient = axios,
-  }) {
-    super({ ui, configManager, userNickname, agentNickname });
-    this.apiKey = process.env.ZAI_API_KEY;
-    this.currentModel = DEFAULT_MODELS.ZAI;
-    this.systemInstruction = null;
-    this.temperature = 0.7;
+function resolveBaseURL(configManager) {
+  if (process.env.ZAI_BASE_URL) return process.env.ZAI_BASE_URL.trim();
+  const configured = configManager?.get?.("zai_base_url");
+  if (configured && typeof configured === "string") return configured.trim();
+  const codingPlan = process.env.ZAI_CODING_PLAN || configManager?.get?.("zai_coding_plan");
+  return [true, "true", "1"].includes(codingPlan) ? CODING_URL : STANDARD_URL;
+}
 
-    this.historyManager = new HistoryManager(userNickname, agentNickname);
-    this.baseURL = this._resolveBaseUrl();
-    this._configureClient(httpClient);
-    this.retryHandler = new RetryHandler();
-  }
+/** Adapter for Z.AI, which receives the system prompt outside the stored history. */
+export default class ZaiAdapter extends OpenAICompatibleAdapter {
+  systemInstructionInHistory = false;
+
+  supportsStreaming = false;
 
   /**
-   * Resolves the API base URL for Z.AI based on config or env vars.
-   * @private
-   * @returns {string} The resolved base URL.
+   * @param {object} session - Session dependencies; see OpenAICompatibleAdapter.
+   * @param {object} session.ui - The UI interface.
+   * @param {object} session.configManager - The configuration manager.
+   * @param {string} [session.userNickname] - The user's nickname.
+   * @param {string} [session.agentNickname] - The agent's nickname.
    */
-  _resolveBaseUrl() {
-    const CODING = "https://api.z.ai/api/coding/paas/v4";
-    const STANDARD = "https://api.z.ai/api/paas/v4";
-
-    if (process.env.ZAI_BASE_URL) return process.env.ZAI_BASE_URL.trim();
-
-    const configUrl = this.configManager?.get?.("zai_base_url");
-    if (configUrl && typeof configUrl === "string") return configUrl.trim();
-
-    const codingFlag =
-      process.env.ZAI_CODING_PLAN ||
-      this.configManager?.get?.("zai_coding_plan");
-    if (parseBooleanFlag(codingFlag)) return CODING;
-
-    return STANDARD;
-  }
-
-  /**
-   * Configures the axios client with base URL, timeout, headers, and retry logic.
-   * @private
-   * @param {object} httpClient - The axios instance to configure.
-   */
-  _configureClient(httpClient) {
-    this.client = httpClient.create({
-      baseURL: this.baseURL,
-      timeout: HTTP_TIMEOUT,
-      headers: {
-        Authorization: `Bearer ${this.apiKey}`,
-        "Content-Type": "application/json",
-      },
+  constructor(session) {
+    super(session, {
+      label: "Z.AI",
+      baseURL: resolveBaseURL(session.configManager),
+      apiKey: process.env.ZAI_API_KEY,
+      defaultModel: DEFAULT_MODELS.ZAI,
+      fallbackModels: ["glm-5.2", "glm-5.1", "glm-5", "glm-5-turbo"],
     });
-
   }
 
   /**
-   * Initializes or updates the chat session parameters.
-   * @param {string} modelName - The name of the model to use.
-   * @param {string} systemInstruction - The system prompt/preamble.
-   * @param {number} [temperature] - The sampling temperature.
+   * @returns {object} Payload with the system prompt as its first message.
    */
-  startChat(modelName, systemInstruction, temperature = 0.7) {
-    this.currentModel = modelName || this.currentModel;
-    this.systemInstruction = systemInstruction;
-    this.temperature = temperature;
-    logger.info(
-      `[ZaiAdapter] startChat initialized. Model: ${this.currentModel} | Endpoint: ${this.baseURL}`,
-    );
-  }
-
-  /**
-   * Sends a message to the Z.AI API and records the interaction in history.
-   * @param {string|object|Array} message - The message content to send.
-   * @param {string} [role] - The role of the sender.
-   * @param {object} [options] - Request cancellation and shared retry budget.
-   * @param {AbortSignal} [options.signal] - Cancels requests and waits.
-   * @param {import("../../utils/requestBudget.js").default} [options.budget] - Shared request deadline.
-   * @returns {Promise<string>} The response text from the AI.
-   * @throws {Error} If the API request fails.
-   */
-  async _sendMessage(message, role = "user", { signal, budget } = {}) {
-    const timestamp = IRCFormatter.getTimestamp();
-    this.injectMessage(role, message, timestamp);
-    this._enforceContextLimit();
-    const historyLengthBefore = this.getHistory().length;
-
-    const payload = this._preparePayload();
-    this._validateContextPayload(payload);
-    this.lastPayload = payload;
-
-    await this._applyRateLimit(signal);
-
-    try {
-      return await this.retryHandler.execute(
-        async () => {
-          try {
-            logger.info(
-              `[ZaiAdapter] Requesting: ${this.client.defaults.baseURL}/chat/completions`,
-            );
-            const response = await this.client.post(
-              "/chat/completions",
-              payload,
-              { signal },
-            );
-            signal?.throwIfAborted();
-            return this._handleResponse(response);
-          } catch (error) {
-            throw this._handleApiError(error);
-          }
-        },
-        {
-          signal, budget,
-          recoverableErrors: ["Empty response from Z.AI"],
-          /**
-           * Callback executed on each retry attempt.
-           * @param {number} attempt - The current retry attempt number.
-           * @param {Error} error - The error that triggered the retry.
-           * @param {string} formattedDelay - The formatted delay string for display.
-           */
-          onRetry: (attempt, error, formattedDelay) => {
-            logger.warn(
-              `[ZaiAdapter] Retrying in ${formattedDelay}... (${attempt}/${this.retryHandler.maxRetries}) due to: ${error.message}`,
-            );
-            if (this.ui && this.ui.displayInfo) {
-              this.ui.displayInfo(
-                `Retrying Z.AI in ${formattedDelay}... (${attempt}/${this.retryHandler.maxRetries}) | Error: ${error.message}`,
-              );
-            }
-          },
-        },
-      );
-    } catch (error) {
-      if (this.getHistory().length === historyLengthBefore) {
-        this.popLastMessage();
-      }
-      throw error;
+  _buildPayload() {
+    const payload = super._buildPayload();
+    if (this.systemInstruction && payload.messages[0]?.role !== "system") {
+      payload.messages.unshift({ role: "system", content: this.systemInstruction });
     }
+    return payload;
   }
 
   /**
-   * Prepares the payload for the Z.AI /chat/completions endpoint.
-   *
-   * Prepends the system instruction as the leading `role:"system"` message
-   * (OpenAI/Z.AI convention), matching the NVIDIA adapter pattern. This is
-   * done at payload-build time rather than stored in history, so history
-   * stays conversation-only and the instruction is always fresh from
-   * startChat(). Idempotent: skips injection if history already leads with
-   * a system message (e.g. after hardReset).
-   * @private
-   * @returns {object} The formatted payload.
+   * @returns {object} Reasoning settings and explicit non-streaming mode.
    */
-  _preparePayload() {
-    const messages = this.getHistory().map((msg) => ({
-      role: msg.role,
-      content: this.formatTextForPayload(msg.role, msg.content, msg.timestamp),
-    }));
-
-    const hasSystem = messages.length > 0 && messages[0].role === "system";
-    if (this.systemInstruction && !hasSystem) {
-      messages.unshift({ role: "system", content: this.systemInstruction });
-    }
-
-    return {
-      model: this.currentModel,
-      messages,
-      temperature: this.temperature,
-      thinking: {
-        type: "enabled",
-      },
-      reasoning_effort: "low",
-      max_tokens: MAX_TOKENS,
-      stream: false,
-    };
+  getPayloadExtras() {
+    return { thinking: { type: "enabled" }, reasoning_effort: "low", stream: false };
   }
 
   /**
-   * Processes the API response and injects the assistant's message into history.
-   * @param {object} response - The axios response object.
-   * @private
-   * @returns {string} The extracted text content.
-   * @throws {Error} If the response text is empty.
-   */
-  _handleResponse(response) {
-    const textContent = this.normalizeResponseText(response.data.choices?.[0]?.message?.content || "");
-
-    if (textContent) {
-      const msgTimestamp = IRCFormatter.getTimestamp();
-      this.injectMessage("assistant", textContent, msgTimestamp);
-      return textContent;
-    }
-
-    throw new Error("Empty response from Z.AI");
-  }
-
-  /**
-   * Formats an API error into a standardized Error object.
-   * @param {Error} error - The caught error object.
-   * @private
-   * @returns {Error} A formatted Error object with name "APIError".
-   */
-  _handleApiError(error) {
-    return normalizeApiError(error);
-  }
-
-  /**
-   * Normalizes and injects a message into the chat history.
-   * @param {string} role - The role of the message sender.
-   * @param {string|object|Array} content - The content of the message.
-   * @param {string|null} [timestamp] - The timestamp of the message.
-   */
-  injectMessage(role, content, timestamp = null) {
-    this.historyManager.injectMessage(role, content, timestamp, this.immersionMode && this.renderingMode === "IRC");
-  }
-
-  /**
-   * Removes the last message from the chat history.
-   */
-  popLastMessage() {
-    this.historyManager.popLastMessage();
-  }
-
-  /**
-   * Resets the chat history, optionally with a new history array.
-   * @param {Array|null} [historyOverride] - The new history to set.
-   */
-  hardReset(historyOverride = null) {
-    this.historyManager.hardReset(historyOverride);
-    logger.info("[ZaiAdapter] History hard reset");
-  }
-
-  /**
-   * Retrieves the specific token output limit configured for ZAI.
-   * @returns {number} The maximum output tokens.
+   * @returns {number} Fixed output reserve.
    */
   getMaxOutputTokens() {
     return MAX_TOKENS;
   }
 
   /**
-   * Retrieves the current chat history.
-   * @returns {Array} The history array.
+   * @returns {Promise<string[]>} Model identifiers in catalog order.
    */
-  getHistory() {
-    return this.historyManager.getHistory();
-  }
-
-  /**
-   * Fetches the list of available models from the Z.AI API.
-   * @returns {Promise<string[]>} A list of model names.
-   */
-  async getAvailableModels() {
-    try {
-      const response = await this.client.get("/models");
-      return response.data.data.map((m) => m.id);
-    } catch (error) {
-      logger.error(`[ZaiAdapter] Error fetching models: ${error.message}`);
-      return FALLBACK_MODELS;
-    }
+  async _fetchModels() {
+    const response = await this.client.get("/models");
+    return response.data.data.map(({ id }) => id);
   }
 }
-
-export default ZaiAdapter;

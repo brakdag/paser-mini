@@ -3,13 +3,6 @@
   "diagnostics": [
     {
       "file": "src/core/chatManager.js",
-      "code": 2339,
-      "message": "Property 'chatManager' does not exist on type 'TurnProcessor'.",
-      "source": "chatManager",
-      "count": 1
-    },
-    {
-      "file": "src/core/chatManager.js",
       "code": 2345,
       "message": "Argument of type '{ [key: string]: (...args: unknown[]) => unknown; }' is not assignable to parameter of type '{ [key: string]: (...args: unknown[]) => Promise<unknown>; }'.\n  'string' index signatures are incompatible.\n    Type '(...args: unknown[]) => unknown' is not assignable to type '(...args: unknown[]) => Promise<unknown>'.\n      Type '{}' is missing the following properties from type 'Promise<unknown>': then, catch, finally, [Symbol.toStringTag]",
       "source": "this.tools",

@@ -25,8 +25,8 @@ echo "Project at: $PROJECT_ROOT"
 
 # 3. Check the supported runtime and install locked dependencies
 NODE_MAJOR=$(node -p 'process.versions.node.split(".")[0]')
-if [ "$NODE_MAJOR" != "24" ] && [ "$NODE_MAJOR" != "26" ]; then
-    echo "Error: Node 24.x or 26.x is required."
+if [ "$NODE_MAJOR" != "26" ]; then
+    echo "Error: Node 26.x is required."
     exit 1
 fi
 

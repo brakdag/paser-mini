@@ -4,9 +4,15 @@ import fs from "fs/promises";
 import PathValidator from "../utils/pathValidator.js";
 
 const MAX_STDOUT_SIZE = 50 * 1024; // 50KB limit to prevent context overflow
-const MAX_GREP_RESULTS = 10;
+const MAX_RESULTS = 10;
 const MAX_GREP_LINES = 50;
 const GREP_TIMEOUT_MS = 80000;
+const STOP_WARNINGS = {
+  lines: `Search stopped after ${MAX_GREP_LINES} matching lines; results are incomplete. Use a more specific query or path.`,
+  size: `Search stopped after ${MAX_STDOUT_SIZE / 1024}KB of output; results are incomplete. Use a more specific query or path.`,
+  timeout: `Search timed out after ${GREP_TIMEOUT_MS / 1000}s; results are incomplete. Use a more specific query or path.`,
+};
+const TRUNCATED_WARNING = `Truncated: showing ${MAX_RESULTS} matches; more exist. Use a more specific query or path.`;
 
 /**
  * Tools for searching files and text within the project.
@@ -70,7 +76,11 @@ export default class SearchTools {
     };
 
     await walk(root);
-    const visible = results.slice(0, MAX_GREP_RESULTS);
+    results.sort();
+    const visible = results.slice(0, MAX_RESULTS);
+    if (results.length > MAX_RESULTS) {
+      visible.push(`[warning] truncated: showing ${MAX_RESULTS} of ${results.length} matches; use a narrower pattern`);
+    }
     if (skipped) visible.push(`[warning] ${skipped} unreadable directories skipped`);
     return JSON.stringify(visible);
   }
@@ -129,24 +139,29 @@ export default class SearchTools {
       let stdoutData = "";
       let stderrData = "";
       let timer;
+      let settled = false;
+
+      /**
+       * Settles the promise once and stops the grep process.
+       * @param {string|null} stopReason - Why the search was cut short, if it was.
+       */
+      const stop = (stopReason) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        child.kill("SIGKILL");
+        resolve(JSON.stringify(this.#parseGrepOutput(stdoutData, rootPath, stopReason)));
+      };
 
       child.stdout.on("data", (data) => {
+        if (settled) return;
         stdoutData += data.toString();
 
-        // Abort if output exceeds max size
+        // Abort early so that huge outputs are never read in full
         if (Buffer.byteLength(stdoutData, "utf8") > MAX_STDOUT_SIZE) {
-          child.kill("SIGKILL");
-          clearTimeout(timer);
-          resolve(this.#parseGrepOutput(stdoutData, rootPath));
-          return;
-        }
-
-        const currentLines = stdoutData.split("\n").filter(Boolean).length;
-
-        if (currentLines >= MAX_GREP_LINES) {
-          child.kill("SIGKILL");
-          clearTimeout(timer);
-          resolve(this.#parseGrepOutput(stdoutData, rootPath));
+          stop("size");
+        } else if (stdoutData.split("\n").filter(Boolean).length >= MAX_GREP_LINES) {
+          stop("lines");
         }
       });
 
@@ -155,50 +170,47 @@ export default class SearchTools {
       });
 
       child.on("error", (err) => {
+        if (settled) return;
+        settled = true;
         clearTimeout(timer);
         reject(err);
       });
 
       child.on("close", (code) => {
+        if (settled) return;
+        settled = true;
         clearTimeout(timer);
         if (code === 1) {
-          return resolve(JSON.stringify([]));
-        }
-        if (code === 0 || code === null) {
-          return resolve(this.#parseGrepOutput(stdoutData, rootPath));
-        }
-        if (stdoutData) {
-          const results = JSON.parse(this.#parseGrepOutput(stdoutData, rootPath));
+          resolve(JSON.stringify([]));
+        } else if (code === 0 || code === null) {
+          resolve(JSON.stringify(this.#parseGrepOutput(stdoutData, rootPath)));
+        } else if (stdoutData) {
+          const results = this.#parseGrepOutput(stdoutData, rootPath);
           results.push({ warning: `Some paths were not searched: ${stderrData.trim().slice(0, 500)}` });
-          return resolve(JSON.stringify(results));
+          resolve(JSON.stringify(results));
+        } else {
+          reject(new Error(`Grep failed (code ${code}): ${stderrData.trim().slice(0, 500)}`));
         }
-        return reject(new Error(`Grep failed (code ${code}): ${stderrData.trim().slice(0, 500)}`));
       });
 
-      timer = setTimeout(() => {
-        child.kill("SIGKILL");
-        resolve(this.#parseGrepOutput(stdoutData, rootPath));
-      }, GREP_TIMEOUT_MS);
+      timer = setTimeout(() => stop("timeout"), GREP_TIMEOUT_MS);
     });
   }
 
   /**
-   * Parses the raw stdout from grep into a structured JSON format.
+   * Parses the raw stdout from grep into structured results, appending a warning when cut short.
    * @param {string} stdout - The raw grep output.
    * @param {string} rootPath - The root path for relative path calculation.
-   * @returns {string} JSON string of parsed results.
+   * @param {string|null} [stopReason] - Why grep was killed early: "lines", "size" or "timeout".
+   * @returns {object[]} Matches, followed by at most one warning object.
    */
-  #parseGrepOutput(stdout, rootPath) {
-    if (!stdout) {
-      return JSON.stringify([]);
-    }
-
+  #parseGrepOutput(stdout, rootPath, stopReason = null) {
     const MAX_RESULT_LENGTH = 1000; // 1KB limit per matched line content
 
-    const parsedResults = stdout
+    // The last segment is empty, or a partial line cut off by an early kill.
+    const matches = stdout
       .split("\n")
-      .filter((line) => line)
-      .slice(0, MAX_GREP_RESULTS)
+      .slice(0, -1)
       .map((line) => {
         // grep -Z separates the file name with NUL, so names may contain colons.
         const separator = line.indexOf("\0");
@@ -226,7 +238,14 @@ export default class SearchTools {
       })
       .filter(Boolean);
 
-    return JSON.stringify(parsedResults);
+    /** @type {object[]} */
+    const results = matches.slice(0, MAX_RESULTS);
+    if (stopReason) {
+      results.push({ warning: STOP_WARNINGS[stopReason] });
+    } else if (matches.length > MAX_RESULTS) {
+      results.push({ warning: TRUNCATED_WARNING });
+    }
+    return results;
   }
 }
 

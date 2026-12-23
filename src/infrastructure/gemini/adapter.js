@@ -40,11 +40,11 @@ class GeminiAdapter extends BaseAdapter {
     this.systemInstruction = null;
     this.temperature = 0.7;
     this.lastPayload = null;
-    this.renderingMode = "IRC";
-    this.lastRequestTime = 0;
 
+    // The credential travels in a header: URLs end up in error reports and logs.
     this.client = axios.create({
       timeout: 600000,
+      headers: { "x-goog-api-key": this.apiKey },
     });
     this.retryHandler = new RetryHandler();
   }
@@ -106,7 +106,7 @@ class GeminiAdapter extends BaseAdapter {
         top_k: 64,
         maxOutputTokens: this.getMaxOutputTokens(),
         thinkingConfig: {
-          thinkingLevel: "high", // O "low", "medium", "xhigh" según prefieras
+          thinkingLevel: "high", // Also "low" or "medium".
         },
       },
     };
@@ -198,7 +198,7 @@ class GeminiAdapter extends BaseAdapter {
             this.lastPayload = payload;
 
             const modelName = this.currentModel.replace(/^models\//, "");
-            const url = `${BASE_URL}/models/${modelName}:generateContent?key=${this.apiKey}`;
+            const url = `${BASE_URL}/models/${modelName}:generateContent`;
 
             const response = await this.client.post(url, payload, { signal });
             signal?.throwIfAborted();
@@ -357,7 +357,7 @@ class GeminiAdapter extends BaseAdapter {
    */
   async getAvailableModels() {
     try {
-      const url = `${BASE_URL}/models?key=${this.apiKey}`;
+      const url = `${BASE_URL}/models`;
       const response = await this.client.get(url, { timeout: 10000 });
       const { data } = response;
       return data.models.map((m) => m.name);
@@ -375,7 +375,7 @@ class GeminiAdapter extends BaseAdapter {
    */
   async _probeModel(modelName, options) {
     const name = modelName.replace(/^models\//, "");
-    const url = `${BASE_URL}/models/${name}:generateContent?key=${this.apiKey}`;
+    const url = `${BASE_URL}/models/${name}:generateContent`;
     await this.client.post(url, { contents: [{ role: "user", parts: [{ text: "hi" }] }] }, options);
   }
 }

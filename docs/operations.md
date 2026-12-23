@@ -1,6 +1,6 @@
 # Operating reference
 
-Paser Mini targets Debian/Linux and Node 24.x or 26.x. Run `npm ci --ignore-scripts`
+Paser Mini targets Debian/Linux and Node 26.x. Run `npm ci --ignore-scripts`
 inside the clone; run `npm start` there or use the launcher installed by
 `bash install.sh`. Run `paser-mini` from the project you want the agent to access:
 project paths and state are based on that working directory, while bundled code
@@ -14,7 +14,7 @@ model names are currently offered by a provider; select an available model using
 
 | Feature | Required executable or configuration |
 | --- | --- |
-| CLI and installer | Node 24/26, npm; installer also uses Bash, `readlink -f`, `dirname`, `mkdir`, `ln`, `chmod` |
+| CLI and installer | Node 26, npm; installer also uses Bash, `readlink -f`, `dirname`, `mkdir`, `ln`, `chmod` |
 | Git tools and test fixtures | `git` |
 | Text search | GNU `grep`; globs are handled in JavaScript |
 | Web search and HTML rendering | `elinks`; search queries contact DuckDuckGo with Brave fallback |
@@ -204,9 +204,10 @@ open a session file or install process exception/signal handlers. The executable
 starts logging explicitly; programmatic callers can start the logger or let the
 first accepted write open it, and await `shutdownStreams()` when done.
 
-Compatible chat-completions adapters compose the shared request transport and
-history policies in `compatibleChat.js`; Gemini, Cohere and specialized provider
-payloads retain their own mapping. Local default model choices live in
+Providers using the OpenAI chat-completions protocol extend
+`openAICompatibleAdapter.js`, which owns transport, retries and history; each
+subclass declares its connection and overrides only its differences. Gemini and
+Cohere have their own protocols and mapping. Local default model choices live in
 `providerDefaults.js` and are shared by the factory and adapters. They are local
 fallbacks, not a check that those models remain remotely available.
 

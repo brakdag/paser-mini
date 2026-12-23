@@ -6,8 +6,11 @@ import RepetitionDetector from "./repetitionDetector.js";
 import logger from "./logger.js";
 import ConfigManager from "./configManager.js";
 import TurnProcessor from "./turnProcessor.js";
-import { estimateContextTokens } from "../infrastructure/contextBudget.js";
 import SshSession from "./sshSession.js";
+import ChatLoop from "./chatLoop.js";
+import TurnCheckpoint from "./turnCheckpoint.js";
+import describeContextUsage from "./contextUsage.js";
+import { prepareAssistant, replaceHistory, startWithDeadline } from "./assistantStartup.js";
 
 /**
  * ChatManager orchestrates the interaction between the user, the AI assistant,
@@ -71,7 +74,6 @@ class ChatManager {
       this.ui,
       this.repetitionDetector,
     );
-    this.turnProcessor.chatManager = this;
 
     this.ui.setIdentities(this.user, this.model);
     logger.setAgentNickname(this.model.nickname);
@@ -81,7 +83,6 @@ class ChatManager {
       this.assistant.setImmersionMode(this.immersionMode);
     }
     this.stopRequested = false;
-    this.logOpened = false;
     this._lastTurn = null;
     this._turnInProgress = false;
   }
@@ -122,57 +123,45 @@ class ChatManager {
    * @param {object} [params.configOverrides] - Candidate configuration, applied before persisting a successful switch.
    */
   async switchProvider({ providerId, modelName, temp, configOverrides = {} }) {
-    if (this._initialization || this._turnInProgress || this._reconfiguring) {
-      throw new Error("Wait for the active turn or reconfiguration to finish.");
-    }
+    this._assertReconfigurable();
     if (!modelName?.trim() || !Number.isFinite(temp)) {
       throw new Error("A model name and finite temperature are required.");
     }
     this._reconfiguring = true;
     try {
-      const previous = this.assistant;
-      const preserveHistory = previous.providerId === providerId;
-      const nextModel = { ...this.model, name: modelName, temperature: temp };
-      const candidateConfig = {
-        ...configOverrides, model_name: modelName,
-      };
-      const configManager = {
-        /**
-         * @param {string} key - Configuration key.
-         * @param {unknown} [fallback] - Default value.
-         * @returns {unknown} Candidate value or current session setting.
-         */
-        get: (key, fallback) => Object.hasOwn(candidateConfig, key)
-          ? candidateConfig[key] : this.configManager.get(key, fallback),
-      };
-      const candidate = await this.providerManager.createAdapter({
-        providerId, ui: this.ui, configManager,
-        userNickname: this.user.nickname, agentNickname: this.model.nickname,
-      });
-      candidate.setIdentities({ ...this.user }, nextModel);
-      candidate.setRenderingMode(this.renderingMode);
-      candidate.setImmersionMode(this.immersionMode);
-      await candidate.startChat(modelName, this.systemInstruction, temp);
-      candidate.configManager = this.configManager;
-      if (preserveHistory) {
-        const history = candidate.getHistory();
-        history.splice(0, history.length, ...structuredClone(previous.getHistory()));
-        candidate.updateSystemInstruction(this.systemInstruction);
-      }
-      candidate.checkContextLimit?.(this.contextWindowLimit);
-      candidate.setIdentities(this.user, this.model);
-      this.bindToolContexts(candidate);
-      Object.assign(this.model, nextModel);
-      this.assistant = candidate;
-      this.turnProcessor.assistant = candidate;
-      this.turnProcessor.api.assistant = candidate;
-      this._lastTurn = null;
-      this.repetitionDetector.reset();
-      this.engine.toolTracker.reset();
+      const preserveHistory = this.assistant.providerId === providerId;
+      const model = { ...this.model, name: modelName, temperature: temp };
+      const candidate = await prepareAssistant(this, { providerId, model, configOverrides, preserveHistory });
+      this._activateAssistant(candidate, model);
       if (!preserveHistory) this.ui.displayInfo("Provider changed: conversation history restarted.");
     } finally {
       this._reconfiguring = false;
     }
+  }
+
+  /**
+   * Rejects configuration changes while the session is busy.
+   */
+  _assertReconfigurable() {
+    if (this._initialization || this._turnInProgress || this._reconfiguring) {
+      throw new Error("Wait for the active turn or reconfiguration to finish.");
+    }
+  }
+
+  /**
+   * Makes a prepared adapter the active one and discards state tied to the previous one.
+   * @param {object} assistant - Started adapter.
+   * @param {object} model - Model settings it was started with.
+   */
+  _activateAssistant(assistant, model) {
+    assistant.setIdentities(this.user, this.model);
+    this.bindToolContexts(assistant);
+    Object.assign(this.model, model);
+    this.assistant = assistant;
+    this.turnProcessor.setAssistant(assistant);
+    this._lastTurn = null;
+    this.repetitionDetector.reset();
+    this.engine.toolTracker.reset();
   }
 
   /**
@@ -203,9 +192,7 @@ class ChatManager {
    * @param {boolean} [pureMode] - The explicit execution mode, retained when omitted.
    */
   async updateSystemContext(systemInstruction, tools, pureMode = this.pureMode) {
-    if (this._initialization || this._turnInProgress || this._reconfiguring) {
-      throw new Error("Wait for the active turn or reconfiguration to finish.");
-    }
+    this._assertReconfigurable();
     this._reconfiguring = true;
     try {
       if (!pureMode) await this.prepareToolContexts?.();
@@ -214,16 +201,13 @@ class ChatManager {
         this.assistant.updateSystemInstruction?.(systemInstruction);
       } catch (error) {
         this.assistant.systemInstruction = this.systemInstruction;
-        const current = this.assistant.getHistory();
-        current.splice(0, current.length, ...history);
+        replaceHistory(this.assistant, history);
         throw error;
       }
       this.systemInstruction = systemInstruction;
       this.pureMode = pureMode;
       this.tools = tools;
-      this.engine.tools = tools;
-      this.engine.strictPureMode = pureMode;
-      this.turnProcessor.tools = tools;
+      this.turnProcessor.setTools(tools, pureMode);
     } finally {
       this._reconfiguring = false;
     }
@@ -307,24 +291,14 @@ class ChatManager {
   async initializeSession() {
     if (this.stopRequested) throw new Error("Session is closed");
     if (this._turnInProgress || this._reconfiguring || this._initialization) throw new Error("Session initialization or a turn is in progress");
-    const controller = new AbortController();
-    this._initialization = controller;
-    const timer = setTimeout(() => controller.abort(new Error("Session startup timed out after 10 seconds")), 10000);
-    let onAbort;
+    this._initialization = new AbortController();
     try {
       this.assistant.setIdentities(this.user, this.model);
-      await Promise.race([
-        Promise.resolve().then(() => this.assistant.startChat(this.model.name, this.systemInstruction, this.model.temperature, { signal: controller.signal })),
-        new Promise((_, reject) => {
-          /** @returns {void} Rejects the startup wait when its owner closes the session. */
-          onAbort = () => reject(controller.signal.reason);
-          controller.signal.addEventListener("abort", onAbort, { once: true });
-        }),
-      ]);
-      controller.signal.throwIfAborted();
+      await startWithDeadline(
+        signal => this.assistant.startChat(this.model.name, this.systemInstruction, this.model.temperature, { signal }),
+        this._initialization,
+      );
     } finally {
-      clearTimeout(timer);
-      controller.signal.removeEventListener("abort", onAbort);
       this._initialization = null;
     }
   }
@@ -352,81 +326,12 @@ class ChatManager {
   }
 
   /**
-   * Reports a failed interactive turn and leaves the session available.
-   * @param {Error & {response?: {status?: number}, code?: string}} error - Turn failure.
-   */
-  _reportTurnError(error) {
-    if (error.name === "UserInterruptException") {
-      logger.info("Turn interrupted by user input");
-      this.ui.displayInfo("Agent interrupted. Processing new request...");
-    } else if (error.name === "APIError") {
-      const statusCode = error.response?.status || error.code || error.name;
-      this.ui.displayError(
-        `AI connection error (${statusCode}): ${error.message}. The session remains active; please try again in a moment.`,
-      );
-    } else if (error.name !== "TurnLimitError") {
-      // TurnProcessor already displayed turn limits.
-      this.ui.displayError(`Critical error in processTurn: ${error.message}`);
-      logger.error(`Critical error: ${error.message}`, { stack: error.stack });
-    }
-  }
-
-  /**
    * Starts the main chat loop and initializes memory/system contexts.
    * @param {string|null} [initialInput] - Optional initial message to process.
    * @returns {Promise<void>}
    */
   async run(initialInput = null) {
-    logger.info("Initializing ChatManager.run");
-
-    this.ui.initInput?.();
-    try {
-      await this.initializeSession();
-    } catch (error) {
-      if (this.stopRequested) return;
-      throw error;
-    }
-
-    if (initialInput) {
-      const logMsg = this.ui.getLogOpenedString();
-      const welcomeMsg = "System initialized. Ready for input.";
-      const combinedMsg = `${logMsg}\n${welcomeMsg}`;
-
-      // Mostramos el mensaje visualmente en la UI, pero NO se inyecta al historial del modelo para evitar contaminar el contexto.
-      this.ui.displayChatMessage("system", combinedMsg);
-      this.logOpened = true;
-      try {
-        await this.processTurn(initialInput);
-      } catch (error) {
-        this._reportTurnError(error);
-      }
-    }
-
-    while (!this.stopRequested) {
-      try {
-        const input = await this.ui.requestInput();
-        if (input === null || this.stopRequested) {
-          this.requestExit();
-          break;
-        }
-        if (input) {
-          if (!this.logOpened && this.systemInstruction) {
-            const logMsg = this.ui.getLogOpenedString();
-            // Mostramos el mensaje visualmente en la UI, pero NO se inyecta al historial del modelo para evitar contaminar el contexto.
-            this.ui.displayChatMessage("system", logMsg);
-            this.logOpened = true;
-          }
-
-          const handled = await this.commandHandler.handle(input);
-          if (!handled) {
-            this.ui.displayChatMessage(this.user.nickname, input);
-            await this.processTurn(input);
-          }
-        }
-      } catch (e) {
-        this._reportTurnError(e);
-      }
-    }
+    await new ChatLoop(this).run(initialInput);
   }
 
   /**
@@ -471,47 +376,17 @@ class ChatManager {
       return false;
     }
 
-    const historyBefore = structuredClone(this.assistant.getHistory());
-    const repetitionBefore = structuredClone(this.repetitionDetector.buffer);
-    const attemptsBefore = structuredClone(this.engine.toolTracker.attempts);
-    const outcomesBefore = structuredClone(this.engine.toolTracker.outcomes);
+    const checkpoint = new TurnCheckpoint(this.assistant, this.repetitionDetector, this.engine.toolTracker);
     try {
-      const history = this.assistant.getHistory();
-      history.splice(0, history.length, ...structuredClone(previous.before));
+      replaceHistory(this.assistant, structuredClone(previous.before));
       this.repetitionDetector.reset();
       await this.processTurn(userInput);
       return true;
     } catch (error) {
-      const history = this.assistant.getHistory();
-      history.splice(0, history.length, ...historyBefore);
-      this.repetitionDetector.buffer = repetitionBefore;
-      this.engine.toolTracker.attempts = attemptsBefore;
-      this.engine.toolTracker.outcomes = outcomesBefore;
+      checkpoint.restore();
       this._lastTurn = previous;
       throw error;
     }
-  }
-
-  /**
-   * Stops the execution of the chat loop.
-   */
-  stopExecution() {
-    this.stopRequested = true;
-    this._initialization?.abort(new Error("Session startup cancelled"));
-    this.turnProcessor.cancelPendingTurn();
-  }
-
-  /**
-   * Estimates token usage from the system instruction and history.
-   * @returns {number} The character-based estimate.
-   * @private
-   */
-  _calculateTokenCount() {
-    const systemInstruction = this.systemInstruction || "";
-    const history = this.assistant.getHistory ? this.assistant.getHistory() : [];
-
-    const charsPerToken = typeof this.assistant.getCharsPerToken === "function" ? this.assistant.getCharsPerToken() : 3.5;
-    return estimateContextTokens(history, systemInstruction, charsPerToken);
   }
 
   /**
@@ -519,13 +394,7 @@ class ChatManager {
    * @returns {string} A formatted string showing current/limit and percentage.
    */
   getTokenCount() {
-    const usage = this.assistant.getContextUsage?.();
-    const count = usage?.input ?? this._calculateTokenCount();
-    const limit = usage?.limit ?? this.contextWindowLimit;
-    if (!limit) return `~${count} input tokens (local limit disabled)`;
-    const reserved = (usage?.output ?? 4096) + (usage?.overhead ?? 500);
-    const total = count + reserved;
-    return `~${total}/${limit}(${((total / limit) * 100).toFixed(1)}%; ${reserved} reserved)`;
+    return describeContextUsage(this.assistant, this.systemInstruction, this.contextWindowLimit);
   }
 }
 

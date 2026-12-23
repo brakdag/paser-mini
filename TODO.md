@@ -2,10 +2,32 @@
 
 ## Tareas pendientes
 
-No hay tareas pendientes.
+Origen: [Diagnóstico.md](Diagnóstico.md), donde está el detalle de cada hallazgo.
+
+### Siguientes
+
+- [ ] **D07 · Credenciales ausentes (M5).** Informar qué variable falta en lugar de enviar `Bearer undefined`.
+- [ ] **D08 · Dividir `handleMcp` y `handleSsh` (M3).** Una función por subcomando.
+- [ ] **D09 · Dividir las funciones más complejas (M3).** `fetchRaw`, `renderWeb`, `_connectServer`, `buildPrompt`, `inspect` y `_evaluateAST`.
+- [ ] **D10 · Registro único de comandos (M6).** Despacho, nombres reservados y `/help` desde una sola tabla.
+- [ ] **D11 · Separar las capas (M4).** Mover `logger`, `exceptions`, `configManager` y `schemas` fuera de `core`.
+- [ ] **D12 · Reducir la deuda de tipos (M7).** Clase `ApiError` común y vaciar las entradas de `src/` del inventario.
+- [ ] **D13 · Eliminar código sin uso y la ubicación fija del log.** Ver "Prioridad baja" en el diagnóstico.
+- [ ] **D14 · Límites de complejidad y cobertura mínima** en ESLint y en las pruebas.
+- [ ] **D15 · Formato automático.** Prettier y `.editorconfig`.
+- [ ] **D16 · Ordenar el repositorio.** Mover los informes de la raíz y añadir `CHANGELOG.md`, `CONTRIBUTING.md` y `SECURITY.md`.
+- [ ] **D17 · Vulnerabilidad moderada de `semver`.** Ejecutar `npm audit fix` y revisar el lockfile.
+- [ ] **D19 · Constructor sin escrituras.** `ChatManager` guarda `rendering_mode` en disco cada vez que se crea; separar aplicar de guardar.
+- [ ] **D18 · Pruebas en paralelo.** Repartir la suite en procesos para reducir la espera.
 
 ## Completadas sin archivar
 
+- [x] **D01 · Fuga de la API key de Gemini.** La clave viaja en la cabecera `x-goog-api-key` y los errores fatales ya no imprimen la petición (`src/utils/describeError.js`).
+- [x] **D02 · Aviso de recorte en `glob` y `grep`.** Se mantiene el máximo de 10 resultados; el modelo recibe un aviso cuando hay más o la búsqueda se detuvo.
+- [x] **D03 · Modelo predeterminado de Groq.** Ahora es `openai/gpt-oss-20b`, con `openai/gpt-oss-120b` como respaldo.
+- [x] **D04 · CI.** Solo Node 26 y compilación de `node-pty`. Falta confirmar el resultado en GitHub tras el próximo push.
+- [x] **D05 · Adaptadores unificados.** Nueve proveedores heredan de `OpenAICompatibleAdapter`; Gemini y Cohere usan protocolos propios.
+- [x] **D06 · `ChatManager` dividido.** Salieron `chatLoop.js`, `assistantStartup.js`, `turnCheckpoint.js` y `contextUsage.js`.
 - [x] **C01 · Ejecutar comandos de consola del usuario con `!`.** `! ls -la` (o `!ls -la`) reemplaza a `/run ls -la` como forma principal, siguiendo el estándar de Claude Code. `/run` se conserva como alias.
 
 ## Historial

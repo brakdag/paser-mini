@@ -8,7 +8,7 @@ const DEFAULT_MODELS = Object.freeze({
   HUGGINGFACE: "meta-llama/Meta-Llama-3-8B-Instruct",
   OPENROUTER: "stealth/crouton-alpha",
   ZENMUX: "google/gemini-3.1-pro-preview",
-  GROQ: "llama3-8b-8192",
+  GROQ: "openai/gpt-oss-20b",
   CEREBRAS: "llama3.1-8b",
   COHERE: "command-a-03-2025",
   CLOUDFLARE: "@cf/meta/llama-3.1-8b-instruct",

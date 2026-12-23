@@ -1,0 +1,216 @@
+import axios from "axios";
+import BaseAdapter from "./baseAdapter.js";
+import { normalizeApiError, readErrorBody, requestChatText } from "./compatibleChat.js";
+import { normalizeContent, normalizeRole } from "./historyNormalizer.js";
+import logger from "../core/logger.js";
+import IRCFormatter from "../utils/ircFormatter.js";
+import RetryHandler from "../utils/retryHandler.js";
+
+const DEFAULT_TEMPERATURE = 0.7;
+const REQUEST_TIMEOUT_MS = 10 * 60 * 1000;
+
+/**
+ * Shared adapter for providers implementing the OpenAI chat-completions protocol.
+ * Subclasses declare their connection and override only what differs on the wire.
+ * History rollback and the total deadline belong to BaseAdapter.sendMessage.
+ */
+export default class OpenAICompatibleAdapter extends BaseAdapter {
+  systemInstructionInHistory = true;
+
+  supportsStreaming = true;
+
+  /** @type {string[]|undefined} Stream finish reasons accepted as a usable reply. */
+  finishReasons;
+
+  /**
+   * @param {object} session - Session dependencies accepted by BaseAdapter.
+   * @param {object} session.ui - The UI interface.
+   * @param {object} session.configManager - The configuration manager.
+   * @param {string} [session.userNickname] - The user's nickname.
+   * @param {string} [session.agentNickname] - The agent's nickname.
+   * @param {object} provider - Connection declared by the subclass.
+   * @param {string} provider.label - Provider name shown in messages.
+   * @param {string} provider.baseURL - API root.
+   * @param {string} provider.defaultModel - Model used until startChat selects another.
+   * @param {string} [provider.apiKey] - Bearer credential.
+   * @param {object} [provider.headers] - Additional HTTP headers.
+   * @param {string[]} [provider.fallbackModels] - Models offered when the catalog is unavailable.
+   */
+  constructor(session, { label, baseURL, defaultModel, apiKey, headers = {}, fallbackModels = [] }) {
+    super(session);
+    this.label = label;
+    this.apiKey = apiKey;
+    this.currentModel = defaultModel;
+    this.fallbackModels = fallbackModels;
+    this.history = [];
+    this.lastPayload = null;
+    this.systemInstruction = null;
+    this.temperature = DEFAULT_TEMPERATURE;
+    this.client = axios.create({
+      baseURL,
+      timeout: REQUEST_TIMEOUT_MS,
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", ...headers },
+    });
+    this.retryHandler = new RetryHandler();
+    // Some providers answer HTTP 200 without content while a model is degraded.
+    this.recoverableErrors = [`Empty response from ${label}`];
+  }
+
+  /**
+   * Configures the chat session.
+   * @param {string} modelName - Model identifier.
+   * @param {string} systemInstruction - System prompt.
+   * @param {number} [temperature] - Sampling temperature.
+   * @param {object} [_options] - Startup options used by providers with remote metadata.
+   * @returns {void|Promise<void>} Completion when a provider starts asynchronously.
+   */
+  startChat(modelName, systemInstruction, temperature = DEFAULT_TEMPERATURE, _options = {}) {
+    this.currentModel = modelName || this.currentModel;
+    this.temperature = temperature;
+    this.updateSystemInstruction(systemInstruction);
+  }
+
+  /**
+   * Performs one exchange, retrying transient failures within the shared budget.
+   * @param {string|object|Array} message - Raw input.
+   * @param {string} [role] - Sender role.
+   * @param {object} [options] - Shared request budget and cancellation.
+   * @param {AbortSignal} [options.signal] - Cancels requests and waits.
+   * @param {import("../utils/requestBudget.js").default} [options.budget] - Request deadline.
+   * @returns {Promise<string>} Assistant text.
+   */
+  async _sendMessage(message, role = "user", { signal, budget } = {}) {
+    this.injectMessage(role, message);
+    this._enforceContextLimit();
+    const payload = this._buildPayload();
+    this._validateContextPayload(payload);
+    this.lastPayload = payload;
+    await this._applyRateLimit(signal);
+    return this.retryHandler.execute(() => this.#attempt(payload, signal), {
+      signal, budget, recoverableErrors: this.recoverableErrors,
+      /**
+       * Reports one retry without logging conversation contents.
+       * @param {number} attempt - Attempt number.
+       * @param {Error} error - Failure.
+       * @param {string} delay - Human-readable wait.
+       */
+      onRetry: (attempt, error, delay) => {
+        const progress = `${attempt}/${this.retryHandler.maxRetries}`;
+        logger.warn(`[${this.constructor.name}] Retrying in ${delay} (${progress}): ${error.message}`);
+        this.ui?.displayInfo?.(`Retrying ${this.label} in ${delay}... (${progress}) | Error: ${error.message}`);
+      },
+    });
+  }
+
+  /**
+   * Sends the payload once and records a usable reply.
+   * @param {object} payload - Wire payload.
+   * @param {AbortSignal} [signal] - Request cancellation.
+   * @returns {Promise<string>} Assistant text.
+   */
+  async #attempt(payload, signal) {
+    try {
+      const text = this.normalizeResponseText(await requestChatText(this, payload, { signal, finishReasons: this.finishReasons }));
+      if (!text) throw new Error(`Empty response from ${this.label}`);
+      this.injectMessage("assistant", text);
+      return text;
+    } catch (error) {
+      await readErrorBody(error, signal);
+      signal?.throwIfAborted();
+      throw this._handleApiError(error);
+    }
+  }
+
+  /**
+   * Projects the session onto the wire format.
+   * @returns {object} Chat-completions payload without the stream flag.
+   */
+  _buildPayload() {
+    return {
+      model: this.currentModel,
+      messages: this.getHistory().map(({ role, content, timestamp }) => ({
+        role, content: this.formatTextForPayload(role, content, timestamp),
+      })),
+      temperature: this.temperature,
+      max_tokens: this.getMaxOutputTokens(),
+      ...this.getPayloadExtras(),
+    };
+  }
+
+  /**
+   * Hook for provider-specific payload fields.
+   * @returns {object} Additional top-level fields.
+   */
+  getPayloadExtras() {
+    return {};
+  }
+
+  /**
+   * Hook for provider-specific error bodies.
+   * @param {object} error - Transport or response failure.
+   * @returns {Error} Public API error.
+   */
+  _handleApiError(error) {
+    return normalizeApiError(error);
+  }
+
+  /**
+   * Appends raw content, including media blocks, to the history.
+   * @param {string} role - Sender identity or API role.
+   * @param {string|object|Array} content - Raw content.
+   * @param {string|null} [timestamp] - Optional timestamp.
+   */
+  injectMessage(role, content, timestamp = null) {
+    const apiRole = normalizeRole(role, this.user.nickname, this.model.nickname);
+    this.history.push({
+      role: apiRole,
+      content: normalizeContent(content, apiRole, this.immersionMode && this.renderingMode === "IRC"),
+      timestamp: timestamp || IRCFormatter.getTimestamp(),
+    });
+  }
+
+  /** Removes the most recent message. */
+  popLastMessage() {
+    this.history.pop();
+  }
+
+  /**
+   * Resets history with one leading system message and without mutating the replacement.
+   * @param {Array|null} [historyOverride] - Replacement conversation.
+   */
+  hardReset(historyOverride = null) {
+    this.history = structuredClone(historyOverride || []);
+    this.updateSystemInstruction(this.systemInstruction);
+    logger.info(`[${this.constructor.name}] History hard reset`);
+  }
+
+  /**
+   * @returns {Array} The mutable conversation history.
+   */
+  getHistory() {
+    return this.history;
+  }
+
+  /**
+   * Lists models, falling back to the bundled names when the catalog is unavailable.
+   * @returns {Promise<string[]>} Model identifiers.
+   */
+  async getAvailableModels() {
+    try {
+      return await this._fetchModels();
+    } catch (error) {
+      logger.error(`[${this.constructor.name}] Error fetching models: ${error.message}`);
+      this.ui?.displayInfo?.(`Could not fetch ${this.label} models (${error.message}).${this.fallbackModels.length ? " Using fallback list." : ""}`);
+      return [...this.fallbackModels];
+    }
+  }
+
+  /**
+   * Hook for provider-specific catalogs.
+   * @returns {Promise<string[]>} Model identifiers.
+   */
+  async _fetchModels() {
+    const response = await this.client.get("/models");
+    return response.data.data.map(({ id }) => id).sort();
+  }
+}
