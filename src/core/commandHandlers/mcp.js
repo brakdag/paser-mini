@@ -1,0 +1,169 @@
+import fsp from "fs/promises";
+import path from "path";
+import mcpManager from "../../infrastructure/McpManager.js";
+import reloadPrompt from "./reloadPrompt.js";
+
+const INVALID_INDEX = "Invalid index. Use /mcp to list available servers.";
+
+/**
+ * @typedef {object} McpState
+ * @property {object} chatManager The chat manager instance.
+ * @property {object} ui The terminal UI instance.
+ * @property {string} configPath Absolute path of mcp.json.
+ * @property {object} config The parsed mcp.json content.
+ * @property {string[]} serverNames Configured server names in display order.
+ */
+
+/**
+ * Handles the /mcp command: lists, enables, disables and removes MCP servers in mcp.json.
+ */
+class McpCommands {
+  /**
+   * Dispatches an /mcp payload to the matching action. Unknown actions list the servers.
+   * @param {object} chatManager The chat manager instance.
+   * @param {object} ui The terminal UI instance.
+   * @param {string} payload The arguments (e.g., '-1', 'on 1', 'off 2').
+   * @returns {Promise<boolean>} True if the operation succeeded.
+   */
+  static async handleMcp(chatManager, ui, payload) {
+    const configPath = path.join(process.cwd(), ".paser-mini", "config", "mcp.json");
+    let config;
+
+    try {
+      config = JSON.parse(await fsp.readFile(configPath, "utf8"));
+    } catch (e) {
+      ui.displayError(`Could not read mcp.json: ${e.message}`);
+      return true;
+    }
+
+    const state = { chatManager, ui, configPath, config, serverNames: Object.keys(config.mcpServers || {}) };
+    const [rawAction = "", ...args] = payload ? payload.split(/\s+/) : [];
+    const action = rawAction.toLowerCase();
+
+    if (action === "on" || action === "off") {
+      await McpCommands.toggle(state, action === "on", args);
+    } else if (action.startsWith("-")) {
+      await McpCommands.remove(state, action.substring(1));
+    } else {
+      McpCommands.list(state);
+    }
+    return true;
+  }
+
+  /**
+   * Resolves a 1-based index into a configured server name.
+   * @param {string[]} serverNames Configured server names in display order.
+   * @param {string} text The index as typed by the user.
+   * @returns {string|null} The server name, or null when the index is missing or out of range.
+   */
+  static resolveServer(serverNames, text) {
+    const index = parseInt(text, 10) - 1;
+    if (Number.isNaN(index) || index < 0 || index >= serverNames.length) return null;
+    return serverNames[index];
+  }
+
+  /**
+   * Persists the in-memory configuration to mcp.json.
+   * @param {McpState} state The command state.
+   * @returns {Promise<void>} Resolves once the file is written.
+   */
+  static writeConfig(state) {
+    return fsp.writeFile(state.configPath, JSON.stringify(state.config, null, 2), "utf8");
+  }
+
+  /**
+   * Prints the configured servers with their status and connection details.
+   * @param {McpState} state The command state.
+   * @returns {void}
+   */
+  static list({ ui, config, serverNames }) {
+    if (serverNames.length === 0) {
+      ui.displayInfo("No MCP servers configured.");
+      return;
+    }
+
+    ui.displayInfo("--- MCP Servers ---");
+    serverNames.forEach((name, i) => {
+      const server = config.mcpServers[name];
+      const status = server.enabled === false ? "[OFF]" : "[ON]";
+      const connectionInfo = server.type === "http"
+        ? server.url
+        : `${server.command} ${(server.args || []).join(" ")}`;
+      ui.displayMessage(`[${i + 1}] ${status} ${name} (${connectionInfo})`);
+    });
+    ui.displayInfo("-------------------");
+  }
+
+  /**
+   * Enables or disables one server by its 1-based index, persists it and reconnects or disconnects it.
+   * @param {McpState} state The command state.
+   * @param {boolean} desiredState True to enable, false to disable.
+   * @param {string[]} args The arguments after the action; the first is the index.
+   * @returns {Promise<void>} Resolves once the change is applied or reported.
+   */
+  static async toggle(state, desiredState, args) {
+    const { ui, config, chatManager } = state;
+    if (args.length < 1) {
+      ui.displayError("Usage: /mcp <on|off> <index>");
+      return;
+    }
+    const targetServer = McpCommands.resolveServer(state.serverNames, args[0]);
+    if (targetServer === null) {
+      ui.displayError(INVALID_INDEX);
+      return;
+    }
+
+    const targetConfig = config.mcpServers[targetServer];
+    const isCurrentlyEnabled = targetConfig.enabled !== false;
+    if (isCurrentlyEnabled === desiredState) {
+      ui.displayInfo(`MCP server '${targetServer}' is already ${desiredState ? "ENABLED" : "DISABLED"}.`);
+      return;
+    }
+
+    targetConfig.enabled = desiredState;
+    try {
+      await McpCommands.writeConfig(state);
+      if (desiredState) {
+        await mcpManager.connectServer(targetServer, targetConfig);
+      } else {
+        await mcpManager.disconnectServer(targetServer);
+      }
+      await reloadPrompt(chatManager);
+
+      if (desiredState && !mcpManager.clients.has(targetServer)) {
+        ui.displayError(`MCP server '${targetServer}' is enabled but not connected: ${mcpManager.errors.get(targetServer) || "unknown error"}`);
+      } else {
+        ui.displayInfo(`MCP server '${targetServer}' is now ${desiredState ? "ENABLED" : "DISABLED"}.`);
+      }
+    } catch (e) {
+      ui.displayError(`Failed to toggle MCP server: ${e.message}`);
+    }
+  }
+
+  /**
+   * Removes one server by its 1-based index from mcp.json and disconnects it.
+   * @param {McpState} state The command state.
+   * @param {string} indexText The index as typed after the leading '-'.
+   * @returns {Promise<void>} Resolves once the removal is applied or reported.
+   */
+  static async remove(state, indexText) {
+    const { ui, config, chatManager } = state;
+    const targetServer = McpCommands.resolveServer(state.serverNames, indexText);
+    if (targetServer === null) {
+      ui.displayError(INVALID_INDEX);
+      return;
+    }
+
+    delete config.mcpServers[targetServer];
+    try {
+      await McpCommands.writeConfig(state);
+      await mcpManager.disconnectServer(targetServer);
+      await reloadPrompt(chatManager);
+      ui.displayInfo(`Removed MCP server '${targetServer}' from configuration.`);
+    } catch (e) {
+      ui.displayError(`Failed to save mcp.json: ${e.message}`);
+    }
+  }
+}
+
+export default McpCommands;

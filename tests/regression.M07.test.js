@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fsp from "node:fs/promises";
-import SystemCommands from "../src/core/commandHandlers/system.js";
+import McpCommands from "../src/core/commandHandlers/mcp.js";
 import mcpManager from "../src/infrastructure/McpManager.js";
 import promptManager from "../src/core/systemPromptManager.js";
 
@@ -19,7 +19,7 @@ import promptManager from "../src/core/systemPromptManager.js";
     const infos = [];
     const errors = [];
     const ui = { displayInfo(text) { infos.push(text); }, displayError(text) { errors.push(text); } };
-    await SystemCommands.handleMcp({ async updateSystemContext() { return undefined; } }, ui, "on 1");
+    await McpCommands.handleMcp({ async updateSystemContext() { return undefined; } }, ui, "on 1");
     if (connected) {
       assert.deepEqual(errors, []);
       assert.match(infos.at(-1), /now ENABLED/);

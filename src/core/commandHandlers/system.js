@@ -1,10 +1,7 @@
-import fsp from "fs/promises";
-import path from "path";
 import SmartToolParser from "../smartParser.js";
-import promptManager from "../systemPromptManager.js";
-import mcpManager from "../../infrastructure/McpManager.js";
 import { normalizeToolResult, toolResultsContent, toolResultText } from "../toolResult.js";
 import { SystemTools } from "../../tools/systemTools.js";
+import reloadPrompt from "./reloadPrompt.js";
 
 /**
  * Handles system-level commands such as clearing the terminal, 
@@ -151,11 +148,7 @@ class SystemCommands {
   static async handleCache(chatManager, ui) {
     try {
       ui.displayInfo("Forcing system cache rebuild...");
-      const { systemInstruction, filteredTools, pureMode } = await promptManager.rebuildCache();
-
-      await chatManager.updateSystemContext(systemInstruction, filteredTools, pureMode);
-
-      promptManager.saveCache();
+      await reloadPrompt(chatManager);
       ui.displayInfo("Cache rebuilt and updated successfully.");
     } catch (e) {
       ui.displayError(`Failed to rebuild cache: ${e.message}`);
@@ -268,177 +261,6 @@ class SystemCommands {
       "I am typing the shell commands myself; suggest commands for me to run and wait for me. " +
       "Do not execute more commands unless I explicitly ask you to.",
     );
-    return true;
-  }
-
-  /**
-   * Manages a persistent, manually controlled remote shell and shares command results.
-   * @param {object} chatManager - Chat owning the SSH session.
-   * @param {object} ui - Interactive user interface.
-   * @param {string} payload - SSH subcommand and its literal arguments.
-   * @returns {Promise<boolean>} Whether handled.
-   */
-  static async handleSsh(chatManager, ui, payload) {
-    const [, action = "status", argument = ""] = /^(\S+)?(?:\s+([\s\S]*))?$/.exec(payload) || [];
-    const session = chatManager.sshSession;
-    if (action.toLowerCase() === "status") {
-      ui.displayInfo(session.terminal ? `SSH connected: ${session.target}` : "SSH disconnected. ! executes locally.");
-      return true;
-    }
-    if (action.toLowerCase() === "disconnect") {
-      const { target } = session;
-      session.disconnect();
-      ui.displayInfo(`SSH disconnected${target ? `: ${target}` : ""}. ! executes locally.`);
-      chatManager.assistant.injectMessage("user", [{ type: "text", text: `User disconnected SSH session: ${target || "none"}.` }]);
-      return true;
-    }
-    if (!["connect", "run"].includes(action.toLowerCase()) || !argument.trim()) {
-      ui.displayError("Usage: /ssh connect [user@]host | /ssh run <command> | /ssh status | /ssh disconnect");
-      return true;
-    }
-    let result;
-    try {
-      if (!ui.withTerminal) throw new Error("/ssh requires an interactive terminal.");
-      ui.displayInfo(`SSH ${action.toLowerCase() === "connect" ? argument : session.target || "disconnected"} — Ctrl+] disconnects and returns to chat.`);
-      if (action.toLowerCase() === "connect") {
-        result = await ui.withTerminal(session, output => session.connect(argument, output));
-        if (result.error || result.code !== 0) throw new Error(result.error || "SSH connection failed.");
-        ui.displayInfo(`SSH connected: ${session.target}. Use /ssh run <command>; ! executes locally.`);
-        // Authentication conversation and keystrokes never enter model history.
-        chatManager.assistant.injectMessage("user", [{ type: "text",
-          text: `User connected a persistent SSH shell to ${session.target}. Remote commands use /ssh run; ! remains local.` }]);
-        return true;
-      }
-      ui.displayChatMessage(chatManager.user.nickname, `/ssh run ${argument}`);
-      result = await ui.withTerminal(session, output => session.run(argument, output));
-    } catch (error) {
-      ui.displayError(`SSH: ${error.message}`);
-      return true;
-    }
-    const text = `Remote SSH host: ${result.target}\nCommand: ${argument}\nExit code: ${result.code ?? "unknown"}\n` +
-      `${result.error}\n${result.output}${result.truncated ? "\n[Output truncated to 1M characters]" : ""}`;
-    // Save before requesting guidance, so provider failures do not lose the remote result.
-    chatManager.assistant.injectMessage("user", [{ type: "text", text }]);
-    await chatManager.processTurn(
-      "Explain the result of my remote /ssh run command and guide me through the next step. " +
-      "I type the commands myself; suggest /ssh run commands and wait for me. " +
-      "! <command> executes on my local PC. Do not execute more commands unless I explicitly ask you to.",
-    );
-    return true;
-  }
-
-  /**
-   * Lists, enables, disables, or removes MCP servers configured in mcp.json.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
-   * @param {string} payload The arguments (e.g., '-1', 'on 1', 'off 2').
-   * @returns {Promise<boolean>} True if the operation succeeded.
-   */
-  static async handleMcp(chatManager, ui, payload) {
-    const configPath = path.join(process.cwd(), ".paser-mini", "config", "mcp.json");
-    let config;
-
-    try {
-      const content = await fsp.readFile(configPath, "utf8");
-      config = JSON.parse(content);
-    } catch (e) {
-      ui.displayError(`Could not read mcp.json: ${e.message}`);
-      return true;
-    }
-
-    const serverNames = Object.keys(config.mcpServers || {});
-
-    if (payload) {
-      const parts = payload.split(/\s+/);
-      const action = parts[0].toLowerCase();
-      
-      if (action === "on" || action === "off") {
-        if (parts.length < 2) {
-          ui.displayError("Usage: /mcp <on|off> <index>");
-          return true;
-        }
-        const index = parseInt(parts[1], 10) - 1;
-        if (Number.isNaN(index) || index < 0 || index >= serverNames.length) {
-          ui.displayError("Invalid index. Use /mcp to list available servers.");
-          return true;
-        }
-
-        const targetServer = serverNames[index];
-        const targetConfig = config.mcpServers[targetServer];
-        const desiredState = action === "on";
-        const isCurrentlyEnabled = targetConfig.enabled !== false;
-
-        if (isCurrentlyEnabled === desiredState) {
-          ui.displayInfo(`MCP server '${targetServer}' is already ${desiredState ? "ENABLED" : "DISABLED"}.`);
-          return true;
-        }
-
-        targetConfig.enabled = desiredState;
-
-        try {
-          await fsp.writeFile(configPath, JSON.stringify(config, null, 2), "utf8");
-          
-          if (desiredState) {
-            await mcpManager.connectServer(targetServer, targetConfig);
-          } else {
-            await mcpManager.disconnectServer(targetServer);
-          }
-
-          // Force hot-reload of system prompt and tools
-          const { systemInstruction, filteredTools, pureMode } = await promptManager.rebuildCache();
-          await chatManager.updateSystemContext(systemInstruction, filteredTools, pureMode);
-          promptManager.saveCache();
-
-          if (desiredState && !mcpManager.clients.has(targetServer)) {
-            ui.displayError(`MCP server '${targetServer}' is enabled but not connected: ${mcpManager.errors.get(targetServer) || "unknown error"}`);
-          } else {
-            ui.displayInfo(`MCP server '${targetServer}' is now ${desiredState ? "ENABLED" : "DISABLED"}.`);
-          }
-        } catch (e) {
-          ui.displayError(`Failed to toggle MCP server: ${e.message}`);
-        }
-        return true;
-      }
-      
-      if (action.startsWith("-")) {
-        const index = parseInt(action.substring(1), 10) - 1; // 0-indexed
-        if (Number.isNaN(index) || index < 0 || index >= serverNames.length) {
-          ui.displayError("Invalid index. Use /mcp to list available servers.");
-          return true;
-        }
-
-        const targetServer = serverNames[index];
-        delete config.mcpServers[targetServer];
-
-        try {
-          await fsp.writeFile(configPath, JSON.stringify(config, null, 2), "utf8");
-          await mcpManager.disconnectServer(targetServer);
-          const { systemInstruction, filteredTools, pureMode } = await promptManager.rebuildCache();
-          await chatManager.updateSystemContext(systemInstruction, filteredTools, pureMode);
-          promptManager.saveCache();
-          ui.displayInfo(`Removed MCP server '${targetServer}' from configuration.`);
-        } catch (e) {
-          ui.displayError(`Failed to save mcp.json: ${e.message}`);
-        }
-        return true;
-      }
-    }
-
-    if (serverNames.length === 0) {
-      ui.displayInfo("No MCP servers configured.");
-      return true;
-    }
-
-    ui.displayInfo("--- MCP Servers ---");
-    serverNames.forEach((name, i) => {
-      const server = config.mcpServers[name];
-      const status = server.enabled === false ? "[OFF]" : "[ON]";
-      const connectionInfo = server.type === "http" 
-        ? server.url 
-        : `${server.command} ${(server.args || []).join(" ")}`;
-      ui.displayMessage(`[${i + 1}] ${status} ${name} (${connectionInfo})`);
-    });
-    ui.displayInfo("-------------------");
     return true;
   }
 

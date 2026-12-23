@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import SystemCommands from "./commandHandlers/system.js";
+import McpCommands from "./commandHandlers/mcp.js";
+import SshCommands from "./commandHandlers/ssh.js";
 import ModelCommands from "./commandHandlers/models.js";
 import ConfigCommands from "./commandHandlers/config.js";
 import FavoriteCommands from "./commandHandlers/favorites.js";
@@ -148,7 +150,7 @@ const COMMAND_MAP = {
    * @param {object} ui The UI.
    * @returns {Promise<boolean>} Always true.
    */
-  "/mcp": (cm, ui) => SystemCommands.handleMcp(cm, ui, ""),
+  "/mcp": (cm, ui) => McpCommands.handleMcp(cm, ui, ""),
   /**
    * @param {import("./chatManager.js").default} cm The chat manager.
    * @param {object} ui The UI.
@@ -265,7 +267,7 @@ const PREFIX_COMMANDS = {
    * @returns {Promise<boolean>} Always true.
    */
   "/mcp ": ({ cm, ui, payload }) =>
-    SystemCommands.handleMcp(cm, ui, payload),
+    McpCommands.handleMcp(cm, ui, payload),
 };
 
 /**
@@ -335,7 +337,7 @@ class CommandHandler {
     }
 
     if (/^\/ssh(?:\s|$)/i.test(input)) {
-      return SystemCommands.handleSsh(this.chatManager, this.ui, input.replace(/^\/\S+\s*/, ""));
+      return SshCommands.handleSsh(this.chatManager, this.ui, input.replace(/^\/\S+\s*/, ""));
     }
 
     if (/^\/(?:rewrite|r)(?:\s|$)/i.test(input)) {
