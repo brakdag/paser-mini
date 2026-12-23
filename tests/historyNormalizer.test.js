@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizeRole, normalizeContent, countTokensHeuristic } from "../src/infrastructure/historyNormalizer.js";
+import { normalizeRole, normalizeContent } from "../src/infrastructure/historyNormalizer.js";
 
 test("history roles map identities and preserve API roles", () => {
   assert.equal(normalizeRole("Ana", "Ana", "Bot"), "user");
@@ -22,10 +22,4 @@ test("image normalization preserves MIME type, base64 data and resolution", () =
     { type: "text", text: "Image resolution: 640x480" },
     { type: "image_url", image_url: { url: "data:image/png;base64,YWJj" } },
   ]);
-});
-
-test("token estimate includes system text and supported message shapes", () => {
-  assert.equal(countTokensHeuristic("abcd", [{ content: "efgh" }, { text: "ijkl" }], 4), 3);
-  assert.equal(countTokensHeuristic("", [], 4), 0);
-  assert.equal(countTokensHeuristic("a", [], 4), 1);
 });

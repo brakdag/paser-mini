@@ -133,6 +133,7 @@ export default class OpenRouterAdapter extends OpenAICompatibleAdapter {
    */
   async _fetchModels() {
     const response = await this.client.get("/models");
+    this.ui?.displayInfo?.('Only free OpenRouter models are listed. Use /model "model-id" for any other.');
     return response.data.data.map(({ id }) => id).filter(id => id.includes(":free"));
   }
 }

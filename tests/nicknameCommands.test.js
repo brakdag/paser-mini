@@ -113,11 +113,11 @@ test("/nick persists globally and a session in another project uses it immediate
 
 test("terminal nickname setters update the shared identities", () => {
   const ui = new TerminalUI();
-  const user = { nickname: "old-user" };
+  const user = { nickname: "new-user" };
   const model = { nickname: "old-agent" };
   ui.setIdentities(user, model);
-  ui.setUserNickname("new-user");
   ui.setAgentNickname("new-agent");
+  assert.equal(ui.user, user);
   assert.equal(user.nickname, "new-user");
   assert.equal(model.nickname, "new-agent");
 });

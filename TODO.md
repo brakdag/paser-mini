@@ -11,11 +11,9 @@ Origen: [Diagnóstico.md](Diagnóstico.md), donde está el detalle de cada halla
 - [ ] **D10 · Registro único de comandos (M6).** Despacho, nombres reservados y `/help` desde una sola tabla.
 - [ ] **D11 · Separar las capas (M4).** Mover `logger`, `exceptions`, `configManager` y `schemas` fuera de `core`.
 - [ ] **D12 · Reducir la deuda de tipos (M7).** Clase `ApiError` común y vaciar las entradas de `src/` del inventario.
-- [ ] **D13 · Eliminar código sin uso y la ubicación fija del log.** Ver "Prioridad baja" en el diagnóstico.
 - [ ] **D14 · Límites de complejidad y cobertura mínima** en ESLint y en las pruebas.
 - [ ] **D15 · Formato automático.** Prettier y `.editorconfig`.
 - [ ] **D16 · Ordenar el repositorio.** Mover los informes de la raíz y añadir `CHANGELOG.md`, `CONTRIBUTING.md` y `SECURITY.md`.
-- [ ] **D19 · Constructor sin escrituras.** `ChatManager` guarda `rendering_mode` en disco cada vez que se crea; separar aplicar de guardar.
 - [ ] **D18 · Pruebas en paralelo.** Repartir la suite en procesos para reducir la espera.
 
 ## Completadas sin archivar
@@ -28,6 +26,8 @@ Origen: [Diagnóstico.md](Diagnóstico.md), donde está el detalle de cada halla
 - [x] **D06 · `ChatManager` dividido.** Salieron `chatLoop.js`, `assistantStartup.js`, `turnCheckpoint.js` y `contextUsage.js`.
 - [x] **D07 · Credenciales ausentes.** Un error local nombra la variable que falta, sin enviar ninguna petición; `/connect` conserva el proveedor actual.
 - [x] **D17 · Vulnerabilidad de `semver`.** Actualizado en el lockfile; `npm audit` informa 0 vulnerabilidades.
+- [x] **D13 · Código sin uso y ubicación fija del log.** También se quitó la consulta inútil de Cerebras al arrancar, y OpenRouter avisa que solo lista modelos gratuitos.
+- [x] **D19 · Constructor sin escrituras.** `ChatManager` aplica el modo de visualización al iniciar y solo lo guarda cuando el usuario lo cambia.
 - [x] **C01 · Ejecutar comandos de consola del usuario con `!`.** `! ls -la` (o `!ls -la`) reemplaza a `/run ls -la` como forma principal, siguiendo el estándar de Claude Code. `/run` se conserva como alias.
 
 ## Historial

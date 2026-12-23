@@ -75,14 +75,6 @@ class TerminalUI {
   }
 
   /**
-   * Sets the nickname for the user.
-   * @param {string} nick The nickname of the user.
-   */
-  setUserNickname(nick) {
-    this.user.nickname = nick;
-  }
-
-  /**
    * Sets the agent nickname and propagates the change to the config.
    * @param {string} newNick The new nickname of the agent.
    * @param {object} [chatManager] The chat manager instance for persistence.
@@ -259,17 +251,6 @@ class TerminalUI {
   }
 
   /**
-   * Displays a generic formatted panel in the terminal.
-   * @param {string} title The title of the panel.
-   * @param {string} message The content of the panel.
-   * @param {string} [style] The style of the panel.
-   */
-  displayPanel(title, message, style = "none") {
-    this.preview.clear();
-    process.stdout.write(renderer.renderPanel(title, message, style));
-  }
-
-  /**
    * Starts a spinner for tool monitoring.
    * @param {string} name The name of the tool being monitored.
    * @param {string} detail The detail of the operation.
@@ -282,16 +263,6 @@ class TerminalUI {
     const spinner = ora({ text: chalk.yellow(msg), color: "yellow" });
     this.activeSpinners.set(name, spinner);
     spinner.start();
-  }
-
-  /**
-   * Updates the text of an active tool monitoring spinner.
-   * @param {string} name The name of the tool.
-   * @param {string} text The updated status text.
-   */
-  updateMonitoring(name, text) {
-    const spinner = this.activeSpinners.get(name);
-    if (spinner) spinner.text = text;
   }
 
   /**
@@ -408,14 +379,7 @@ class TerminalUI {
     const now = new Date();
     const datePart = now.toDateString();
     const [, month, day, year] = datePart.split(" ");
-    return `--- Log ${month} ${day} ${year} San Rafael Mendoza Argentina resumed from ./.paser-mini/log/session.log`;
-  }
-
-  /**
-   * Displays the log opened message in the terminal.
-   */
-  displayLogOpened() {
-    this.displayChatMessage("user", this.getLogOpenedString());
+    return `--- Log ${month} ${day} ${year} resumed from ./.paser-mini/log/session.log`;
   }
 }
 

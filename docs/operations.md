@@ -121,7 +121,7 @@ effects. `/connect`, `/models` and loading a favorite prepare a replacement adap
 before publishing it. They retain identities, rendering/immersion, tool policy,
 catalog and execution permission. A creation, initialization or context-budget
 failure leaves the previous adapter and conversation usable. No remote health
-probe is performed; initialization may consult provider metadata (Cerebras).
+probe or provider metadata request is performed during initialization.
 Credentials and generation availability are checked on the next model request.
 
 Changing model or temperature within the same provider preserves the native

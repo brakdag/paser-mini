@@ -8,7 +8,7 @@ This project follows a modular ReAct (Reasoning and Acting) architecture designe
 
 The "Brain" of the agent. It handles the conversation loop, state management, and internal commands without coupling to specific LLM APIs or UI implementations.
 - **Pattern**: Central Orchestrator (`ChatManager`) delegating to specialized processors (Turn, API, UI).
-- **Resilience**: Implements exponential backoff, repetition detection, and strict schema validation.
+- **Resilience**: Implements exponential backoff and strict schema validation. Repetition detection is optional and disabled by default (see "Unlimited turns and interruption" in `docs/runtime.md`).
 
 ### 💠 Infrastructure (`src/infrastructure/`)
 

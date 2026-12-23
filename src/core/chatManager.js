@@ -77,7 +77,7 @@ class ChatManager {
 
     this.ui.setIdentities(this.user, this.model);
     logger.setAgentNickname(this.model.nickname);
-    this.setRenderingMode(String(this.configManager.get("rendering_mode", "IRC")));
+    this._applyRenderingMode(String(this.configManager.get("rendering_mode", "IRC")));
     this.immersionMode = this.configManager.get("immersion_mode", false) === true;
     if (this.assistant && this.assistant.setImmersionMode) {
       this.assistant.setImmersionMode(this.immersionMode);
@@ -260,11 +260,19 @@ class ChatManager {
   }
 
   /**
-   * Updates the rendering mode for the UI and the assistant.
+   * Changes the rendering mode and remembers it for future sessions.
    * @param {string} mode - The rendering mode (e.g., 'IRC', 'FOUNTAIN').
    */
   setRenderingMode(mode) {
     this.saveConfig("rendering_mode", mode);
+    this._applyRenderingMode(mode);
+  }
+
+  /**
+   * Applies a rendering mode to the UI and the assistant without saving it.
+   * @param {string} mode - The rendering mode.
+   */
+  _applyRenderingMode(mode) {
     this.renderingMode = mode;
     this.ui.setRenderingMode(mode);
     if (this.assistant && this.assistant.setRenderingMode) {

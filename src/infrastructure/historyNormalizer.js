@@ -44,19 +44,3 @@ export function normalizeContent(content, apiRole, preserveLeadingWhitespace = f
 
   return finalContent;
 }
-
-/**
- * Estimates the token count based on character length heuristic.
- * @param {string} systemInstruction - The system instruction text.
- * @param {Array} history - The conversation history.
- * @param {number} [charsPerToken] - The heuristic ratio of characters per token (default: 3.5).
- * @returns {number} The estimated token count.
- */
-export function countTokensHeuristic(systemInstruction, history, charsPerToken = 3.5) {
-  const systemChars = systemInstruction?.length || 0;
-  const historyChars = history.reduce((acc, msg) => {
-    const content = msg.content || msg.text || '';
-    return acc + (typeof content === 'string' ? content.length : JSON.stringify(content).length);
-  }, 0);
-  return Math.ceil((systemChars + historyChars) / charsPerToken);
-}

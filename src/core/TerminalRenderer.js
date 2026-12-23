@@ -449,25 +449,6 @@ class TerminalRenderer {
     return this._renderBoxPanel(title, rows);
   }
 
-  /**
-   * Renders a titled panel with a message and optional styling.
-   * @param {string} title - The title of the panel.
-   * @param {string} message - The message to display inside the panel.
-   * @param {string} [style] - The style of the panel (e.g., "warning", "none").
-   * @returns {string} The rendered panel string.
-   */
-  renderPanel(title, message, style = "none") {
-    const border = "─".repeat(this._visualWidth(title) + 4);
-    const panelColor = style === "warning" ? chalk.yellow : chalk.blue;
-    let output = `\n${panelColor(`┌${border}┐`)}\n`;
-    const paddedTitle = this._padToWidth(title, this._visualWidth(title));
-    const paddedMsg = this._padToWidth(message, this._visualWidth(message));
-    output += `${panelColor("│")} ${chalk.bold(paddedTitle)} ${panelColor(" ".repeat(border.length - this._visualWidth(title) - 2))} ${panelColor("│")}\n`;
-    output += `${panelColor(`├${"─".repeat(border.length)}┤`)}\n`;
-    output += `${panelColor("│")} ${paddedMsg} ${panelColor(" ".repeat(Math.max(0, border.length - this._visualWidth(message) - 2)))} ${panelColor("│")}\n`;
-    output += `${panelColor(`└${border}┘`)}\n\n`;
-    return output;
-  }
 }
 
 export default new TerminalRenderer();

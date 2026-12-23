@@ -121,9 +121,8 @@ The map is read afresh for each custom command, so edits apply to its next use.
 ## Session startup and incomplete turns
 
 Both session modes await adapter initialization before sending. Startup has a
-10-second total wait limit and is cancelled immediately by session exit. Cerebras
-metadata additionally uses a 5-second HTTP timeout and then uses its context
-fallback. Custom adapters should honor the optional startup `signal`; even if an
+10-second total wait limit and is cancelled immediately by session exit. Custom
+adapters should honor the optional startup `signal`; even if an
 adapter ignores it, the session owner stops waiting within the total deadline and
 does not send a subsequent request.
 

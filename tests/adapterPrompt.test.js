@@ -14,7 +14,6 @@ providers.forEach(([provider, usesSystemMessage]) => {
     const adapter = new Adapter({
       ui: {}, configManager: { get(_key, fallback) { return fallback; } },
     });
-    if (provider === "cerebras") t.mock.method(adapter, "_syncContextLimit", async () => {});
     await adapter.startChat("test-model", "Old prompt", 0.3);
     adapter.injectMessage("user", "Question");
     adapter.injectMessage("model", "Answer");

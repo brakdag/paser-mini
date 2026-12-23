@@ -216,7 +216,7 @@ test("failed /models leaves model, config and transport usable", async (t) => {
   assert.equal(h.manager.assistant, old);
   assert.equal(h.manager.model.name, "old-model");
   assert.equal(h.values.model_name, "old-model");
-  assert.deepEqual(h.saved, ["rendering_mode"]);
+  assert.deepEqual(h.saved, []);
   assert.match(h.errors.at(-1), /No connection/);
   t.mock.method(old.client, "post", async () => ({ data: { candidates: [{ content: { parts: [{ text: "Still usable" }] } }] } }));
   assert.equal(await old.sendMessage("Hello"), "Still usable");
@@ -388,4 +388,15 @@ test("custom and exact model changes respect instance mode and model interruptio
   assert.equal(h.manager.commandHandler.interruptForModelChange("/modelExtra"), false);
   assert.equal(cancellations, 2);
   assert.deepEqual(h.errors, []);
+});
+
+test("starting a session applies the rendering mode without saving; changing it saves", async () => {
+  const h = await fixture();
+  assert.equal(h.manager.renderingMode, "IRC");
+  assert.equal(h.manager.assistant.renderingMode, "IRC");
+  assert.deepEqual(h.saved, []);
+  h.manager.setRenderingMode("CLEAN");
+  assert.equal(h.manager.assistant.renderingMode, "CLEAN");
+  assert.equal(h.values.rendering_mode, "CLEAN");
+  assert.deepEqual(h.saved, ["rendering_mode"]);
 });

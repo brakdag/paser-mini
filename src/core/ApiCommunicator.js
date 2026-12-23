@@ -1,7 +1,7 @@
 import { UserInterruptException } from "./exceptions.js";
 
 /**
- * Handles communication with the API, including cancellation and domain recovery.
+ * Handles communication with the API, including cancellation.
  */
 class ApiCommunicator {
   /**
@@ -47,25 +47,6 @@ class ApiCommunicator {
     }
   }
 
-  /**
-   * Attempts to recover from an API communication error by sending a recovery request.
-   * @param {string|object} currentResponse - The response that caused the error.
-   * @param {number} attempt - The current recovery attempt number.
-   * @param {number} maxRecoveries - The maximum number of recovery attempts.
-   * @returns {Promise<string|object|null>} The recovered response or null if recovery failed.
-   */
-  async recover(currentResponse, attempt, maxRecoveries) {
-    if (attempt >= maxRecoveries) return null;
-
-    this.ui.displayError(
-      `API Communication Error (Attempt ${attempt}/${maxRecoveries}): ${currentResponse}`,
-    );
-
-    return this.send(
-      `System Error: ${currentResponse}. Please attempt to recover or rephrase your last action.`,
-      { role: "user" },
-    );
-  }
 }
 
 export default ApiCommunicator;

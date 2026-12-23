@@ -91,7 +91,7 @@ class CohereAdapter extends BaseAdapter {
       return await this.retryHandler.execute(async () => {
         try {
           this.lastPayload = payload;
-          logger.info(`[CohereAdapter] Requesting: ${this.client.defaults.baseURL}/v2/chat`);
+          logger.info(`[CohereAdapter] Requesting: ${this.client.defaults.baseURL}/chat`);
 
           const response = await this.client.post("/chat", payload, { signal });
           signal?.throwIfAborted();

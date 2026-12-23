@@ -21,11 +21,6 @@ function harness() {
     initInput() {}, requestInput() { return null; }, getLogOpenedString() { return "log"; }, close() {},
   };
   const assistant = new CerebrasAdapter({ ui, configManager });
-  Object.assign(assistant.client, { /**
-                                     * Provides an offline transport response.
-                                     * @returns {Promise<object>} Simulated operation result.
-                                     */
-  get: async () => ({ data: {} }) });
   const payloads = [];
   Object.assign(assistant.client, { /**
                                      * Provides an offline transport response.
@@ -43,18 +38,20 @@ function harness() {
 }
 
 ["runOnce", "run"].forEach((mode) => {
-  test(`A01 ${mode} waits for metadata and includes the first system prompt`, async () => {
+  test(`A01 ${mode} waits for startup and includes the first system prompt`, async () => {
     const h = harness();
-    const metadata = Promise.withResolvers();
+    const startup = Promise.withResolvers();
+    const startChat = h.assistant.startChat.bind(h.assistant);
     /**
-     * Provides an offline transport response.
-     * @returns {Promise<object>} Simulated operation result.
+     * Holds adapter startup until the fixture releases it.
+     * @param {...unknown} args - Arguments forwarded to the real startup.
+     * @returns {Promise<void>} Completes after the real startup.
      */
-    h.assistant.client.get = () => metadata.promise;
+    h.assistant.startChat = async (...args) => { await startup.promise; return startChat(...args); };
     const running = h.manager[mode]("question");
     await new Promise(resolve => { setImmediate(resolve); });
     assert.equal(h.payloads.length, 0);
-    metadata.resolve({ data: { context_length: 8192 } });
+    startup.resolve();
     await running;
     assert.equal(h.payloads[0].messages[0].content, "POLICY");
   });
@@ -71,17 +68,22 @@ function harness() {
     assert.equal(h.manager._initialization, null);
   });
 
-  test(`A01 ${mode} exits promptly while metadata remains pending`, async () => {
+  test(`A01 ${mode} exits promptly while startup remains pending`, async () => {
     const h = harness();
     /** @type {AbortSignal|undefined} */
     let signal;
     /**
-     * Provides an offline transport response.
-     * @param {string} _url - Unused request route.
-     * @param {object} options - Request cancellation options.
-     * @returns {Promise<object>} Simulated operation result.
+     * Holds adapter startup open so only the session cancellation can end it.
+     * @param {string} _model - Unused model name.
+     * @param {string} _systemInstruction - Unused system prompt.
+     * @param {number} _temperature - Unused temperature.
+     * @param {object} options - Startup cancellation options.
+     * @returns {Promise<void>} Never resolves.
      */
-    h.assistant.client.get = (_url, options) => { signal = options.signal; return new Promise(() => {}); };
+    h.assistant.startChat = (_model, _systemInstruction, _temperature, options) => {
+      signal = options.signal;
+      return new Promise(() => {});
+    };
     const running = h.manager[mode]("question");
     await new Promise(resolve => { setImmediate(resolve); });
     h.manager.requestExit();

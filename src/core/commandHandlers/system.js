@@ -164,19 +164,6 @@ class SystemCommands {
   }
 
   /**
-   * Changes the agent nickname using the shared identity object.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
-   * @param {string} newNick The new nickname.
-   * @returns {Promise<boolean>} True if the operation succeeded.
-   */
-  static async handleNick(chatManager, ui, newNick) {
-    chatManager.updateModelNickname(newNick);
-    ui.displayInfo(`Agent nickname successfully changed to '${newNick}'`);
-    return true;
-  }
-
-  /**
    * Displays the current system prompt to the user.
    * @param {object} chatManager The chat manager instance.
    * @param {object} ui The terminal UI instance.
