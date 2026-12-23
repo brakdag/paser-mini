@@ -77,6 +77,9 @@ test isolation and type-checking limitations.
 - [CLI composition](docs/cli-composition.md): Unix pipelines, endpoints, progressive responses and shortcuts.
 - [Tool results and media](docs/tool-results.md): content blocks, resources and provider support.
 - [Architecture](docs/ARCHITECTURE.md): system structure.
+- [Changelog](CHANGELOG.md): notable changes.
+- [Contributing](CONTRIBUTING.md): setup, checks and commit conventions.
+- [Security](SECURITY.md): supported versions, reporting and the security model.
 
 ## License
 

@@ -1,0 +1,23 @@
+# Security Policy
+
+## Supported versions
+
+Only the latest `main` branch is supported.
+
+## Reporting a vulnerability
+
+Please report vulnerabilities privately, not in public issues.
+
+1. Open the repository's **Security** tab and choose **Report a vulnerability**.
+2. If that option is not available, open a public issue that only asks for a private contact channel. Do not include any details of the vulnerability in it.
+
+## Security model
+
+Paser Mini is a terminal agent that runs with your user permissions. Its protections are per tool; the application as a whole is **not sandboxed**.
+
+- **File tools** are limited to the project root and cannot modify `.git`, `.paser-mini`, `.codex`, `.agents` or `.aws`. See the [path policy](docs/local-tools.md#project-path-policy).
+- **`run`** (JavaScript execution) is the only tool isolated by a sandbox: it uses Bubblewrap with no network access, resource limits and a time limit. See the [run execution policy](docs/local-tools.md#run-execution-policy).
+- **Shell access**: `execute`, `eslint` and `inspect` stay disabled until you enable them with `/execute`. They then run with your permissions and outside any sandbox. `!` and `/ssh` are commands you type yourself.
+- **API keys** are read from the environment; `dotenv` also loads a `.env` file if one is present. See [credentials](docs/operations.md#executables-and-credentials).
+
+For the complete picture, see the "Containment & Security Strategy" section of [the architecture document](docs/ARCHITECTURE.md) and the [local tool reference](docs/local-tools.md).

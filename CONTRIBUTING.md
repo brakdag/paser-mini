@@ -1,0 +1,46 @@
+# Contributing
+
+Thanks for your interest in Paser Mini.
+
+## Setup
+
+1. Install Node.js 26.x and npm on Debian/Linux.
+2. Install the locked dependencies without lifecycle scripts:
+
+   ```bash
+   npm ci --ignore-scripts
+   npm rebuild node-pty
+   ```
+
+   `node-pty` has no prebuilt Linux binary; the rebuild step is needed for `/ssh` and its tests.
+
+Full prerequisites and test isolation are described in [development and quality checks](docs/development.md).
+
+## Before opening a pull request
+
+Run the full check:
+
+```bash
+npm run check
+```
+
+It runs lint, the type baseline and the test suite. Behaviour changes need a test.
+
+For the design of the code, see [architecture](docs/ARCHITECTURE.md). For the type-checking baseline, see [type checking](docs/typechecking.md).
+
+## Commits
+
+Use a prefix that matches the change, as in the existing history:
+
+- `feat:` new functionality
+- `fix:` a bug fix
+- `docs:` documentation only
+- `refactor:` a change in structure without a change in behaviour
+- `test:` tests only
+- `chore:` maintenance
+
+## Issues
+
+Use the templates in [`.github/ISSUE_TEMPLATE`](.github/ISSUE_TEMPLATE) for bug reports, features, spikes, tech debt and hotfixes.
+
+For security problems, do not open a public issue. See [SECURITY.md](SECURITY.md).
