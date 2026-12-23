@@ -9,6 +9,170 @@ const OPEN = "\u018f"; // Latin Capital Schwa
 const CLOSE = "\u0259"; // Latin Small Schwa
 
 /**
+ * Builds the error for an argument syntax node that is not accepted as a literal value.
+ * @param {object} node - Rejected syntax node.
+ * @returns {Error} Unsupported expression error.
+ */
+function unsupported(node) {
+  return new Error(`Unsupported argument expression: ${node.type}`);
+}
+
+/**
+ * Accepts plain literals; regular expressions and BigInt values are rejected.
+ * @param {object} node - Literal node.
+ * @returns {unknown} Literal value.
+ */
+function evaluateLiteral(node) {
+  if (node.regex || node.bigint) throw unsupported(node);
+  return node.value;
+}
+
+/**
+ * Reads a bare identifier as its name, mapping the identifier undefined to the value.
+ * @param {object} node - Identifier node.
+ * @returns {string | undefined} Name or undefined.
+ */
+function evaluateIdentifier(node) {
+  return node.name === "undefined" ? undefined : node.name;
+}
+
+/**
+ * Keeps a non-computed dotted path such as src.main.js as its source text.
+ * @param {object} node - Member expression node.
+ * @param {string} rawContent - Original call source.
+ * @returns {string} Dotted path text.
+ * @throws {Error} If the path does not start from a plain identifier.
+ */
+function evaluateMemberPath(node, rawContent) {
+  let current = node;
+  while (current.type === "MemberExpression" && !current.computed && !current.optional) {
+    if (current.property.type !== "Identifier") throw new Error("Unsupported property name");
+    current = current.object;
+  }
+  if (current.type !== "Identifier") throw unsupported(node);
+  return rawContent.slice(node.start, node.end);
+}
+
+/**
+ * Accepts a plus or minus sign applied to a numeric literal.
+ * @param {object} node - Unary expression node.
+ * @returns {number} Signed number.
+ */
+function evaluateSignedNumber(node) {
+  const { argument } = node;
+  if (!["+", "-"].includes(node.operator) || argument.type !== "Literal" || typeof argument.value !== "number") {
+    throw unsupported(node);
+  }
+  return node.operator === "-" ? -argument.value : argument.value;
+}
+
+/**
+ * Accepts a template literal only when it contains no interpolated expressions.
+ * @param {object} node - Template literal node.
+ * @returns {string} Cooked template text.
+ */
+function evaluatePlainTemplate(node) {
+  if (node.expressions.length !== 0) throw unsupported(node);
+  return node.quasis[0].value.cooked;
+}
+
+/**
+ * Evaluates each element of an array literal in order.
+ * @param {object} node - Array expression node.
+ * @param {string} rawContent - Original call source.
+ * @param {(child: object) => unknown} evaluate - Recursive evaluator for child nodes.
+ * @returns {unknown[]} Element values.
+ */
+function evaluateArray(node, rawContent, evaluate) {
+  return node.elements.map((element) => evaluate(element));
+}
+
+/**
+ * Rejects object members that are not plain data properties with a static key.
+ * @param {object} property - Object member node.
+ * @returns {void}
+ * @throws {Error} If the member is a spread, method, accessor, shorthand or computed key.
+ */
+function assertPlainProperty(property) {
+  if (
+    property.type !== "Property" ||
+    property.computed ||
+    property.method ||
+    property.shorthand ||
+    property.kind !== "init" ||
+    !["Identifier", "Literal"].includes(property.key.type)
+  ) {
+    throw new Error("Unsupported object property");
+  }
+}
+
+/**
+ * Builds a plain object from data properties. Keys become own properties, so a "__proto__" key cannot alter the prototype.
+ * @param {object} node - Object expression node.
+ * @param {string} rawContent - Original call source.
+ * @param {(child: object) => unknown} evaluate - Recursive evaluator for child nodes.
+ * @returns {object} Object with the evaluated values.
+ */
+function evaluateObject(node, rawContent, evaluate) {
+  const entries = node.properties.map((property) => {
+    assertPlainProperty(property);
+    const key = property.key.type === "Identifier" ? property.key.name : property.key.value;
+    return [key, evaluate(property.value)];
+  });
+  return Object.fromEntries(entries);
+}
+
+/**
+ * Evaluator for each accepted argument node type, selected by the node's type.
+ * A Map avoids prototype lookups for type names.
+ * @type {Map<string, (node: object, rawContent: string, evaluate: (child: object) => unknown) => unknown>}
+ */
+const ARGUMENT_EVALUATORS = new Map([
+  ["Literal", evaluateLiteral],
+  ["Identifier", evaluateIdentifier],
+  ["MemberExpression", evaluateMemberPath],
+  ["UnaryExpression", evaluateSignedNumber],
+  ["TemplateLiteral", evaluatePlainTemplate],
+  ["ArrayExpression", evaluateArray],
+  ["ObjectExpression", evaluateObject],
+]);
+
+const EXPECTED_REJECTION = Symbol("expectedRejection");
+
+/**
+ * Builds an expected rejection of a well-formed call; its message is reported verbatim as the error text.
+ * @param {string} message - Error text for the caller.
+ * @returns {Error} Tagged error.
+ */
+function rejectCall(message) {
+  return Object.assign(new Error(message), { [EXPECTED_REJECTION]: true });
+}
+
+/**
+ * Maps positional arguments onto parameter names, using built-in parameters or MCP schema properties.
+ * @param {string} name - Tool name, used in error text.
+ * @param {unknown[]} args - Evaluated positional arguments.
+ * @param {?object} toolDef - Built-in tool definition, if any.
+ * @param {?object} mcpSchema - MCP schema, if any.
+ * @returns {object} Arguments keyed by parameter name, or the joined text for free-form tools.
+ * @throws {Error} If more arguments are given than parameters exist.
+ */
+function bindPositionalArgs(name, args, toolDef, mcpSchema) {
+  const schema = toolDef ? Object.fromEntries(toolDef.parameters.map((key) => [key, true])) : mcpSchema;
+  if (typeof schema !== "object" || schema === null) return { data: args.join(" ") };
+  const keySource = mcpSchema ? mcpSchema.properties || {} : schema;
+  const keys = Object.keys(keySource);
+  if (args.length > keys.length) {
+    throw rejectCall(`Parse error: ${name} accepts at most ${keys.length} arguments, got ${args.length}`);
+  }
+  const finalArgs = {};
+  args.forEach((val, i) => {
+    if (keys[i]) finalArgs[keys[i]] = val;
+  });
+  return finalArgs;
+}
+
+/**
  * SmartToolParser - Parses and executes tool calls from delimited text.
  */
 class SmartToolParser {
@@ -65,50 +229,9 @@ class SmartToolParser {
    */
   _evaluateAST(node, rawContent) {
     if (!node) throw new Error("Unsupported array hole; use undefined explicitly");
-    if (node.type === "Literal" && !node.regex && !node.bigint) return node.value;
-    if (node.type === "Identifier") {
-      return node.name === "undefined" ? undefined : node.name;
-    }
-    if (node.type === "MemberExpression" && !node.computed && !node.optional) {
-      let current = node;
-      while (current.type === "MemberExpression" && !current.computed && !current.optional) {
-        if (current.property.type !== "Identifier") throw new Error("Unsupported property name");
-        current = current.object;
-      }
-      if (current.type === "Identifier") return rawContent.slice(node.start, node.end);
-    }
-    if (
-      node.type === "UnaryExpression" &&
-      ["+", "-"].includes(node.operator) &&
-      node.argument.type === "Literal" &&
-      typeof node.argument.value === "number"
-    ) {
-      return node.operator === "-" ? -node.argument.value : node.argument.value;
-    }
-    if (node.type === "TemplateLiteral" && node.expressions.length === 0) {
-      return node.quasis[0].value.cooked;
-    }
-    if (node.type === "ArrayExpression") {
-      return node.elements.map((element) => this._evaluateAST(element, rawContent));
-    }
-    if (node.type === "ObjectExpression") {
-      const entries = node.properties.map((property) => {
-        if (
-          property.type !== "Property" ||
-          property.computed ||
-          property.method ||
-          property.shorthand ||
-          property.kind !== "init" ||
-          !["Identifier", "Literal"].includes(property.key.type)
-        ) {
-          throw new Error("Unsupported object property");
-        }
-        const key = property.key.type === "Identifier" ? property.key.name : property.key.value;
-        return [key, this._evaluateAST(property.value, rawContent)];
-      });
-      return Object.fromEntries(entries);
-    }
-    throw new Error(`Unsupported argument expression: ${node.type}`);
+    const evaluator = ARGUMENT_EVALUATORS.get(node.type);
+    if (!evaluator) throw unsupported(node);
+    return evaluator(node, rawContent, (child) => this._evaluateAST(child, rawContent));
   }
 
   /**
@@ -118,66 +241,59 @@ class SmartToolParser {
    */
   parseCall(rawContent) {
     try {
-      if (/[Əə]/.test(rawContent)) throw new Error("Schwa is reserved for tool call markers");
-      const ast = acorn.parse(rawContent, { ecmaVersion: 2020 });
-      if (ast.body.length === 0) return { data: null, error: "Empty call" };
-      if (ast.body.length > 1) {
-        return {
-          data: null,
-          error: "Parse error: expected a single tool call expression",
-        };
-      }
-      const stmt = ast.body[0];
-      if (stmt.type !== "ExpressionStatement" || stmt.expression.type !== "CallExpression") {
-        return { data: null, error: "Not a function call" };
-      }
-      const callExpr = stmt.expression;
-      if (callExpr.callee.type !== "Identifier") {
-        return { data: null, error: "Invalid function name" };
-      }
-      const { name } = callExpr.callee;
-      const args = callExpr.arguments.map((arg) => this._evaluateAST(arg, rawContent));
-      const toolDef = Object.hasOwn(this.toolMap, name) ? this.toolMap[name] : null;
-      const mcpSchemas = mcpManager.getSchemas();
-      const mcpSchema = Object.hasOwn(mcpSchemas, name) ? mcpSchemas[name] : null;
-
-      if (!toolDef && !mcpSchema) {
-        return { data: null, error: `Unknown tool: ${name}` };
-      }
-
-      const schema = toolDef ? Object.fromEntries(toolDef.parameters.map((key) => [key, true])) : mcpSchema;
-      let finalArgs = {};
-      if (typeof schema === "object" && schema !== null) {
-        const keySource = mcpSchema ? mcpSchema.properties || {} : schema;
-        const keys = Object.keys(keySource);
-        if (args.length > keys.length) {
-          return {
-            data: null,
-            error: `Parse error: ${name} accepts at most ${keys.length} arguments, got ${args.length}`,
-          };
-        }
-        args.forEach((val, i) => {
-          if (keys[i]) finalArgs[keys[i]] = val;
-        });
-      } else {
-        finalArgs = { data: args.join(" ") };
-      }
-      // Bypass local Zod validation for MCP tools; the remote server will validate.
-      if (mcpSchema) {
-        return { data: { name, args: finalArgs }, error: null };
-      }
-
-      const validation = this.validator.validate(name, finalArgs);
-      if (!validation.isValid)
-        return {
-          data: null,
-          error: `Validation: ${validation.errors.join("; ")}`,
-        };
-
-      return { data: { name, args: validation.correctedArgs }, error: null };
+      const { name, args } = this._parseInvocation(rawContent);
+      return this._bindInvocation(name, args);
     } catch (e) {
+      if (e[EXPECTED_REJECTION]) return { data: null, error: e.message };
       return { data: null, error: `Parse error: ${e.message}` };
     }
+  }
+
+  /**
+   * Reads the callee name and literal arguments from a single call expression.
+   * @param {string} rawContent - Raw call source.
+   * @returns {{name: string, args: unknown[]}} Callee name and evaluated arguments.
+   * @throws {Error} If the source is not exactly one plain function call.
+   * @private
+   */
+  _parseInvocation(rawContent) {
+    if (/[Əə]/.test(rawContent)) throw new Error("Schwa is reserved for tool call markers");
+    const ast = acorn.parse(rawContent, { ecmaVersion: 2020 });
+    if (ast.body.length === 0) throw rejectCall("Empty call");
+    if (ast.body.length > 1) {
+      throw rejectCall("Parse error: expected a single tool call expression");
+    }
+    const stmt = ast.body[0];
+    if (stmt.type !== "ExpressionStatement" || stmt.expression.type !== "CallExpression") {
+      throw rejectCall("Not a function call");
+    }
+    const callExpr = stmt.expression;
+    if (callExpr.callee.type !== "Identifier") throw rejectCall("Invalid function name");
+    const { name } = callExpr.callee;
+    return { name, args: callExpr.arguments.map((arg) => this._evaluateAST(arg, rawContent)) };
+  }
+
+  /**
+   * Checks the callee against built-in and MCP tools, then binds and validates its arguments.
+   * @param {string} name - Tool name.
+   * @param {unknown[]} args - Evaluated positional arguments.
+   * @returns {{data: {name: string, args: object}, error: null}} Validated call.
+   * @throws {Error} If the tool is unknown, has too many arguments, or fails validation.
+   * @private
+   */
+  _bindInvocation(name, args) {
+    const toolDef = Object.hasOwn(this.toolMap, name) ? this.toolMap[name] : null;
+    const mcpSchemas = mcpManager.getSchemas();
+    const mcpSchema = Object.hasOwn(mcpSchemas, name) ? mcpSchemas[name] : null;
+    if (!toolDef && !mcpSchema) throw rejectCall(`Unknown tool: ${name}`);
+
+    const finalArgs = bindPositionalArgs(name, args, toolDef, mcpSchema);
+    // Bypass local Zod validation for MCP tools; the remote server will validate.
+    if (mcpSchema) return { data: { name, args: finalArgs }, error: null };
+
+    const validation = this.validator.validate(name, finalArgs);
+    if (!validation.isValid) throw rejectCall(`Validation: ${validation.errors.join("; ")}`);
+    return { data: { name, args: validation.correctedArgs }, error: null };
   }
 
   /**

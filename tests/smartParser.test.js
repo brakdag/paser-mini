@@ -1,5 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert";
+import * as acorn from "acorn";
 import SmartToolParser from "../src/core/smartParser.js";
 
 const parser = new SmartToolParser();
@@ -199,5 +200,74 @@ describe("SmartToolParser extraction and cleaning", () => {
     const result = parser.parseCall('update("x.json", "value", {a: [-2, +3, true, null]})');
     assert.strictEqual(result.error, null);
     assert.deepStrictEqual(result.data.args.value, { a: [-2, 3, true, null] });
+  });
+});
+
+/**
+ * Parses one argument expression and evaluates it with the parser's security boundary.
+ * @param {string} expression - Argument source text.
+ * @returns {unknown} Evaluated literal value.
+ */
+function evaluateArgument(expression) {
+  const source = `f(${expression})`;
+  const [statement] = acorn.parse(source, { ecmaVersion: 2020 }).body;
+  if (statement.type !== "ExpressionStatement" || statement.expression.type !== "CallExpression") {
+    throw new Error("fixture must be a call expression");
+  }
+  const [node] = statement.expression.arguments;
+  return parser._evaluateAST(node, source);
+}
+
+describe("SmartToolParser argument evaluation boundary", () => {
+  test("accepts literals, plain identifiers and dotted paths", () => {
+    assert.strictEqual(evaluateArgument('"a"'), "a");
+    assert.strictEqual(evaluateArgument("1.5"), 1.5);
+    assert.strictEqual(evaluateArgument("true"), true);
+    assert.strictEqual(evaluateArgument("null"), null);
+    assert.strictEqual(evaluateArgument("undefined"), undefined);
+    assert.strictEqual(evaluateArgument("name"), "name");
+    assert.strictEqual(evaluateArgument("src.main.js"), "src.main.js");
+  });
+
+  test("accepts signed numbers and plain templates only", () => {
+    assert.strictEqual(evaluateArgument("-2"), -2);
+    assert.strictEqual(evaluateArgument("+3"), 3);
+    assert.strictEqual(evaluateArgument("`plain`"), "plain");
+    assert.throws(() => evaluateArgument('-"a"'), /Unsupported argument expression: UnaryExpression/);
+    assert.throws(() => evaluateArgument("!true"), /Unsupported argument expression: UnaryExpression/);
+    assert.throws(() => evaluateArgument("-x"), /Unsupported argument expression: UnaryExpression/);
+    assert.throws(() => evaluateArgument(`\`a${"$"}{x}\``), /Unsupported argument expression: TemplateLiteral/);
+  });
+
+  test("rejects computed, optional and non-identifier member access", () => {
+    assert.throws(() => evaluateArgument('"a".length'), /Unsupported argument expression: MemberExpression/);
+    assert.throws(() => evaluateArgument("a[0]"), /Unsupported argument expression: MemberExpression/);
+    assert.throws(() => evaluateArgument("a?.b"), /Unsupported argument expression: ChainExpression/);
+  });
+
+  test("rejects regex, bigint and call expressions", () => {
+    assert.throws(() => evaluateArgument("/a/"), /Unsupported argument expression: Literal/);
+    assert.throws(() => evaluateArgument("1n"), /Unsupported argument expression: Literal/);
+    assert.throws(() => evaluateArgument("g()"), /Unsupported argument expression: CallExpression/);
+  });
+
+  test("evaluates nested arrays and rejects holes", () => {
+    assert.deepStrictEqual(evaluateArgument('[1, "a", [true, -4]]'), [1, "a", [true, -4]]);
+    assert.throws(() => evaluateArgument("[1,,2]"), /Unsupported array hole; use undefined explicitly/);
+  });
+
+  test("evaluates plain object literals and rejects methods, getters, shorthand and computed keys", () => {
+    assert.deepStrictEqual(evaluateArgument('{a: 1, "b c": [2], 3: "x"}'), { a: 1, "b c": [2], 3: "x" });
+    assert.throws(() => evaluateArgument("{f() {}}"), /Unsupported object property/);
+    assert.throws(() => evaluateArgument("{get a() { return 1; }}"), /Unsupported object property/);
+    assert.throws(() => evaluateArgument("{a}"), /Unsupported object property/);
+    assert.throws(() => evaluateArgument("{[k]: 1}"), /Unsupported object property/);
+  });
+
+  test("keeps a __proto__ key as an own data property without changing the prototype", () => {
+    const result = /** @type {object} */ (evaluateArgument("{__proto__: {polluted: true}}"));
+    assert.ok(Object.hasOwn(result, "__proto__"));
+    assert.strictEqual(Object.getPrototypeOf(result), Object.prototype);
+    assert.strictEqual({}.polluted, undefined);
   });
 });
