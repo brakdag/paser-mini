@@ -66,3 +66,110 @@ it("close during debugger stabilization prevents a later command write", async (
   assert.match(await pending, /Process terminated/);
   assert.deepEqual(commands, []);
 });
+
+/**
+ * Creates a fake inspector child whose stdin writes are recorded.
+ * @returns {Promise<{child: object, commands: string[]}>} Fake child and written commands.
+ */
+async function fakeInspector() {
+  const { EventEmitter } = await import("node:events");
+  const { PassThrough } = await import("node:stream");
+  const child = Object.assign(new EventEmitter(), {
+    stdout: new PassThrough(),
+    stderr: new PassThrough(),
+    stdin: new PassThrough(),
+    killed: false,
+    kill() {
+      return true;
+    },
+  });
+  const commands = [];
+  child.stdin.on("data", (data) => commands.push(data.toString()));
+  return { child, commands };
+}
+
+/**
+ * Yields to the event loop so pending stream events are delivered.
+ * @returns {Promise<void>} Completion after one macrotask.
+ */
+function tick() {
+  return new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+}
+
+it("starts a session and reports readiness when no command is given", async () => {
+  const { child } = await fakeInspector();
+  const inspector = new InspectTools({
+    spawnProcess() {
+      return child;
+    },
+  });
+  const started = inspector.inspect("src/main.js");
+  await tick();
+  child.stdout.emit("data", Buffer.from("Debugger listening\ndebug> "));
+  assert.equal(await started, "Inspect session started.");
+  await inspector.close();
+});
+
+it("routes commands to an active session, ignoring the path, and ends it on exit", async () => {
+  const { child, commands } = await fakeInspector();
+  const inspector = new InspectTools({
+    spawnProcess() {
+      return child;
+    },
+  });
+  const started = inspector.inspect("src/main.js");
+  await tick();
+  child.stdout.emit("data", Buffer.from("debug> "));
+  await started;
+  const reply = inspector.inspect("ignored.js", "print 1");
+  await tick();
+  child.stdout.emit("data", Buffer.from("1\ndebug> "));
+  assert.equal(await reply, "1");
+  assert.deepEqual(commands, ["print 1\n"]);
+  assert.equal(await inspector.inspect(undefined, "exit"), "Node inspect session terminated.");
+  await assert.rejects(inspector.inspect(undefined, "again"), /No active node inspect session/);
+});
+
+it("rejects commands when no session exists or the inspector process was killed", async () => {
+  const { child } = await fakeInspector();
+  const inspector = new InspectTools({
+    spawnProcess() {
+      return child;
+    },
+  });
+  await assert.rejects(inspector.inspect(undefined, "x"), /No active node inspect session/);
+  const started = inspector.inspect("src/main.js");
+  await tick();
+  child.stdout.emit("data", Buffer.from("debug> "));
+  await started;
+  child.killed = true;
+  await assert.rejects(inspector.inspect(undefined, "next"), /Inspect process has terminated/);
+  await inspector.close();
+});
+
+it("waits for the debugger to stabilise before a startup command and marks a command that ends the process", async () => {
+  const { child, commands } = await fakeInspector();
+  child.stdin.removeAllListeners("data");
+  child.stdin.on("data", (data) => {
+    commands.push(data.toString());
+    setImmediate(() => {
+      child.stdout.emit("data", Buffer.from("result\n"));
+      child.emit("close");
+    });
+  });
+  const inspector = new InspectTools({
+    spawnProcess() {
+      return child;
+    },
+  });
+  const started = Date.now();
+  const pending = inspector.inspect("src/main.js", "cont");
+  await tick();
+  child.stdout.emit("data", Buffer.from("debug> "));
+  assert.equal(await pending, "result\n\n[Process terminated]");
+  assert.ok(Date.now() - started >= 190, "startup command waits about 200 ms before writing");
+  assert.deepEqual(commands, ["cont\n"]);
+  await inspector.close();
+});

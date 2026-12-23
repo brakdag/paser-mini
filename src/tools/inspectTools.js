@@ -136,107 +136,114 @@ export default class InspectTools {
    * @returns {Promise<string>} The output of the inspection or command.
    */
   async inspect(path, command) {
-    let p = path;
-    let c = command;
-
-    if (!p && !c) {
+    if (!path && !command) {
       throw new Error("Either 'path' to start or 'command' to interact must be provided.");
     }
+    // A running session takes the command; the path is ignored (or used as the command when none is given).
+    if (this.#inspectProcess) return this.#sendCommand(command || path);
+    if (path) return this.#startSession(path, command);
+    throw new Error("No active node inspect session. Provide a 'path' to start a new session.");
+  }
 
-    // If session active, treat first arg as command if no command given,
-    // or ignore path if both are provided (session already running)
-    if (this.#inspectProcess) {
-      if (!c) {
-        c = p;
-      }
-      p = undefined;
+  /**
+   * Starts a debugger for a file, waits for its first prompt and optionally runs one startup command.
+   * @param {string} path - The file to inspect.
+   * @param {string} [command] - Optional command to run once the debugger has stabilised.
+   * @returns {Promise<string>} Startup status, or the command output.
+   */
+  async #startSession(path, command) {
+    const safePath = PathValidator.getSafePath(path);
+    this.#buffer = "";
+    const generation = this.#generation;
+    if (this.#closing) await this.#closing;
+    if (this.#inspectProcess) throw new Error("An inspector session is already active");
+    if (generation !== this.#generation) throw new Error("Inspector was closed during startup");
+    this.#closing = null;
+    const child = this.#spawnInspector(safePath);
+
+    const startupOutput = await this.#waitForPrompt();
+    if (this.#inspectProcess !== child) {
+      return `Process exited during startup.\nOutput:\n${startupOutput}`;
     }
+    if (!command) return "Inspect session started.";
 
-    if (p && !this.#inspectProcess) {
-      const safePath = PathValidator.getSafePath(p);
-      this.#buffer = "";
-      const generation = this.#generation;
-      if (this.#closing) await this.#closing;
-      if (this.#inspectProcess) throw new Error("An inspector session is already active");
-      if (generation !== this.#generation) throw new Error("Inspector was closed during startup");
-      this.#closing = null;
-      this.#inspectProcess = this.#spawnProcess("node", ["inspect", safePath], {
-        detached: process.platform !== "win32",
-      });
-      const child = this.#inspectProcess;
+    // Allow the debugger to stabilize in paused state after break-on-start
+    await new Promise((r) => {
+      setTimeout(r, 200);
+    });
+    if (this.#inspectProcess !== child) return "[Process terminated]";
+    return this.#writeCommand(child, command);
+  }
 
-      /**
-       * Handles incoming data from stdout/stderr.
-       * @param {Buffer} data - The data chunk received.
-       */
-      const dataHandler = (data) => {
-        this.#buffer += data.toString();
-      };
+  /**
+   * Launches the node inspector and wires its output and lifecycle events into the session state.
+   * @param {string} safePath - Validated path to inspect.
+   * @returns {object} The spawned child process, now the active inspector.
+   */
+  #spawnInspector(safePath) {
+    this.#inspectProcess = this.#spawnProcess("node", ["inspect", safePath], {
+      detached: process.platform !== "win32",
+    });
+    const child = this.#inspectProcess;
 
-      this.#inspectProcess.stdout.on("data", dataHandler);
-      this.#inspectProcess.stderr.on("data", dataHandler);
+    /**
+     * Handles incoming data from stdout/stderr.
+     * @param {Buffer} data - The data chunk received.
+     */
+    const dataHandler = (data) => {
+      this.#buffer += data.toString();
+    };
 
-      child.on("error", (err) => {
-        this.#buffer += `Inspector error: ${err.message}`;
-        if (this.#inspectProcess === child) this.#inspectProcess = null;
-        this.#waiters.forEach((done) => done());
-      });
-      child.on("close", () => {
-        child.stdout.removeListener("data", dataHandler);
-        child.stderr.removeListener("data", dataHandler);
-        child.stdin.destroy();
-        if (this.#inspectProcess === child) this.#inspectProcess = null;
-        this.#waiters.forEach((done) => done());
-      });
+    child.stdout.on("data", dataHandler);
+    child.stderr.on("data", dataHandler);
 
-      const startupOutput = await this.#waitForPrompt();
+    child.on("error", (err) => {
+      this.#buffer += `Inspector error: ${err.message}`;
+      if (this.#inspectProcess === child) this.#inspectProcess = null;
+      this.#waiters.forEach((done) => done());
+    });
+    child.on("close", () => {
+      child.stdout.removeListener("data", dataHandler);
+      child.stderr.removeListener("data", dataHandler);
+      child.stdin.destroy();
+      if (this.#inspectProcess === child) this.#inspectProcess = null;
+      this.#waiters.forEach((done) => done());
+    });
+    return child;
+  }
 
-      if (this.#inspectProcess !== child) {
-        return `Process exited during startup.\nOutput:\n${startupOutput}`;
-      }
-
-      if (c) {
-        // Allow the debugger to stabilize in paused state after break-on-start
-        await new Promise((r) => {
-          setTimeout(r, 200);
-        });
-        if (this.#inspectProcess !== child) return "[Process terminated]";
-        this.#buffer = "";
-        child.stdin.write(`${c}\n`);
-        const output = await this.#waitForPrompt();
-        if (!this.#inspectProcess) {
-          return `${output}\n\n[Process terminated]`;
-        }
-        return output;
-      }
-
-      return "Inspect session started.";
-    }
-
-    if (!this.#inspectProcess) {
-      throw new Error("No active node inspect session. Provide a 'path' to start a new session.");
-    }
-
-    if (c === "exit" || c === ".exit" || c === "kill") {
+  /**
+   * Handles a command sent to the active session, including the exit keywords and dead processes.
+   * @param {string} command - Command text.
+   * @returns {Promise<string>} The command output or a termination notice.
+   * @throws {Error} If the inspector process has already terminated.
+   */
+  async #sendCommand(command) {
+    if (command === "exit" || command === ".exit" || command === "kill") {
       await this.close();
       return "Node inspect session terminated.";
     }
-
-    if (c) {
-      if (this.#inspectProcess.killed) {
-        this.#inspectProcess = null;
-        this.#buffer = "";
-        throw new Error("Inspect process has terminated. Start a new session with a 'path'.");
-      }
+    if (this.#inspectProcess.killed) {
+      this.#inspectProcess = null;
       this.#buffer = "";
-      this.#inspectProcess.stdin.write(`${c}\n`);
-      const output = await this.#waitForPrompt();
-      if (!this.#inspectProcess) {
-        return `${output}\n\n[Process terminated]`;
-      }
-      return output;
+      throw new Error("Inspect process has terminated. Start a new session with a 'path'.");
     }
+    return this.#writeCommand(this.#inspectProcess, command);
+  }
 
-    throw new Error("Either 'path' to start or 'command' to interact must be provided.");
+  /**
+   * Writes one command to the debugger and returns the output up to the next prompt.
+   * @param {object} child - Active inspector process.
+   * @param {string} command - Command text.
+   * @returns {Promise<string>} The command output, annotated when the process ended.
+   */
+  async #writeCommand(child, command) {
+    this.#buffer = "";
+    child.stdin.write(`${command}\n`);
+    const output = await this.#waitForPrompt();
+    if (!this.#inspectProcess) {
+      return `${output}\n\n[Process terminated]`;
+    }
+    return output;
   }
 }
