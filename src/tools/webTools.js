@@ -14,6 +14,9 @@ const RENDER_TIMEOUT_MS = 30000;
 const MAX_PDF_BUFFER = 10 * 1024 * 1024;
 const DEFAULT_CACHE_TTL_MS = 60 * 1000;
 const MAX_FETCH_BUFFER = 10 * 1024 * 1024;
+const SEARCH_WINDOW_CHARS = 500;
+const MAX_MATCHES_PER_QUERY = 3;
+const MAX_TOTAL_SEARCH_LENGTH = 10000;
 
 const LF = String.fromCharCode(10);
 
@@ -85,6 +88,92 @@ function isTextContentType(contentType) {
     type === "application/xml" ||
     type.endsWith("+xml")
   );
+}
+
+/**
+ * Builds the error for a response body above the configured download limit.
+ * @param {number} maxBytes - Configured limit in bytes.
+ * @returns {Error} Fetch size error.
+ */
+function sizeLimitError(maxBytes) {
+  return new Error(`Fetch failed: response exceeds ${maxBytes} bytes.`);
+}
+
+/**
+ * Detects PDF responses by content type or by the %PDF file signature.
+ * @param {string} contentType - Response content type.
+ * @param {Buffer} bufferData - Response body bytes.
+ * @returns {boolean} Whether the body is a PDF.
+ */
+function isPdfResponse(contentType, bufferData) {
+  return contentType.includes("application/pdf") || bufferData.slice(0, 4).toString("latin1") === "%PDF";
+}
+
+/**
+ * Returns the text of a fetched body, serializing JSON payloads and rejecting other non-string bodies.
+ * @param {unknown} data - Response body.
+ * @param {string} contentType - Response content type.
+ * @returns {string} Body text.
+ * @throws {Error} If the body is not text and is not JSON.
+ */
+function textBodyOf(data, contentType) {
+  if (typeof data === "string") return data;
+  if (!contentType.toLowerCase().includes("json")) {
+    throw new Error("Unsupported non-text response body.");
+  }
+  return JSON.stringify(data);
+}
+
+/**
+ * Collects literal-phrase windows of fixed context around the first matches.
+ * @param {string} data - Full fetched text.
+ * @param {string} searchQuery - Literal phrase.
+ * @returns {string[]} Match windows in document order.
+ */
+function collectMatchWindows(data, searchQuery) {
+  const windows = [];
+  let idx = data.indexOf(searchQuery);
+  while (idx !== -1 && windows.length < MAX_MATCHES_PER_QUERY) {
+    const start = Math.max(0, idx - SEARCH_WINDOW_CHARS);
+    const end = Math.min(data.length, idx + searchQuery.length + SEARCH_WINDOW_CHARS);
+    windows.push(data.substring(start, end));
+    idx = data.indexOf(searchQuery, idx + Math.max(1, searchQuery.length));
+  }
+  return windows;
+}
+
+/**
+ * Formats literal-phrase search results, truncating them when they are too long.
+ * @param {string} data - Full fetched text.
+ * @param {string} searchQuery - Literal phrase.
+ * @returns {string} Match windows or a no-match message.
+ */
+function searchFetchedText(data, searchQuery) {
+  const windows = collectMatchWindows(data, searchQuery);
+  if (windows.length === 0) {
+    return "No matches found.";
+  }
+  const result = windows.join(`${LF}---${LF}`);
+  if (result.length <= MAX_TOTAL_SEARCH_LENGTH) {
+    return result;
+  }
+  return `${result.substring(0, MAX_TOTAL_SEARCH_LENGTH)}${LF}${LF}[TRUNCATED: Too many matches. Refine your search query.]`;
+}
+
+/**
+ * Produces the caller-facing text for a cached body: search windows, or the first chunk.
+ * @param {string} data - Full fetched text.
+ * @param {string} [searchQuery] - Optional literal phrase.
+ * @returns {string} Result text.
+ */
+function extractFetchedText(data, searchQuery) {
+  if (searchQuery) {
+    return searchFetchedText(data, searchQuery);
+  }
+  if (data.length > CHUNK_SIZE) {
+    return `${data.substring(0, CHUNK_SIZE)}${LF}${LF}[TRUNCATED: Content exceeds context limit. Use 'searchQuery' to access the remaining content.]`;
+  }
+  return data;
 }
 
 /**
@@ -288,9 +377,24 @@ export default class WebTools {
    * @throws {Error} If the rendering process fails.
    */
   async renderWeb(url) {
-    const normalizedUrl = this.#normalizeUrl(url);
-    const requestHeaders = mergeHeaders(this.#BROWSER_HEADERS, this.#getFetchHeaders());
+    const { contentType, bufferData } = await this.#downloadBinary(this.#normalizeUrl(url));
+    if (isPdfResponse(contentType, bufferData)) {
+      return this.#renderPdf(bufferData);
+    }
+    if (!isTextContentType(contentType)) {
+      throw new Error(`Unsupported response content type: ${contentType || "unknown"}.`);
+    }
+    return this.#renderHtml(bufferData);
+  }
 
+  /**
+   * Downloads a response body as bytes and enforces the download size limit.
+   * @param {string} normalizedUrl - URL with a protocol.
+   * @returns {Promise<{contentType: string, bufferData: Buffer}>} Content type and body bytes.
+   * @throws {Error} If the request fails or the body is too large.
+   */
+  async #downloadBinary(normalizedUrl) {
+    const requestHeaders = mergeHeaders(this.#BROWSER_HEADERS, this.#getFetchHeaders());
     let response;
     try {
       response = await this.#httpClient.get(normalizedUrl, {
@@ -307,39 +411,49 @@ export default class WebTools {
     const contentType = response.headers["content-type"] || "";
     const bufferData = Buffer.from(response.data);
     if (bufferData.byteLength > this.#maxDownloadBytes) {
-      throw new Error(`Fetch failed: response exceeds ${this.#maxDownloadBytes} bytes.`);
+      throw sizeLimitError(this.#maxDownloadBytes);
     }
+    return { contentType, bufferData };
+  }
 
-    const isPdf = contentType.includes("application/pdf") || bufferData.slice(0, 4).toString("latin1") === "%PDF";
+  /**
+   * Converts PDF bytes to text with pdftotext.
+   * @param {Buffer} bufferData - PDF bytes.
+   * @returns {Promise<string>} Extracted text.
+   */
+  #renderPdf(bufferData) {
+    return this.#convertTempFile(bufferData, "pdf", "PDF conversion failed: ", (tempPath) =>
+      this.#execFilePromise("pdftotext", ["-layout", "-htmlmeta", tempPath, "-"], {
+        timeout: this.#renderTimeoutMs,
+        maxBuffer: MAX_PDF_BUFFER,
+      }),
+    );
+  }
 
-    if (isPdf) {
-      const tempPath = path.join(this.#tempDir, `paser-web-${randomUUID()}.pdf`);
-      let fileCreated = false;
-      try {
-        const file = await fs.open(tempPath, "wx", 0o600);
-        fileCreated = true;
-        try {
-          await file.writeFile(bufferData);
-        } finally {
-          await file.close();
-        }
-        const { stdout } = await this.#execFilePromise("pdftotext", ["-layout", "-htmlmeta", tempPath, "-"], {
-          timeout: this.#renderTimeoutMs,
-          maxBuffer: MAX_PDF_BUFFER,
-        });
-        return stdout;
-      } catch (e) {
-        throw new Error(`PDF conversion failed: ${e.message}`);
-      } finally {
-        if (fileCreated) await fs.unlink(tempPath).catch(() => {});
-      }
-    }
+  /**
+   * Converts HTML or text bytes to text with elinks.
+   * @param {Buffer} bufferData - Response bytes.
+   * @returns {Promise<string>} Rendered text.
+   */
+  #renderHtml(bufferData) {
+    return this.#convertTempFile(bufferData, "html", "Rendering failed: ", (tempPath) =>
+      this.#execFilePromise("elinks", ["-dump", "-force-html", tempPath], {
+        timeout: this.#renderTimeoutMs,
+        maxBuffer: MAX_PDF_BUFFER,
+      }),
+    );
+  }
 
-    if (!isTextContentType(contentType)) {
-      throw new Error(`Unsupported response content type: ${contentType || "unknown"}.`);
-    }
-
-    const tempPath = path.join(this.#tempDir, `paser-web-${randomUUID()}.html`);
+  /**
+   * Writes bytes to an exclusive 0600 temporary file, runs a converter on it, and deletes the file if it was created.
+   * @param {Buffer} bufferData - Bytes to write.
+   * @param {string} extension - Temporary file extension.
+   * @param {string} errorPrefix - Message prefix for conversion failures.
+   * @param {(tempPath: string) => Promise<{stdout: string}>} convert - Converter run on the temporary file.
+   * @returns {Promise<string>} Converter standard output.
+   */
+  async #convertTempFile(bufferData, extension, errorPrefix, convert) {
+    const tempPath = path.join(this.#tempDir, `paser-web-${randomUUID()}.${extension}`);
     let fileCreated = false;
     try {
       const file = await fs.open(tempPath, "wx", 0o600);
@@ -349,13 +463,10 @@ export default class WebTools {
       } finally {
         await file.close();
       }
-      const { stdout } = await this.#execFilePromise("elinks", ["-dump", "-force-html", tempPath], {
-        timeout: this.#renderTimeoutMs,
-        maxBuffer: MAX_PDF_BUFFER,
-      });
+      const { stdout } = await convert(tempPath);
       return stdout;
     } catch (e) {
-      throw new Error(`Rendering failed: ${e.message}`);
+      throw new Error(`${errorPrefix}${e.message}`);
     } finally {
       if (fileCreated) await fs.unlink(tempPath).catch(() => {});
     }
@@ -371,52 +482,12 @@ export default class WebTools {
    */
   async fetchRaw(url, searchQuery, customHeaders = "{}", options = {}) {
     const normalizedUrl = this.#normalizeUrl(url);
-    let parsedHeaders;
-    try {
-      parsedHeaders = parseHeaders(customHeaders);
-    } catch {
-      throw new Error("Invalid JSON format for headers.");
-    }
-
-    const headers = mergeHeaders(this.#BROWSER_HEADERS, this.#getFetchHeaders(), parsedHeaders);
+    const headers = this.#resolveFetchHeaders(customHeaders);
     const headerIdentity = cacheHeaderIdentity(headers);
     const ttl = options.cacheTtlMs ?? this.#cacheTtlMs;
     const now = this.#now();
-    const isCacheValid = this.#fetchBuffer && this.#fetchBuffer.expiresAt > now;
-    if (
-      options.forceRefresh ||
-      !isCacheValid ||
-      this.#fetchBuffer.url !== normalizedUrl ||
-      JSON.stringify(this.#fetchBuffer.headers) !== JSON.stringify(headerIdentity)
-    ) {
-      const response = await this.#httpClient.get(normalizedUrl, {
-        headers,
-        timeout: this.#fetchTimeoutMs,
-        responseType: "text",
-        maxContentLength: this.#maxDownloadBytes,
-        maxBodyLength: this.#maxDownloadBytes,
-      });
-
-      const contentType = response.headers?.["content-type"] || "";
-      const contentLength = Number(response.headers?.["content-length"]);
-      if (Number.isFinite(contentLength) && contentLength > this.#maxDownloadBytes) {
-        throw new Error(`Fetch failed: response exceeds ${this.#maxDownloadBytes} bytes.`);
-      }
-      if (!isTextContentType(contentType)) {
-        throw new Error(`Unsupported response content type: ${contentType || "unknown"}.`);
-      }
-      const { data: responseData } = response;
-      let data = responseData;
-      if (typeof data !== "string") {
-        data = contentType.toLowerCase().includes("json") ? JSON.stringify(data) : null;
-      }
-      if (data === null) {
-        throw new Error("Unsupported non-text response body.");
-      }
-      if (getDataSize(data) > this.#maxDownloadBytes) {
-        throw new Error(`Fetch failed: response exceeds ${this.#maxDownloadBytes} bytes.`);
-      }
-
+    if (options.forceRefresh || !this.#isFetchCacheValid(normalizedUrl, headerIdentity, now)) {
+      const data = await this.#downloadText(normalizedUrl, headers);
       this.#fetchBuffer = {
         url: normalizedUrl,
         headers: headerIdentity,
@@ -424,39 +495,69 @@ export default class WebTools {
         expiresAt: now + Math.max(0, ttl),
       };
     }
+    return extractFetchedText(this.#fetchBuffer.data, searchQuery);
+  }
 
-    const { data } = this.#fetchBuffer;
-
-    if (searchQuery) {
-      const SEARCH_WINDOW_CHARS = 500;
-      const MAX_MATCHES_PER_QUERY = 3;
-      const MAX_TOTAL_LENGTH = 10000;
-      const allMatches = [];
-      let idx = data.indexOf(searchQuery);
-      while (idx !== -1 && allMatches.length < MAX_MATCHES_PER_QUERY) {
-        const start = Math.max(0, idx - SEARCH_WINDOW_CHARS);
-        const end = Math.min(data.length, idx + searchQuery.length + SEARCH_WINDOW_CHARS);
-        allMatches.push(data.substring(start, end));
-        idx = data.indexOf(searchQuery, idx + Math.max(1, searchQuery.length));
-      }
-
-      if (allMatches.length === 0) {
-        return "No matches found.";
-      }
-
-      let result = allMatches.join(`${LF}---${LF}`);
-      if (result.length > MAX_TOTAL_LENGTH) {
-        result = result.substring(0, MAX_TOTAL_LENGTH);
-        result += `${LF}${LF}[TRUNCATED: Too many matches. Refine your search query.]`;
-      }
-
-      return result;
+  /**
+   * Merges the configured and per-call headers, rejecting malformed per-call input.
+   * @param {string | object} customHeaders - Per-call headers as JSON text or a map.
+   * @returns {object} Effective request headers.
+   * @throws {Error} If the per-call headers are not a JSON object.
+   */
+  #resolveFetchHeaders(customHeaders) {
+    let parsedHeaders;
+    try {
+      parsedHeaders = parseHeaders(customHeaders);
+    } catch {
+      throw new Error("Invalid JSON format for headers.");
     }
+    return mergeHeaders(this.#BROWSER_HEADERS, this.#getFetchHeaders(), parsedHeaders);
+  }
 
-    if (data.length > CHUNK_SIZE) {
-      return `${data.substring(0, CHUNK_SIZE)}${LF}${LF}[TRUNCATED: Content exceeds context limit. Use 'searchQuery' to access the remaining content.]`;
+  /**
+   * Checks whether the cached body is unexpired and was fetched for the same URL and headers.
+   * @param {string} normalizedUrl - URL with a protocol.
+   * @param {Array<Array<string>>} headerIdentity - Normalized header pairs.
+   * @param {number} now - Current clock value.
+   * @returns {boolean} Whether the cache can answer this request.
+   */
+  #isFetchCacheValid(normalizedUrl, headerIdentity, now) {
+    return Boolean(
+      this.#fetchBuffer &&
+      this.#fetchBuffer.expiresAt > now &&
+      this.#fetchBuffer.url === normalizedUrl &&
+      JSON.stringify(this.#fetchBuffer.headers) === JSON.stringify(headerIdentity),
+    );
+  }
+
+  /**
+   * Downloads a text or JSON body and validates its type and size.
+   * @param {string} normalizedUrl - URL with a protocol.
+   * @param {object} headers - Effective request headers.
+   * @returns {Promise<string>} Body text.
+   * @throws {Error} If the response is too large, not text, or not JSON when non-string.
+   */
+  async #downloadText(normalizedUrl, headers) {
+    const response = await this.#httpClient.get(normalizedUrl, {
+      headers,
+      timeout: this.#fetchTimeoutMs,
+      responseType: "text",
+      maxContentLength: this.#maxDownloadBytes,
+      maxBodyLength: this.#maxDownloadBytes,
+    });
+
+    const contentType = response.headers?.["content-type"] || "";
+    const contentLength = Number(response.headers?.["content-length"]);
+    if (Number.isFinite(contentLength) && contentLength > this.#maxDownloadBytes) {
+      throw sizeLimitError(this.#maxDownloadBytes);
     }
-
+    if (!isTextContentType(contentType)) {
+      throw new Error(`Unsupported response content type: ${contentType || "unknown"}.`);
+    }
+    const data = textBodyOf(response.data, contentType);
+    if (getDataSize(data) > this.#maxDownloadBytes) {
+      throw sizeLimitError(this.#maxDownloadBytes);
+    }
     return data;
   }
 }

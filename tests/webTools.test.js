@@ -269,3 +269,141 @@ describe("webTools.fetchRaw", () => {
     assert.deepEqual(await fs.readdir(tempDir), []);
   });
 });
+
+describe("webTools branch coverage before refactor", () => {
+  it("rejects malformed header input with the stable message", async () => {
+    const tools = new WebTools({ httpClient: fakeHttp({}), configManager: fakeConfigManager() });
+    await assert.rejects(
+      tools.fetchRaw("https://example.test", undefined, "not json"),
+      /Invalid JSON format for headers/,
+    );
+    await assert.rejects(tools.fetchRaw("https://example.test", undefined, "[1]"), /Invalid JSON format for headers/);
+  });
+
+  it("rejects non-string bodies that are not JSON and oversized content-length headers", async () => {
+    const objectTools = new WebTools({
+      httpClient: fakeHttp({ headers: { "content-type": "text/plain" }, data: { value: 1 } }),
+      configManager: fakeConfigManager(),
+    });
+    await assert.rejects(objectTools.fetchRaw("https://example.test/obj"), /Unsupported non-text response body\./);
+
+    const lengthTools = new WebTools({
+      httpClient: fakeHttp({ headers: { "content-type": "text/plain", "content-length": "999" }, data: "x" }),
+      configManager: fakeConfigManager(),
+      maxDownloadBytes: 5,
+    });
+    await assert.rejects(lengthTools.fetchRaw("https://example.test/len"), /Fetch failed: response exceeds 5 bytes\./);
+  });
+
+  it("reports no matches and truncates oversized search results", async () => {
+    const tools = new WebTools({
+      httpClient: fakeHttp({ headers: { "content-type": "text/plain" }, data: "plain text" }),
+      configManager: fakeConfigManager(),
+    });
+    assert.equal(await tools.fetchRaw("https://example.test/none", "absent"), "No matches found.");
+
+    const query = "q".repeat(3000);
+    const manyTools = new WebTools({
+      httpClient: fakeHttp({ headers: { "content-type": "text/plain" }, data: query.repeat(3) }),
+      configManager: fakeConfigManager(),
+    });
+    const result = await manyTools.fetchRaw("https://example.test/many", query);
+    assert.equal(result.length, 10000 + "\n\n[TRUNCATED: Too many matches. Refine your search query.]".length);
+    assert.ok(result.endsWith("\n\n[TRUNCATED: Too many matches. Refine your search query.]"));
+  });
+
+  it("truncates first-chunk output above the context limit", async () => {
+    const tools = new WebTools({
+      httpClient: fakeHttp({ headers: { "content-type": "text/plain" }, data: "a".repeat(10001) }),
+      configManager: fakeConfigManager(),
+    });
+    assert.equal(
+      await tools.fetchRaw("https://example.test/long"),
+      `${"a".repeat(10000)}\n\n[TRUNCATED: Content exceeds context limit. Use 'searchQuery' to access the remaining content.]`,
+    );
+  });
+
+  it("refetches when the cached URL differs", async () => {
+    const http = fakeHttp((url) => ({ headers: { "content-type": "text/plain" }, data: url }));
+    const tools = new WebTools({ httpClient: http, configManager: fakeConfigManager() });
+    assert.equal(await tools.fetchRaw("https://example.test/a"), "https://example.test/a");
+    assert.equal(await tools.fetchRaw("https://example.test/b"), "https://example.test/b");
+    assert.equal(http.calls.length, 2);
+  });
+});
+
+describe("webTools.renderWeb branch coverage before refactor", () => {
+  it("wraps transport failures and rejects oversized bodies", async () => {
+    const failing = new WebTools({
+      httpClient: fakeHttp(async () => {
+        throw new Error("boom");
+      }),
+      configManager: fakeConfigManager(),
+    });
+    await assert.rejects(failing.renderWeb("https://example.test"), /^Error: Fetch failed: boom$/);
+
+    const large = new WebTools({
+      httpClient: fakeHttp({ headers: { "content-type": "text/html" }, data: Buffer.from("123456") }),
+      configManager: fakeConfigManager(),
+      maxDownloadBytes: 5,
+    });
+    await assert.rejects(large.renderWeb("https://example.test"), /Fetch failed: response exceeds 5 bytes\./);
+  });
+
+  it("rejects unsupported content types, including a missing one", async () => {
+    const binary = new WebTools({
+      httpClient: fakeHttp({ headers: { "content-type": "image/png" }, data: Buffer.from("png") }),
+      configManager: fakeConfigManager(),
+    });
+    await assert.rejects(binary.renderWeb("https://example.test/i"), /Unsupported response content type: image\/png\./);
+
+    const missing = new WebTools({
+      httpClient: fakeHttp({ headers: {}, data: Buffer.from("raw") }),
+      configManager: fakeConfigManager(),
+    });
+    await assert.rejects(missing.renderWeb("https://example.test/m"), /Unsupported response content type: unknown\./);
+  });
+
+  it("detects PDFs by magic bytes and reports HTML conversion failures", async () => {
+    const seen = [];
+    /**
+     * Records converter invocations and fails the HTML converter.
+     * @param {string} command Executable name.
+     * @param {string[]} args Command arguments.
+     * @returns {Promise<{stdout: string}>} Simulated output or rejected conversion.
+     */
+    const executor = async (command, args) => {
+      seen.push(command);
+      await fs.access(args.at(-1));
+      if (command === "elinks") throw new Error("fixture html failure");
+      return { stdout: "unused" };
+    };
+    const pdf = new WebTools({
+      httpClient: fakeHttp({ headers: { "content-type": "application/octet-stream" }, data: Buffer.from("%PDF-1.4") }),
+      configManager: fakeConfigManager(),
+      /**
+       * Records the PDF converter call and returns its limits as text.
+       * @param {string} command Executable name.
+       * @param {string[]} args Command arguments.
+       * @param {object} options Execution limits.
+       * @returns {Promise<{stdout: string}>} Simulated output.
+       */
+      executor: async (command, args, options) => {
+        seen.push(command);
+        return { stdout: `pdf:${options.maxBuffer}:${args.length}` };
+      },
+      tempDir,
+    });
+    assert.equal(await pdf.renderWeb("https://example.test/magic"), `pdf:${10 * 1024 * 1024}:4`);
+
+    const html = new WebTools({
+      httpClient: fakeHttp({ headers: { "content-type": "text/html" }, data: Buffer.from("<p>x</p>") }),
+      configManager: fakeConfigManager(),
+      executor,
+      tempDir,
+    });
+    await assert.rejects(html.renderWeb("https://example.test/h"), /^Error: Rendering failed: fixture html failure$/);
+    assert.deepEqual(seen, ["pdftotext", "elinks"]);
+    assert.deepEqual(await fs.readdir(tempDir), []);
+  });
+});
