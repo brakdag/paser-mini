@@ -3,9 +3,25 @@ import assert from "node:assert";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { SystemTools } from "../src/tools/systemTools.js";
 
 const systemTools = new SystemTools();
+// Measuring coverage inside the TypeScript and JSDoc processes only makes them slower.
+const realEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== "NODE_V8_COVERAGE"));
+const realTools = new SystemTools({
+  /**
+   * Runs the real tool without inheriting coverage instrumentation.
+   * @param {string} command - Executable.
+   * @param {string[]} args - Arguments.
+   * @param {object} options - Process options.
+   * @returns {Promise<object>} Process output.
+   */
+  execFileRunner: (command, args, options) => promisify(execFile)(command, args, { ...options, env: realEnv }),
+});
+/** Real compilers are slow on a busy machine; every call keeps its own 60-second limit. */
+const REAL_TOOL = { timeout: 150000 };
 const require = createRequire(import.meta.url);
 
 /**
@@ -40,7 +56,7 @@ async function fixture(t) {
   return { root, file };
 }
 
-describe("systemTools", () => {
+describe("systemTools", REAL_TOOL, () => {
   it("should execute a simple bash command", async () => {
     const result = await systemTools.execute("echo hello");
     assert.strictEqual(result.trim(), "hello");
@@ -173,14 +189,18 @@ describe("systemTools", () => {
     await assert.rejects(tools.analyzeCode(file), /missing executable/);
   });
 
-  it("checks real JS types and generates HTML using the installed dependencies", async (t) => {
-    const { root, file } = await fixture(t);
-    assert.strictEqual(await systemTools.analyzeCode(file), "No type or syntax errors found.");
+  it("checks real JS types using the installed compiler", REAL_TOOL, async (t) => {
+    const { file } = await fixture(t);
+    assert.strictEqual(await realTools.analyzeCode(file), "No type or syntax errors found.");
     await fs.writeFile(file, '/** @type {number} */\nconst value = "incorrect";\n');
-    assert.match(await systemTools.analyzeCode(file), /TS2322/);
+    assert.match(await realTools.analyzeCode(file), /TS2322/);
+  });
+
+  it("generates HTML using the installed JSDoc", REAL_TOOL, async (t) => {
+    const { root, file } = await fixture(t);
     await fs.writeFile(file, "/** A documented number. */\nconst value = 1;\n");
     const output = path.join(root, "real-docs");
-    await systemTools.generateDocs(file, output);
+    await realTools.generateDocs(file, output);
     assert.match(await fs.readFile(path.join(output, "index.html"), "utf8"), /<html/);
     assert.deepStrictEqual((await fs.readdir(root)).sort(), ["code.js", "real-docs"]);
   });
