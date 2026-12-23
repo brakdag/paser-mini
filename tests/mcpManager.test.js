@@ -7,6 +7,7 @@ import { PassThrough } from "node:stream";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import mcpManager, { McpManager } from "../src/infrastructure/McpManager.js";
 import { SystemPromptManager } from "../src/core/systemPromptManager.js";
+import logger from "../src/core/logger.js";
 
 test("stdio MCP receives resolved environment overrides without changing the parent environment", async (t) => {
   t.mock.method(Client.prototype, "connect", async () => {});
@@ -357,4 +358,82 @@ test("normalized tool identifiers still invoke the original remote tool name", a
     }
     await manager.shutdown();
   });
+});
+
+test("HTTP MCP servers use the remote transport and never spawn a local process", async (t) => {
+  mockServer(t);
+  let spawned = 0;
+  const manager = new McpManager({
+    createStdioTransport() {
+      spawned += 1;
+      return { stderr: new PassThrough() };
+    },
+  });
+  await manager.connectServer("remote", { type: "http", url: "http://127.0.0.1:9/mcp", headers: { "X-Key": "v" } });
+  assert.equal(spawned, 0);
+  assert.deepEqual(Object.keys(manager.getTools()), ["mcp_remote_echo"]);
+  await manager.shutdown();
+});
+
+test("malformed discovery responses and invalid cursors are recorded as errors and publish nothing", async (t) => {
+  const close = t.mock.method(Client.prototype, "close", async () => {});
+  t.mock.method(Client.prototype, "connect", async () => {});
+  const responses = [{}, { tools: [], nextCursor: 5 }];
+  for (let index = 0; index < responses.length; index += 1) {
+    t.mock.method(Client.prototype, "listTools", async () => responses[index]);
+    const manager = fixtureManager();
+    await manager.connectServer("fixture", { command: "fake" });
+    assert.equal(manager.clients.size, 0);
+    assert.deepEqual(manager.getTools(), {});
+    assert.match(
+      manager.errors.get("fixture"),
+      /Invalid (MCP tool discovery response|or repeated MCP discovery cursor)/,
+    );
+  }
+  assert.equal(close.mock.callCount(), 2);
+});
+
+test("stderr from local servers is forwarded as warnings, and cleanup failures are logged without throwing", async (t) => {
+  const warnings = [];
+  /**
+   * Records a warning message.
+   * @param {string} message Logged text.
+   */
+  t.mock.method(logger, "warn", (message) => warnings.push(message));
+  t.mock.method(Client.prototype, "connect", async () => {});
+  t.mock.method(Client.prototype, "listTools", async () => {
+    throw new Error("discovery unavailable");
+  });
+  t.mock.method(Client.prototype, "close", async () => {
+    throw new Error("close refused");
+  });
+  const stderr = new PassThrough();
+  const manager = new McpManager({
+    /**
+     * Supplies a transport whose stderr is the given stream.
+     * @returns {object} Transport stub.
+     */
+    createStdioTransport: () => ({ stderr }),
+  });
+  const connecting = manager.connectServer("fixture", { command: "fake" });
+  await connecting;
+  assert.equal(manager.errors.get("fixture"), "discovery unavailable");
+  assert.ok(warnings.some((message) => message.includes("Failed to clean up fixture: close refused")));
+
+  const live = new PassThrough();
+  t.mock.method(Client.prototype, "listTools", async () => ({ tools: [] }));
+  const second = new McpManager({
+    /**
+     * Supplies a transport whose stderr is the given stream.
+     * @returns {object} Transport stub.
+     */
+    createStdioTransport: () => ({ stderr: live }),
+  });
+  await second.connectServer("logged", { command: "fake" });
+  live.write("  boot line  \n");
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+  assert.ok(warnings.some((message) => message === "[MCP:logged] boot line"));
+  await second.shutdown();
 });

@@ -6,6 +6,15 @@ import path from "path";
 import logger from "../core/logger.js";
 
 /**
+ * Tells whether a resolved server configuration targets a remote Streamable HTTP endpoint.
+ * @param {object} config - Resolved server configuration.
+ * @returns {boolean} Whether the server is reached over HTTP.
+ */
+function isHttpConfig(config) {
+  return config.type === "http" && Boolean(config.url);
+}
+
+/**
  * McpManager orchestrates the lifecycle and communication of external MCP servers.
  * It reads the standard MCP configuration, spawns child processes, discovers tools,
  * and exposes them in a format compatible with the Paser Mini execution engine.
@@ -185,34 +194,9 @@ class McpManager {
     try {
       const resolvedConfig = this._resolveEnvVars(serverConfig);
       const safeServerName = serverName.replace(/[^a-zA-Z0-9_]/g, "_");
-      if (Array.from(this.registrations.values()).some((entry) => entry.safeName === safeServerName)) {
-        throw new Error(`Normalized MCP server name collision: ${safeServerName}`);
-      }
-
-      if (resolvedConfig.type === "http" && resolvedConfig.url) {
-        logger.info(`[McpManager] Connecting to HTTP MCP server: ${serverName} at ${resolvedConfig.url}...`);
-
-        const requestInit = {};
-        if (resolvedConfig.headers) {
-          requestInit.headers = resolvedConfig.headers;
-        }
-
-        transport = new StreamableHTTPClientTransport(new URL(resolvedConfig.url), { requestInit });
-      } else {
-        logger.info(`[McpManager] Spawning stdio MCP server: ${serverName}...`);
-
-        transport = this.createStdioTransport({
-          command: resolvedConfig.command,
-          args: resolvedConfig.args || [],
-          env: resolvedConfig.env,
-          stderr: "pipe",
-        });
-
-        transport.stderr.on("data", (chunk) => {
-          const msg = chunk.toString().trim();
-          if (msg) logger.warn(`[MCP:${serverName}] ${msg}`);
-        });
-      }
+      this._assertServerNameFree(safeServerName);
+      transport = this._createTransport(serverName, resolvedConfig);
+      if (!isHttpConfig(resolvedConfig)) this._forwardStderr(serverName, transport);
 
       client = new Client({ name: `paser-mini-${serverName}`, version: "1.0.0" }, { capabilities: {} });
 
@@ -225,46 +209,8 @@ class McpManager {
       this.connecting.add(client);
       await client.connect(transport);
       if (this.stopping) throw new Error("MCP manager is shutting down");
-      const discovered = [];
-      const cursors = new Set();
-      let cursor;
-      for (let page = 0; ; page += 1) {
-        if (closed || this.stopping) throw new Error("MCP connection closed during discovery");
-        if (page >= 100) throw new Error("MCP tool discovery page limit reached");
-        const response = await client.listTools(cursor === undefined ? undefined : { cursor });
-        if (!Array.isArray(response?.tools)) throw new Error("Invalid MCP tool discovery response");
-        discovered.push(...response.tools);
-        cursor = response.nextCursor;
-        if (cursor === undefined) break;
-        if (typeof cursor !== "string" || cursors.has(cursor))
-          throw new Error("Invalid or repeated MCP discovery cursor");
-        cursors.add(cursor);
-      }
-      const tools = {};
-      const schemas = {};
-      discovered.forEach((tool) => {
-        const safeToolName = tool.name.replace(/[^a-zA-Z0-9_]/g, "_");
-        const name = `mcp_${safeServerName}_${safeToolName}`;
-        if (Object.hasOwn(tools, name) || Object.hasOwn(this.tools, name)) {
-          throw new Error(`Normalized MCP tool name collision: ${name}`);
-        }
-        /**
-         * Executes only while the discovering connection remains registered.
-         * @param {object} args - Remote tool arguments.
-         * @returns {Promise<object>} Complete remote result, including error status and metadata.
-         */
-        tools[name] = async (args) => {
-          if (this.clients.get(serverName) !== client) {
-            throw new Error(`MCP server '${serverName}' is disconnected`);
-          }
-          const result = await client.callTool({ name: tool.name, arguments: args });
-          return result;
-        };
-        schemas[name] = {
-          ...tool.inputSchema,
-          ...(tool.description ? { description: tool.description } : {}),
-        };
-      });
+      const discovered = await this._discoverTools(client, () => closed || this.stopping);
+      const { tools, schemas } = this._buildRegistrations(serverName, safeServerName, client, discovered);
       if (closed || this.stopping) throw new Error("MCP connection closed during discovery");
       this.clients.set(serverName, client);
       this.errors.delete(serverName);
@@ -287,6 +233,130 @@ class McpManager {
     } finally {
       this.connecting.delete(client);
     }
+  }
+
+  /**
+   * Rejects a server whose normalized name is already used by an active registration.
+   * @param {string} safeServerName - Normalized server name.
+   * @throws {Error} If another registration uses the same normalized name.
+   * @private
+   */
+  _assertServerNameFree(safeServerName) {
+    if (Array.from(this.registrations.values()).some((entry) => entry.safeName === safeServerName)) {
+      throw new Error(`Normalized MCP server name collision: ${safeServerName}`);
+    }
+  }
+
+  /**
+   * Creates the Streamable HTTP or stdio transport for a resolved server configuration.
+   * @param {string} serverName - Logical server name.
+   * @param {object} resolvedConfig - Configuration after environment substitution.
+   * @returns {object} Unconnected transport.
+   * @private
+   */
+  _createTransport(serverName, resolvedConfig) {
+    if (isHttpConfig(resolvedConfig)) {
+      logger.info(`[McpManager] Connecting to HTTP MCP server: ${serverName} at ${resolvedConfig.url}...`);
+      const requestInit = {};
+      if (resolvedConfig.headers) {
+        requestInit.headers = resolvedConfig.headers;
+      }
+      return new StreamableHTTPClientTransport(new URL(resolvedConfig.url), { requestInit });
+    }
+    logger.info(`[McpManager] Spawning stdio MCP server: ${serverName}...`);
+    return this.createStdioTransport({
+      command: resolvedConfig.command,
+      args: resolvedConfig.args || [],
+      env: resolvedConfig.env,
+      stderr: "pipe",
+    });
+  }
+
+  /**
+   * Logs non-empty stderr lines from a local server process.
+   * @param {string} serverName - Logical server name.
+   * @param {object} transport - Stdio transport with a stderr stream.
+   * @private
+   */
+  _forwardStderr(serverName, transport) {
+    transport.stderr.on("data", (chunk) => {
+      const msg = chunk.toString().trim();
+      if (msg) logger.warn(`[MCP:${serverName}] ${msg}`);
+    });
+  }
+
+  /**
+   * Lists every tool page, validating cursors and aborting if the connection closes or shutdown begins.
+   * @param {object} client - Connected MCP client.
+   * @param {() => boolean} isInterrupted - Reports whether discovery must stop.
+   * @returns {Promise<object[]>} Tool descriptors from all pages.
+   * @throws {Error} On an invalid response, repeated cursor, page overflow or interruption.
+   * @private
+   */
+  async _discoverTools(client, isInterrupted) {
+    const discovered = [];
+    const cursors = new Set();
+    let cursor;
+    for (let page = 0; ; page += 1) {
+      if (isInterrupted()) throw new Error("MCP connection closed during discovery");
+      if (page >= 100) throw new Error("MCP tool discovery page limit reached");
+      const response = await client.listTools(cursor === undefined ? undefined : { cursor });
+      if (!Array.isArray(response?.tools)) throw new Error("Invalid MCP tool discovery response");
+      discovered.push(...response.tools);
+      cursor = response.nextCursor;
+      if (cursor === undefined) break;
+      if (typeof cursor !== "string" || cursors.has(cursor)) {
+        throw new Error("Invalid or repeated MCP discovery cursor");
+      }
+      cursors.add(cursor);
+    }
+    return discovered;
+  }
+
+  /**
+   * Builds the tool functions and schemas for a discovered catalogue without publishing them.
+   * @param {string} serverName - Logical server name.
+   * @param {string} safeServerName - Normalized server name used in tool identifiers.
+   * @param {object} client - Connected MCP client that owns the tools.
+   * @param {object[]} discovered - Tool descriptors from discovery.
+   * @returns {{tools: object, schemas: object}} Registrations keyed by normalized tool name.
+   * @throws {Error} If two tools normalize to the same name or clash with an active tool.
+   * @private
+   */
+  _buildRegistrations(serverName, safeServerName, client, discovered) {
+    const tools = {};
+    const schemas = {};
+    discovered.forEach((tool) => {
+      const safeToolName = tool.name.replace(/[^a-zA-Z0-9_]/g, "_");
+      const name = `mcp_${safeServerName}_${safeToolName}`;
+      if (Object.hasOwn(tools, name) || Object.hasOwn(this.tools, name)) {
+        throw new Error(`Normalized MCP tool name collision: ${name}`);
+      }
+      tools[name] = this._remoteTool(serverName, client, tool.name);
+      schemas[name] = {
+        ...tool.inputSchema,
+        ...(tool.description ? { description: tool.description } : {}),
+      };
+    });
+    return { tools, schemas };
+  }
+
+  /**
+   * Wraps one remote tool so it only runs while the discovering connection remains registered.
+   * @param {string} serverName - Logical server name.
+   * @param {object} client - Connected MCP client that discovered the tool.
+   * @param {string} remoteName - Original tool name on the server.
+   * @returns {(args: object) => Promise<object>} Tool function.
+   * @private
+   */
+  _remoteTool(serverName, client, remoteName) {
+    return async (args) => {
+      if (this.clients.get(serverName) !== client) {
+        throw new Error(`MCP server '${serverName}' is disconnected`);
+      }
+      const result = await client.callTool({ name: remoteName, arguments: args });
+      return result;
+    };
   }
 
   /**
