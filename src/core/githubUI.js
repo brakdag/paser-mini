@@ -147,12 +147,12 @@ class GitHubUI {
   }
 
   /**
-   * Sets whether bash execution is enabled for this UI instance.
-   * @param {boolean} enabled - The enabled state of bash execution.
+   * Keeps shell access disabled in GitHub mode, regardless of saved configuration.
+   * @param {boolean} _enabled - Ignored configuration value.
    * @returns {void}
    */
-  setBashEnabled(enabled) {
-    this.bashEnabled = enabled;
+  setBashEnabled(_enabled) {
+    this.bashEnabled = false;
   }
 
   /**

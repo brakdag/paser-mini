@@ -1,3 +1,4 @@
+import { addAbortSignal } from "node:stream";
 import readChatStream from "./chatStream.js";
 import IRCFormatter from "../utils/ircFormatter.js";
 import { normalizeRole, normalizeContent } from "./historyNormalizer.js";
@@ -40,6 +41,34 @@ export function normalizeApiError(error) {
   return Object.assign(new Error(error.response?.data?.error?.message || error.message), {
     name: "APIError", response: error.response, code: error.code,
   });
+}
+
+/**
+ * Replaces a streamed error body with bounded JSON, so its message can be reported.
+ * @param {object} error - Axios error, possibly holding a response stream.
+ * @param {AbortSignal} [signal] - Caller cancellation.
+ * @returns {Promise<void>} The body was read, or left unavailable.
+ */
+async function readErrorBody(error, signal) {
+  const stream = error.response?.data;
+  if (!stream?.[Symbol.asyncIterator] || typeof stream.destroy !== "function") return;
+  const timeout = AbortSignal.timeout(5000);
+  addAbortSignal(signal ? AbortSignal.any([signal, timeout]) : timeout, stream);
+  const chunks = [];
+  let size = 0;
+  let data = null;
+  try {
+    // eslint-disable-next-line no-restricted-syntax -- Bounded read with automatic stream cleanup.
+    for await (const chunk of stream) {
+      chunks.push(Buffer.from(chunk));
+      size += chunk.length;
+      if (size > 64 * 1024) break;
+    }
+    data = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    // Keep the HTTP status message when the body is unavailable or is not JSON.
+  }
+  Object.assign(error.response, { data });
 }
 
 /**
@@ -89,6 +118,8 @@ export async function sendChatCompletion(adapter, message, role, { signal, budge
       adapter.injectMessage("assistant", content, IRCFormatter.getTimestamp());
       return content;
     } catch (error) {
+      await readErrorBody(error, signal);
+      signal?.throwIfAborted();
       throw normalizeApiError(error);
     }
   }, {

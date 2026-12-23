@@ -75,8 +75,8 @@ class FavoriteCommands {
       } else {
         ui.displayError("Favorite index not found.");
       }
-    } catch {
-      ui.displayError("Usage: /fav <index> or /fav+ or /fav -<index>");
+    } catch (error) {
+      ui.displayError(`Could not load favorite: ${error.message}`);
     }
     return true;
   }

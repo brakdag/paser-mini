@@ -24,11 +24,13 @@ The "Hands". A minimalist, schema-driven toolset.
 
 ### 🛡️ Containment & Security Strategy
 
-The agent operates within a strict sandbox to ensure freedom of action without risking the host system:
-- **Process Control**: CPU cycles and execution timeouts are restricted to prevent infinite loops.
-- **Resource Limits**: Strict memory (`mem_limit`) and swap limits are enforced via Docker to prevent RAM exhaustion.
-- **Network Isolation**: `network_mode: none` is applied by default. Network access is selectively enabled only when required.
-- **File System**: The project volume is mounted as `read-write` for persistence, while the rest of the container remains `read-only`.
+Containment depends on the tool; the application as a whole is not sandboxed:
+- **Path Policy**: File tools are restricted to the project root and cannot modify `.git`, `.paser-mini`, `.codex`, `.agents` or `.aws` (`src/utils/pathValidator.js`).
+- **JavaScript Execution**: The `run` tool uses Bubblewrap with separate namespaces, no network, resource limits and a five-second deadline. The project remains writable.
+- **Shell Access**: `execute`, `eslint` and `inspect` are disabled until the user enables them with `/execute`; they run with the user's permissions, outside any sandbox.
+- **Other Subprocesses**: TypeScript analysis and JSDoc run as subprocesses with the user's permissions.
+
+See the [path policy](local-tools.md#project-path-policy) and [run execution policy](local-tools.md#run-execution-policy) for details and limits.
 
 ### ⏱️ Temporal Context Protocol
 

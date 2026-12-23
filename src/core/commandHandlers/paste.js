@@ -15,21 +15,20 @@ class PasteCommands {
    * @returns {Promise<boolean>} True if handled successfully.
    */
   static async handlePaste(chatManager, ui, executor = execFilePromise) {
+    let content;
     try {
-      const { stdout } = await executor("xclip", ["-selection", "clipboard", "-o"]);
-      const content = stdout.trim();
-      if (!content) {
-        ui.displayError("Clipboard is empty.");
-        return true;
-      }
-      ui.displayChatMessage(chatManager.user.nickname, content);
-      const wrappedContent = `<clipboard>
-${content}
-</clipboard>`;
-      await chatManager.processTurn(wrappedContent);
+      ({ stdout: content } = await executor("xclip", ["-selection", "clipboard", "-o"]));
     } catch (e) {
       ui.displayError(`Error reading clipboard: ${e.message}`);
+      return true;
     }
+    if (!content.trim()) {
+      ui.displayError("Clipboard is empty.");
+      return true;
+    }
+    ui.displayChatMessage(chatManager.user.nickname, content);
+    // Turn failures belong to the chat loop, which reports them accurately.
+    await chatManager.processTurn(`<clipboard>\n${content}\n</clipboard>`);
     return true;
   }
 }

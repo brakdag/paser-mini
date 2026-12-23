@@ -3,6 +3,15 @@ import axiosRetry from "axios-retry";
 import GitTools from "./gitTools.js";
 
 /**
+ * Retries idempotent requests and rate limits, never a write with an unknown outcome.
+ * @param {object} error - The Axios error.
+ * @returns {boolean} Whether the request can be repeated safely.
+ */
+export function shouldRetryRequest(error) {
+  return axiosRetry.isIdempotentRequestError(error) || error.response?.status === 429;
+}
+
+/**
  * Tools for interacting with the GitHub API.
  */
 export default class GithubTools {
@@ -30,14 +39,7 @@ export default class GithubTools {
     if (!client) axiosRetry(this.#client, {
       retries: 3,
       retryDelay: axiosRetry.exponentialDelay,
-      /**
-       * Determines if the request should be retried based on the error.
-       * @param {Error} error - The error object encountered during the request.
-       * @returns {boolean} True if the request should be retried.
-       */
-      retryCondition: (error) =>
-        axiosRetry.isNetworkOrIdempotentRequestError(error) ||
-        error.response?.status === 429,
+      retryCondition: shouldRetryRequest,
     });
 
     this.#gitTools = gitTools || new GitTools();
@@ -66,7 +68,7 @@ export default class GithubTools {
     return raw
       .replace("git@github.com:", "")
       .replace("https://github.com/", "")
-      .replace(".git", "");
+      .replace(/\.git$/, "");
   }
 
   /**
@@ -239,7 +241,7 @@ export default class GithubTools {
   async removeLabel(issueNumber, label, repo) {
     const { targetRepo, headers } = await this.#prepareRequest(repo);
     await this.#client.delete(
-      `/repos/${targetRepo}/issues/${issueNumber}/labels/${label}`,
+      `/repos/${targetRepo}/issues/${issueNumber}/labels/${encodeURIComponent(label)}`,
       { headers },
     );
     return `Label '${label}' removed from issue #${issueNumber}.`;

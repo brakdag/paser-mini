@@ -74,8 +74,8 @@ class SystemCommands {
     ui.displayInfo(`Bash execution ${targetStatus ? "ENABLED" : "DISABLED"}.`);
 
     const stateChangeMsg = targetStatus
-      ? "SYSTEM UPDATE: Bash access has been enabled. You now have access to the tool `execute(command: string)`, which allows you to execute shell commands in the project root."
-      : "SYSTEM UPDATE: Bash access has been disabled. The tool `execute` is no longer available.";
+      ? "SYSTEM UPDATE: /execute is enabled. The tools `execute`, `eslint` and `inspect` are available and run with user permissions."
+      : "SYSTEM UPDATE: /execute is disabled. The tools `execute`, `eslint` and `inspect` are not available.";
     
     chatManager.assistant.injectMessage("server", ui.formatSystemMessage(stateChangeMsg));
     return true;
@@ -402,7 +402,11 @@ class SystemCommands {
           await chatManager.updateSystemContext(systemInstruction, filteredTools, pureMode);
           promptManager.saveCache();
 
-          ui.displayInfo(`MCP server '${targetServer}' is now ${desiredState ? "ENABLED" : "DISABLED"}.`);
+          if (desiredState && !mcpManager.clients.has(targetServer)) {
+            ui.displayError(`MCP server '${targetServer}' is enabled but not connected: ${mcpManager.errors.get(targetServer) || "unknown error"}`);
+          } else {
+            ui.displayInfo(`MCP server '${targetServer}' is now ${desiredState ? "ENABLED" : "DISABLED"}.`);
+          }
         } catch (e) {
           ui.displayError(`Failed to toggle MCP server: ${e.message}`);
         }

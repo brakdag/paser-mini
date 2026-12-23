@@ -19,7 +19,7 @@ function harness(options = {}) {
   const comments = [];
   const sessions = [];
   const answers = options.answers || ["Issue resolved"];
-  const issues = options.issues || [{ number: 7, title: "Example", body: "#ai-assistance Please help", labels: [] }];
+  const issues = options.issues || [{ number: 7, title: "Example", body: "#ai-assistance Please help", author_association: "OWNER", labels: [] }];
   const config = {
     get(key, fallback = null) {
       return ({ provider: "TEST", rpm_limit: 60000000, ...options.config })[key] ?? fallback;
@@ -95,7 +95,8 @@ test("GitHub runner uses configured identities/model, binds contexts, comments a
   assert.equal(session.ui.user.nickname, "developer");
   assert.deepEqual(h.contexts.memory, [session]);
   assert.deepEqual(h.contexts.system, [session.assistant, session]);
-  assert.deepEqual(h.contexts.identity, [session.model]);
+  assert.equal(h.contexts.identity[0], session.model);
+  assert.equal(typeof h.contexts.identity[1], "function");
   assert.equal(h.events.filter(([kind]) => kind === "request").length, 1);
   assert.match(h.events.find(([kind]) => kind === "request")[2].contents[0].parts[0].text, /Issue #7: Example/);
   assert.deepEqual(h.events.filter(([kind]) => kind === "comment").map((entry) => entry[2]), ["Issue resolved", h.comments[1].body]);
@@ -131,7 +132,7 @@ test("unchanged issues skip work across invocations; a new human comment trigger
   const previous = h.events.length;
   await h.runner.run();
   assert.equal(h.events.length, previous);
-  h.comments.push({ id: 99, body: "Please also review this", user: { login: "developer" } });
+  h.comments.push({ id: 99, body: "Please also review this", user: { login: "developer" }, author_association: "OWNER" });
   await h.runner.run();
   assert.equal(h.sessions.length, 2);
   assert.match(JSON.stringify(h.events.filter(([kind]) => kind === "request").at(-1)), /Please also review this/);
@@ -142,21 +143,21 @@ test("edited body and comment invalidate completion, and another author's marker
   await h.runner.run();
   h.issues[0].body += " Updated";
   await h.runner.run();
-  h.comments.push({ id: 99, body: "Original comment", user: { login: "human" } });
+  h.comments.push({ id: 99, body: "Original comment", user: { login: "human" }, author_association: "OWNER" });
   await h.runner.run();
   const marker = h.comments.at(-1).body;
-  h.comments.splice(0, h.comments.length, { id: 100, body: marker, user: { login: "human" } });
+  h.comments.splice(0, h.comments.length, { id: 100, body: marker, user: { login: "human" }, author_association: "OWNER" });
   await h.runner.run();
   assert.equal(h.sessions.length, 4);
 });
 
 test("pull requests, closed, untriggered and already labeled issues are ignored", async () => {
   const h = harness({ issues: [
-    { number: 1, body: "#ai-assistance", pull_request: {} },
-    { number: 2, body: "#ai-assistance", state: "closed" },
-    { number: 3, body: "No trigger" },
-    { number: 4, body: "#ai-assistance", labels: [{ name: "paser-processing" }] },
-    { number: 5, body: "#ai-assistance", labels: ["paser-processing"] },
+    { number: 1, body: "#ai-assistance", author_association: "OWNER", pull_request: {} },
+    { number: 2, body: "#ai-assistance", author_association: "OWNER", state: "closed" },
+    { number: 3, body: "No trigger", author_association: "OWNER" },
+    { number: 4, body: "#ai-assistance", author_association: "OWNER", labels: [{ name: "paser-processing" }] },
+    { number: 5, body: "#ai-assistance", author_association: "OWNER", labels: ["paser-processing"] },
   ] });
   await h.runner.run();
   assert.deepEqual(h.events, []);
@@ -174,7 +175,7 @@ test("model failure posts an error, removes the label and remains retryable", as
 });
 
 test("failed issue does not prevent the next issue from being processed", async () => {
-  const h = harness({ issues: [{ number: 1, body: "#ai-assistance" }, { number: 2, body: "#ai-assistance" }], answers: [new Error("First failed"), "Second completed"] });
+  const h = harness({ issues: [1, 2].map(number => ({ number, body: "#ai-assistance", author_association: "OWNER" })), answers: [new Error("First failed"), "Second completed"] });
   await assert.rejects(h.runner.run(), AggregateError);
   assert.deepEqual(h.events.filter(([kind]) => kind === "unlabel").map((entry) => entry[1]), [1, 2]);
   assert.ok(h.comments.some((comment) => comment.body === "Second completed"));
@@ -285,7 +286,7 @@ test("real CLI --github-mode finishes in a subprocess with fake GitHub and model
           format: 'module', shortCircuit: true,
           source: \`export default class FakeGitHub {
             async getAuthenticatedUser() { return { login: 'bot' }; }
-            async listIssues() { return [{ number: 1, title: 'Offline', body: '#ai-assistance' }]; }
+            async listIssues() { return [{ number: 1, title: 'Offline', body: '#ai-assistance', author_association: 'OWNER' }]; }
             async getIssueComments() { return []; }
             async addLabel() { console.log('LABEL'); }
             async removeLabel() { console.log('UNLABEL'); }
@@ -326,7 +327,7 @@ test("real CLI --github-mode finishes in a subprocess with fake GitHub and model
 
 test("a comment edit with the same ID invalidates the previous completion receipt", async () => {
   const h = harness({ answers: ["Initial review", "Edited review"] });
-  const comment = { id: 99, body: "Original", user: { login: "human" } };
+  const comment = { id: 99, body: "Original", user: { login: "human" }, author_association: "OWNER" };
   h.comments.push(comment);
   await h.runner.run();
   comment.body = "Edited";

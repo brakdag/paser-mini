@@ -75,7 +75,8 @@ Expressions, interpolation, spread arguments and incomplete blocks are rejected.
 `src/infrastructure/toolDefinitions.js` binds each tool's description, schema,
 parameter order and implementation. It replaces `registry_positional.json`.
 The parser, validator, executable registry and generated prompt use this catalog.
-`execute` remains hidden until `/execute` enables shell access.
+`execute`, `eslint` and `inspect` can run code with user permissions. They are listed as
+requiring `/execute` and are rejected until the user enables it.
 
 For a guided console session, type `/run fastfetch` or `/run git status`.
 `/run` always executes the command you wrote, independently of `/execute`, pure

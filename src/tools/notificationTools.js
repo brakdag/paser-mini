@@ -1,35 +1,45 @@
-import { exec } from "child_process";
-import { promisify } from "util";
-import PathValidator from "../utils/pathValidator.js";
+import { execFile } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import logger from "../core/logger.js";
+
+const SOUND_PATH = fileURLToPath(new URL("../assets/type.wav", import.meta.url));
+const PLAYERS = ["aplay", "afplay", "play"];
+const PLAY_TIMEOUT_MS = 10000;
 
 /**
  * Notification utility tools for providing auditory and visual feedback.
  */
 export default class NotificationTools {
-  #execPromise;
+  #execute;
 
   /**
    * Creates a notification tool.
    * @param {object} [options] - Construction options.
-   * @param {(cmd: string) => Promise<unknown>} [options.executor] - Command runner.
-   *   Defaults to the real shell executor; tests inject a stub so the suite
-   *   never spawns audio processes or requires a sound device.
+   * @param {(file: string, args: string[], options: object) => Promise<unknown>} [options.executor] - Player runner.
+   *   Tests inject a stub so the suite never spawns audio processes.
    */
   constructor({ executor } = {}) {
-    this.#execPromise = executor || promisify(exec);
+    this.#execute = executor || promisify(execFile);
   }
 
   /**
-   * Notify the user with a sound and a log entry.
+   * Plays the bundled sound with the first working player.
    * @param {string} message - The notification message to log.
    * @returns {Promise<void>} Success is implicit.
-   * @throws {Error} If the notification process fails.
+   * @throws {Error} If no player can play the sound.
    */
   async notifyUser(message) {
-    const soundPath = PathValidator.getSafePath("src/assets/type.wav");
-    const cmd = `(aplay "${soundPath}" || afplay "${soundPath}" || play "${soundPath}") &`;
-    await this.#execPromise(cmd);
-    logger.info(`[NOTIFICATION]: ${message}`);
+    let lastError;
+    for (let i = 0; i < PLAYERS.length; i += 1) {
+      try {
+        await this.#execute(PLAYERS[i], [SOUND_PATH], { timeout: PLAY_TIMEOUT_MS });
+        logger.info(`[NOTIFICATION]: ${message}`);
+        return;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw new Error(`Could not play notification sound: ${lastError.message}`);
   }
 }

@@ -81,7 +81,8 @@ one complete reply. Failed attempts clear the preview before retrying.
 Set `"streaming_enabled": false` in configuration if the server needs full JSON
 responses. Adapters with a different transport continue to use complete replies.
 The first streaming providers are those using `compatibleChat.js`: COMPATIBLE,
-Cerebras, Cloudflare, Groq, HuggingFace, OpenRouter, Poolside and ZenMux.
+Cerebras, Cloudflare, Groq, HuggingFace and ZenMux. OpenRouter uses its own transport
+and waits for the complete reply.
 
 SSE text deltas must end with `data: [DONE]`. UTF-8 bytes and SSE lines can be
 split between network chunks. Truncation, error events, unsupported native tool

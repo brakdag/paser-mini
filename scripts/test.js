@@ -32,7 +32,8 @@ try {
     if (process.env[name] !== undefined) env[name] = process.env[name];
   });
   console.log(`Isolated test project: ${project}`);
-  const child = spawn(process.execPath, ["--test", "--test-isolation=none", "--test-timeout=60000", "tests/**/*.test.js"], {
+  const patterns = process.argv.length > 2 ? process.argv.slice(2) : ["tests/**/*.test.js"];
+  const child = spawn(process.execPath, ["--test", "--test-isolation=none", "--test-timeout=60000", ...patterns], {
     cwd: project, env, stdio: "inherit", timeout: 180000, killSignal: "SIGKILL",
   });
   const result = await new Promise((resolve, reject) => {

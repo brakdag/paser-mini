@@ -128,8 +128,8 @@ const systemInstrData = JSON.parse(
  */
 export function generateSystemInstruction(availableToolNames, mcpSchemas = {}) {
   const filteredCatalog = Object.entries(TOOL_DEFINITIONS)
-    .filter(([name, definition]) => !definition.requiresBash && availableToolNames.includes(name))
-    .map(([name, definition]) => `${name}(${definition.parameters.join(",")}) ${definition.description}`)
+    .filter(([name]) => availableToolNames.includes(name))
+    .map(([name, definition]) => `${name}(${definition.parameters.join(",")}) ${definition.description}${definition.requiresBash ? " [requires user to enable /execute]" : ""}`)
     .join("\n");
 
   const mcpCatalog = availableToolNames
@@ -138,7 +138,7 @@ export function generateSystemInstruction(availableToolNames, mcpSchemas = {}) {
       const schema = mcpSchemas[name];
       if (!schema) return "";
       const args = Object.keys(schema.properties || {}).join(",");
-      const desc = schema.description ? schema.description.split(". ")[0] : "status";
+      const desc = schema.description ? schema.description.replace(/\s+/g, " ").trim().split(". ")[0] : "status";
       return `${name}(${args}) ${desc}`;
     })
     .filter(Boolean)
@@ -149,7 +149,7 @@ export function generateSystemInstruction(availableToolNames, mcpSchemas = {}) {
   return systemInstrData.instruction
     .replace(
       "{TOOL_CATALOG}",
-      combinedCatalog ? ` ${combinedCatalog} ` : "No tools available.",
+      () => (combinedCatalog ? ` ${combinedCatalog} ` : "No tools available."),
     )
     .replaceAll("[[S]]", _S)
     .replaceAll("[[E]]", _E);

@@ -146,6 +146,23 @@ class EvalTools {
   }
 
   /**
+   * Wraps await code, returning a single expression's value automatically.
+   * Multiple statements must use return explicitly.
+   * @param {string} code - Source using await.
+   * @returns {string} Async source for the VM.
+   */
+  #wrapAwait(code) {
+    const expression = `(async () => (\n${code.trim().replace(/;+$/, "")}\n))()`;
+    try {
+      // Compile only: this detects whether the source is one expression.
+      const compiled = new vm.Script(expression);
+      return compiled ? expression : code;
+    } catch {
+      return `(async () => {\n${code}\n})()`;
+    }
+  }
+
+  /**
    * Executes JavaScript code within the VM context.
    * Automatically wraps code in an async IIFE if top-level await is detected.
    * @param {string} code - The JavaScript code to execute.
@@ -156,7 +173,7 @@ class EvalTools {
     this.#trace = [];
     let result;
     try {
-      const wrappedCode = code.includes('await') ? `(async () => { ${code} })()` : code;
+      const wrappedCode = code.includes('await') ? this.#wrapAwait(code) : code;
       result = vm.runInContext(wrappedCode, this.#context, { timeout: 1000 });
 
       // The parent terminates the entire PID namespace at the deadline.

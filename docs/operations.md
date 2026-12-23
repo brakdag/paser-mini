@@ -45,7 +45,6 @@ the project `.env` at startup. Keep credentials out of version control.
 | `COHERE` | `COHERE_API_KEY` |
 | `CLOUDFLARE` | `CLOUDFLARE_API_KEY`, `CLOUDFLARE_ACCOUNT_ID` |
 | `ZAI` | `ZAI_API_KEY`; optional `ZAI_BASE_URL` and `ZAI_CODING_PLAN` |
-| `POOLSIDE` | `POOLSIDE_API_KEY` |
 | `ZENMUX` | `ZENMUX_API_KEY` |
 | GitHub tools/batch mode | `GITHUB_TOKEN` and a repository Git remote, or an explicit repository argument |
 

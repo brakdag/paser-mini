@@ -25,6 +25,7 @@ class McpManager {
     this.configPath = configPath;
     this.clients = new Map();
     this.registrations = new Map();
+    this.errors = new Map();
     this.pending = Promise.resolve();
     this.connecting = new Set();
     this.stopping = false;
@@ -259,16 +260,21 @@ class McpManager {
           const result = await client.callTool({ name: tool.name, arguments: args });
           return result;
         };
-        schemas[name] = tool.inputSchema;
+        schemas[name] = {
+          ...tool.inputSchema,
+          ...(tool.description ? { description: tool.description } : {}),
+        };
       });
       if (closed || this.stopping) throw new Error("MCP connection closed during discovery");
       this.clients.set(serverName, client);
+      this.errors.delete(serverName);
       this.registrations.set(serverName, {
         names: Object.keys(tools), safeName: safeServerName, config: JSON.stringify(resolvedConfig),
       });
       Object.assign(this.tools, tools);
       Object.assign(this.schemas, schemas);
     } catch (err) {
+      this.errors.set(serverName, err.message);
       logger.error(`[McpManager] Failed to connect to ${serverName}: ${err.message}`);
       try {
         if (client) await client.close();

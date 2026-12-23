@@ -4,6 +4,8 @@ import GitHubUI from "./githubUI.js";
 import ConfigManager from "./configManager.js";
 import createSession from "./sessionFactory.js";
 
+const TRUSTED_ASSOCIATIONS = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
+
 /**
  * Processes a finite snapshot of triggered issues, recording completed input versions.
  */
@@ -54,6 +56,7 @@ class GitHubModeOrchestrator {
     for (let index = 0; index < issues.length && !this.stopped; index += 1) {
       const issue = issues[index];
       if (!issue.pull_request && issue.state !== "closed" &&
+          TRUSTED_ASSOCIATIONS.has(issue.author_association) &&
           (issue.body || "").includes(this.triggerHashtag) &&
           !(issue.labels || []).some((label) => (label.name || label) === this.processingLabel)) {
         try {
@@ -82,7 +85,8 @@ class GitHubModeOrchestrator {
     try {
       if (!this.botLogin) this.botLogin = (await this.githubApi.getAuthenticatedUser()).login;
       const comments = await this.githubApi.getIssueComments(number, this.repo);
-      const inputs = comments.filter((comment) => comment.user?.login !== this.botLogin);
+      const inputs = comments.filter((comment) => comment.user?.login !== this.botLogin &&
+        TRUSTED_ASSOCIATIONS.has(comment.author_association));
       const version = createHash("sha256").update(JSON.stringify([
         issue.title || "", issue.body || "", inputs.map((comment) => [comment.id, comment.body || ""]),
       ])).digest("hex");

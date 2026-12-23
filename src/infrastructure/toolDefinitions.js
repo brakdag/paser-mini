@@ -21,11 +21,12 @@ function binaryArguments(args) {
  * @param {string[]} [options.parameters] - Explicit order for a union schema.
  * @param {((args: unknown[]) => unknown[])|null} [options.adaptArguments] - Implementation signature adapter.
  * @param {Record<string, string>} [options.aliases] - Legacy argument names.
+ * @param {boolean} [options.requiresBash] - Whether the tool can run code with user permissions and needs /execute.
  * @returns {object} Shared tool contract.
  */
-function define(description, moduleKey, method, schema, { parameters = Object.keys(schema.shape), adaptArguments = null, aliases = {} } = {}) {
+function define(description, moduleKey, method, schema, { parameters = Object.keys(schema.shape), adaptArguments = null, aliases = {}, requiresBash = false } = {}) {
   return Object.freeze({ description, moduleKey, method, schema, parameters: Object.freeze(parameters), adaptArguments,
-    aliases: Object.freeze(aliases), requiresBash: moduleKey === "systemTools" && method === "execute" });
+    aliases: Object.freeze(aliases), requiresBash });
 }
 
 // Parser, validator, prompt and executable registry all consume these contracts.
@@ -38,9 +39,9 @@ const TOOL_DEFINITIONS = {
   list: define("List directory", "fileTools", "list", SCHEMAS.list),
   replace: define("Search and replace string", "fileTools", "replace", SCHEMAS.replace),
   analysis: define("Run static analysis for JS/TS codebase", "systemTools", "analyzeCode", SCHEMAS.analysis),
-  eslint: define("Run ESLint", "systemTools", "lintCode", SCHEMAS.eslint),
+  eslint: define("Run ESLint", "systemTools", "lintCode", SCHEMAS.eslint, { requiresBash: true }),
   doc: define("Generate HTML documentation using JSDoc", "systemTools", "generateDocs", SCHEMAS.doc),
-  execute: define("Execute a shell command with user permissions", "systemTools", "execute", SCHEMAS.execute),
+  execute: define("Execute a shell command with user permissions", "systemTools", "execute", SCHEMAS.execute, { requiresBash: true }),
   grep: define("Search string in path", "searchTools", "searchText", SCHEMAS.grep),
   glob: define("Search files by pattern", "searchTools", "searchFilesPatternFixed", SCHEMAS.glob),
   rename: define("Move or rename path", "fileTools", "rename", SCHEMAS.rename),
@@ -68,7 +69,7 @@ const TOOL_DEFINITIONS = {
   post: define("Post a comment to a GitHub issue", "githubTools", "postComment", SCHEMAS.post),
   remote: define("Get the current Git repository name", "gitTools", "getCurrentRepo", SCHEMAS.remote),
   patch: define("Apply a git patch", "gitTools", "applyPatch", SCHEMAS.patch),
-  notify: define("Start an asynchronous sound notification", "notificationTools", "notifyUser", SCHEMAS.notify),
+  notify: define("Play a sound notification", "notificationTools", "notifyUser", SCHEMAS.notify),
   scene: define("Insert a Fountain scene", "fountainTools", "insertSceneFountain", SCHEMAS.scene),
   zip: define("Lists all files in a ZIP archive", "zipTools", "listContents", SCHEMAS.zip, { aliases: { filePath: "path" } }),
   bin: define("Perform binary analysis on a file", "binaryTools", "handleHexCommand", SCHEMAS.bin, {
@@ -85,9 +86,10 @@ const TOOL_DEFINITIONS = {
     "webTools", "fetchRaw",
     SCHEMAS.fetch,
   ),
-  run: define("Execute JavaScript in a disposable Linux sandbox: project files only, no network, 5s deadline; requires Bubblewrap", "evalTools", "executeJS", SCHEMAS.run),
+  run: define("Execute JavaScript in a disposable Linux sandbox: project files only, no network, 5s deadline; requires Bubblewrap. " +
+    "Multiple statements with await need an explicit return", "evalTools", "executeJS", SCHEMAS.run),
   img: define("Visualizes an image.", "utilTools", "seeImage", SCHEMAS.img),
-  inspect: define("Debug NodeJS code using built-in inspect repl", "inspectTools", "inspect", SCHEMAS.inspect),
+  inspect: define("Debug NodeJS code using built-in inspect repl", "inspectTools", "inspect", SCHEMAS.inspect, { requiresBash: true }),
   ast: define("Analyze JavaScript AST", "astTools", "analyze", SCHEMAS.ast),
   metrics: define("Get current process memory and CPU usage", "perfTools", "metrics", SCHEMAS.metrics),
   snapshot: define("Create a V8 heap snapshot", "perfTools", "snapshot", SCHEMAS.snapshot),

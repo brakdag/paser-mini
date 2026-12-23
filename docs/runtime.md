@@ -13,7 +13,7 @@ The technical file `.paser-mini/log/paser_mini.log` is **disabled by default**. 
 PASER_MINI_LOG_LEVEL=debug paser_mini
 ```
 
-Available levels: `off` (default), `error`, `warn`, `info`, `debug`. Unknown values disable diagnostics. Set the variable in the launch environment. Diagnostics retain at most three files of 1 MiB each (`paser_mini.log`, `.1`, `.2`), with entries capped at 16 KiB. Enabling diagnostics discards oversized legacy technical logs. Full request payload dumps have been removed from Cohere, OpenRouter, Poolside and ZenMux.
+Available levels: `off` (default), `error`, `warn`, `info`, `debug`. Unknown values disable diagnostics. Set the variable in the launch environment. Diagnostics retain at most three files of 1 MiB each (`paser_mini.log`, `.1`, `.2`), with entries capped at 16 KiB. Enabling diagnostics discards oversized legacy technical logs. Full request payload dumps have been removed from Cohere, OpenRouter and ZenMux.
 
 Technical writes are synchronous and bounded, with no pending write queue. Concurrent instances skip diagnostic entries while another writer holds `.paser-mini/log/paser_mini.log.lock`. If a process is forcibly killed while holding that lock, remove the leftover lock only after stopping all Paser Mini instances in that project. Technical I/O failures disable diagnostics for that process and print one warning; session logging continues independently.
 
@@ -123,7 +123,10 @@ rewriting is available.
 `--github-mode` takes one snapshot of open issues containing `#ai-assistance`,
 processes each eligible issue through one complete agent turn, and exits. It uses
 `GITHUB_TOKEN` and the repository's Git remote. Pull requests and issues already
-labeled `paser-processing` are skipped. Issues and comments are paginated.
+labeled `paser-processing` are skipped. Only issues and comments whose GitHub
+`author_association` is `OWNER`, `MEMBER` or `COLLABORATOR` are used. Shell access
+stays disabled in this mode, even if `execute_enabled` is saved. Issues and comments
+are paginated.
 
 Sessions use the configured provider, model, temperature and identities; without
 `model_name`, the selected provider's bundled default is used. Tool contexts are

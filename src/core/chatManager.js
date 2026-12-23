@@ -184,7 +184,7 @@ class ChatManager {
     const { memory, system, util } = this.toolContexts;
     memory.setMemoryContext(this);
     system.setContext(assistant, this);
-    util.setIdentityContext(this.model);
+    util.setIdentityContext(this.model, (key, value) => this.saveConfig(key, value));
   }
 
   /**
@@ -352,6 +352,26 @@ class ChatManager {
   }
 
   /**
+   * Reports a failed interactive turn and leaves the session available.
+   * @param {Error & {response?: {status?: number}, code?: string}} error - Turn failure.
+   */
+  _reportTurnError(error) {
+    if (error.name === "UserInterruptException") {
+      logger.info("Turn interrupted by user input");
+      this.ui.displayInfo("Agent interrupted. Processing new request...");
+    } else if (error.name === "APIError") {
+      const statusCode = error.response?.status || error.code || error.name;
+      this.ui.displayError(
+        `AI connection error (${statusCode}): ${error.message}. The session remains active; please try again in a moment.`,
+      );
+    } else if (error.name !== "TurnLimitError") {
+      // TurnProcessor already displayed turn limits.
+      this.ui.displayError(`Critical error in processTurn: ${error.message}`);
+      logger.error(`Critical error: ${error.message}`, { stack: error.stack });
+    }
+  }
+
+  /**
    * Starts the main chat loop and initializes memory/system contexts.
    * @param {string|null} [initialInput] - Optional initial message to process.
    * @returns {Promise<void>}
@@ -378,8 +398,7 @@ class ChatManager {
       try {
         await this.processTurn(initialInput);
       } catch (error) {
-        if (!["UserInterruptException", "TurnLimitError"].includes(error.name)) throw error;
-        if (error.name === "UserInterruptException") this.ui.displayInfo("Agent interrupted. Processing new request...");
+        this._reportTurnError(error);
       }
     }
 
@@ -405,20 +424,7 @@ class ChatManager {
           }
         }
       } catch (e) {
-        if (e.name === "UserInterruptException") {
-          logger.info("Turn interrupted by user input");
-          this.ui.displayInfo("Agent interrupted. Processing new request...");
-        } else if (e.name === "TurnLimitError") {
-          // The processor already displayed the reason; leave input available.
-        } else if (e.name === "APIError") {
-          const statusCode = e.response?.status || e.code || e.name;
-          this.ui.displayError(
-            `AI connection error (${statusCode}): ${e.message}. The session remains active; please try again in a moment.`,
-          );
-        } else {
-          this.ui.displayError(`Critical error in processTurn: ${e.message}`);
-          logger.error(`Critical error: ${e.message}`, { stack: e.stack });
-        }
+        this._reportTurnError(e);
       }
     }
   }

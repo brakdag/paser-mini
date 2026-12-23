@@ -32,7 +32,7 @@ Projection happens at the adapter boundary:
 | --- | --- |
 | Gemini | Image bytes become `inline_data`; base64 data URLs are also accepted. |
 | OpenRouter | Images become OpenAI `image_url` parts; existing image URLs are retained. |
-| NVIDIA, NVIDIA MiniMax, Cohere, Z.ai, Groq, Cerebras, Cloudflare, Hugging Face, Poolside, ZenMux | Text projection with an explicit unsupported-content explanation for images and other binary/unknown blocks. |
+| NVIDIA, NVIDIA MiniMax, Cohere, Z.ai, Groq, Cerebras, Cloudflare, Hugging Face, ZenMux | Text projection with an explicit unsupported-content explanation for images and other binary/unknown blocks. |
 | All adapters | Embedded text resources include URI and text; resource links include their metadata. Binary resources, audio and unknown blocks get explicit explanations. |
 
 This is the capability policy implemented by these adapters, not a claim about

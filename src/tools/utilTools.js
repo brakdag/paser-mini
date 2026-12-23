@@ -19,6 +19,8 @@ export default class UtilTools {
 
   #executor;
 
+  #saveConfig = null;
+
   /**
    * Creates utilities with an injectable image command executor.
    * @param {object} [options] - Command dependencies.
@@ -31,9 +33,11 @@ export default class UtilTools {
   /**
    * Injects the shared model identity object.
    * @param {object} model The shared model identity.
+   * @param {((key: string, value: unknown) => void)|null} [saveConfig] Session configuration writer.
    */
-  setIdentityContext(model) {
+  setIdentityContext(model, saveConfig = null) {
     this.#model = model;
+    this.#saveConfig = saveConfig;
   }
 
   /**
@@ -72,8 +76,8 @@ export default class UtilTools {
       const oldNickname = this.#model.nickname;
       this.#model.nickname = newNickname; // Instant mutation by reference
       
-      const config = new ConfigManager();
-      config.save(AGENT_NICKNAME_CONFIG_KEY, newNickname);
+      if (this.#saveConfig) this.#saveConfig(AGENT_NICKNAME_CONFIG_KEY, newNickname);
+      else new ConfigManager().save(AGENT_NICKNAME_CONFIG_KEY, newNickname);
       
       return `*** ${oldNickname} is now known as ${newNickname}`;
     } catch (e) {

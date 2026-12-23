@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert";
+import { existsSync } from "node:fs";
 import NotificationTools from "../src/tools/notificationTools.js";
 
 describe("notificationTools", () => {
@@ -7,11 +8,12 @@ describe("notificationTools", () => {
     const commands = [];
     /**
      * Records the issued command instead of spawning an audio process.
-     * @param {string} cmd - Command that would have run.
+     * @param {string} file - Player that would have run.
+     * @param {string[]} args - Player arguments.
      * @returns {Promise<{stdout: string, stderr: string}>} Stub result.
      */
-    const executor = async (cmd) => {
-      commands.push(cmd);
+    const executor = async (file, args) => {
+      commands.push([file, ...args]);
       return { stdout: "", stderr: "" };
     };
     const notificationTools = new NotificationTools({ executor });
@@ -19,8 +21,8 @@ describe("notificationTools", () => {
     await notificationTools.notifyUser("test");
 
     assert.strictEqual(commands.length, 1, "exactly one command is issued");
-    assert.match(commands[0], /aplay/);
-    assert.match(commands[0], /type\.wav/);
+    assert.equal(commands[0][0], "aplay");
+    assert.ok(existsSync(commands[0][1]), "the bundled sound exists");
   });
 
   it("should propagate executor failures", async () => {

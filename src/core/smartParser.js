@@ -144,7 +144,7 @@ class SmartToolParser {
       const schema = toolDef ? Object.fromEntries(toolDef.parameters.map((key) => [key, true])) : mcpSchema;
       let finalArgs = {};
       if (typeof schema === "object" && schema !== null) {
-        const keySource = mcpSchema ? (mcpSchema.properties || schema) : schema;
+        const keySource = mcpSchema ? (mcpSchema.properties || {}) : schema;
         const keys = Object.keys(keySource);
         if (args.length > keys.length) {
           return {
@@ -178,6 +178,35 @@ class SmartToolParser {
   }
 
   /**
+   * Finds the end of a complete call followed by a line break or a sentence period.
+   * Another call or unmatched closing syntax still belongs to the invalid call.
+   * @param {string} source - Text after the opening marker.
+   * @returns {number} Offset after the closing parenthesis, or -1.
+   */
+  _findProseCallEnd(source) {
+    let callEnd;
+    try {
+      const tokens = acorn.tokenizer(source, { ecmaVersion: 2020 });
+      if (tokens.getToken().type !== acorn.tokTypes.name) return -1;
+      if (tokens.getToken().type !== acorn.tokTypes.parenL) return -1;
+      let depth = 1;
+      while (depth > 0) {
+        const token = tokens.getToken();
+        if (token.type === acorn.tokTypes.eof) return -1;
+        if (token.type === acorn.tokTypes.parenL) depth += 1;
+        if (token.type === acorn.tokTypes.parenR) depth -= 1;
+        callEnd = token.end;
+      }
+    } catch {
+      return -1;
+    }
+    const rest = source.slice(callEnd);
+    if (!/^(?:\.(?:\s|$)|[ \t]*\r?\n)/.test(rest)) return -1;
+    if (/^\s*(?:[;)}\]]|[\p{ID_Start}$_][\p{ID_Continue}$]*\s*\()/u.test(rest)) return -1;
+    return callEnd;
+  }
+
+  /**
    * Reads one call after its opening marker. Schwa is reserved everywhere in
    * call source, so the next marker always bounds this call, even inside quotes.
    * The expression's closing parenthesis ends a call without a closing marker.
@@ -196,7 +225,11 @@ class SmartToolParser {
     const source = text.slice(start, limit);
     let end = closed ? limit + 1 : limit;
     let content = source.trim();
-    if (!closed) {
+    const proseEnd = closed ? -1 : this._findProseCallEnd(source);
+    if (proseEnd !== -1) {
+      content = source.slice(0, proseEnd).trim();
+      end = start + proseEnd;
+    } else if (!closed) {
       try {
         const expression = acorn.parseExpressionAt(source, 0, { ecmaVersion: 2020 });
         const suffix = source.slice(expression.end).trimStart();

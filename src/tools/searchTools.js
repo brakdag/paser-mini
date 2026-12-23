@@ -31,6 +31,7 @@ export default class SearchTools {
    */
   async searchFilesPatternFixed(pattern) {
     const results = [];
+    let skipped = 0;
     const regex = this.#globToRegex(pattern);
     const root = this.#paths.getRoot();
 
@@ -45,6 +46,10 @@ export default class SearchTools {
       } catch (error) {
         // Entries may be deleted after their parent directory was listed.
         if (error.code === "ENOENT" && dir !== root) return;
+        if (["EACCES", "EPERM"].includes(error.code) && dir !== root) {
+          skipped += 1;
+          return;
+        }
         throw error;
       }
       await Promise.all(
@@ -65,7 +70,9 @@ export default class SearchTools {
     };
 
     await walk(root);
-    return JSON.stringify(results.slice(0, MAX_GREP_RESULTS));
+    const visible = results.slice(0, MAX_GREP_RESULTS);
+    if (skipped) visible.push(`[warning] ${skipped} unreadable directories skipped`);
+    return JSON.stringify(visible);
   }
 
   /**
@@ -75,10 +82,13 @@ export default class SearchTools {
    */
   #globToRegex(glob) {
     let result = "";
-    const specialChars = '.+^${}()|[]"';
+    const specialChars = '.+^${}()|[]"\\';
     for (let i = 0; i < glob.length; i += 1) {
       const char = glob[i];
-      if (char === "*") {
+      if (glob.startsWith("**/", i)) {
+        result += "(?:.*/)?";
+        i += 2;
+      } else if (char === "*") {
         result += ".*";
       } else if (char === "?") {
         result += ".";
@@ -107,7 +117,7 @@ export default class SearchTools {
       const rootPath = this.#paths.getRoot();
       const targetPath = this.#paths.getSafePath(searchPath);
       const child = spawn("grep", [
-        "-rInH",
+        "-rInHZ",
         "--exclude-dir=.git",
         "--exclude-dir=node_modules",
         "--exclude-dir=log",
@@ -117,6 +127,7 @@ export default class SearchTools {
       ]);
 
       let stdoutData = "";
+      let stderrData = "";
       let timer;
 
       child.stdout.on("data", (data) => {
@@ -139,6 +150,10 @@ export default class SearchTools {
         }
       });
 
+      child.stderr.on("data", (data) => {
+        if (stderrData.length < 1000) stderrData += data.toString();
+      });
+
       child.on("error", (err) => {
         clearTimeout(timer);
         reject(err);
@@ -152,7 +167,12 @@ export default class SearchTools {
         if (code === 0 || code === null) {
           return resolve(this.#parseGrepOutput(stdoutData, rootPath));
         }
-        return reject(new Error(`Grep process exited with code ${code}`));
+        if (stdoutData) {
+          const results = JSON.parse(this.#parseGrepOutput(stdoutData, rootPath));
+          results.push({ warning: `Some paths were not searched: ${stderrData.trim().slice(0, 500)}` });
+          return resolve(JSON.stringify(results));
+        }
+        return reject(new Error(`Grep failed (code ${code}): ${stderrData.trim().slice(0, 500)}`));
       });
 
       timer = setTimeout(() => {
@@ -180,14 +200,14 @@ export default class SearchTools {
       .filter((line) => line)
       .slice(0, MAX_GREP_RESULTS)
       .map((line) => {
-        const parts = line.split(":");
-        if (parts.length < 3) {
-          return null;
-        }
+        // grep -Z separates the file name with NUL, so names may contain colons.
+        const separator = line.indexOf("\0");
+        const colon = line.indexOf(":", separator);
+        if (separator === -1 || colon === -1) return null;
 
-        const filePath = parts[0];
-        const lineNum = parseInt(parts[1], 10);
-        const content = parts.slice(2).join(":");
+        const filePath = line.slice(0, separator);
+        const lineNum = parseInt(line.slice(separator + 1, colon), 10);
+        const content = line.slice(colon + 1);
 
         if (Number.isNaN(lineNum)) {
           return null;

@@ -8,6 +8,7 @@ import RetryHandler from "../../utils/retryHandler.js";
 import { normalizeRole, normalizeContent } from "../historyNormalizer.js";
 
 const BASE_URL = "https://api.cohere.com/v2";
+const WIRE_MARKER = "@@call:";
 const SCHWA = String.fromCharCode(399); // Uso el codigo Unicode para evitar que el parser local colapse
 
 /**
@@ -131,7 +132,9 @@ class CohereAdapter extends BaseAdapter {
 
     if (this.systemInstruction) {
       // Purga absoluta del token nativo en el system prompt para evitar que Cohere arroje 422
-      const cleanInstruction = this.systemInstruction.split(SCHWA).join('execute:');
+      const cleanInstruction = this.systemInstruction
+        .replace("the uppercase schwa symbol", `the marker ${WIRE_MARKER}`)
+        .replaceAll(SCHWA, WIRE_MARKER);
       messages.push({
         role: 'system',
         content: cleanInstruction
@@ -142,7 +145,7 @@ class CohereAdapter extends BaseAdapter {
       .filter(msg => msg.content && String(msg.content).trim())
       .map(msg => ({
         role: msg.role === 'assistant' ? 'assistant' : 'user',
-        content: this.formatTextForPayload(msg.role, msg.content, msg.timestamp)
+        content: String(this.formatTextForPayload(msg.role, msg.content, msg.timestamp)).replaceAll(SCHWA, WIRE_MARKER)
       }));
 
     const { sanitizedHistory } = mappedHistory.reduce((acc, msg) => {
@@ -201,7 +204,8 @@ class CohereAdapter extends BaseAdapter {
     }
 
     const combined = `${textContent}${textContent && toolCallText ? '\n' : ''}${toolCallText}`;
-    const finalText = this.normalizeResponseText(this.immersionMode && this.renderingMode === "IRC" ? combined.trimEnd() : combined.trim());
+    const finalText = this.normalizeResponseText(this.immersionMode && this.renderingMode === "IRC" ? combined.trimEnd() : combined.trim())
+      .replaceAll(WIRE_MARKER, SCHWA);
 
     if (finalText) {
       const msgTimestamp = IRCFormatter.getTimestamp();
@@ -247,8 +251,6 @@ class CohereAdapter extends BaseAdapter {
     let safeContent = finalContent;
 
     if (safeRole === 'assistant' && typeof safeContent === 'string') {
-      // Purga infalible de tokens locales para evitar fallos de codificacion
-      safeContent = safeContent.split(SCHWA).join('Action: ');
       safeContent = safeContent.split('[TOOL_EXEC]').join('[Executing Action]');
     }
 

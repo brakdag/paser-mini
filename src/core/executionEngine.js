@@ -1,6 +1,7 @@
 import { normalizeToolResult, toolResultText } from "./toolResult.js";
 import ToolAttemptTracker from "./toolTracker.js";
 import getToolDetail from "./toolDetailExtractor.js";
+import TOOL_DEFINITIONS from "../infrastructure/toolDefinitions.js";
 
 /**
  * ExecutionEngine is responsible for the orchestration of tool calls.
@@ -40,8 +41,8 @@ class ExecutionEngine {
     if (this.strictPureMode) {
       return "Pure Mode active. Tool execution is strictly disabled.";
     }
-    if (name === "execute" && !this.ui.bashEnabled) {
-      return "Bash access is disabled for security. Please ask the user to run /execute to activate it.";
+    if (Object.hasOwn(TOOL_DEFINITIONS, name) && TOOL_DEFINITIONS[name].requiresBash && !this.ui.bashEnabled) {
+      return `${name} can run code with user permissions and is disabled. Please ask the user to run /execute to activate it.`;
     }
     if (!Object.hasOwn(this.tools, name) || typeof this.tools[name] !== "function") {
       return `Unknown tool: ${name}`;
