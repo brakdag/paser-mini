@@ -72,10 +72,12 @@ provider-specific APIs and image inputs are outside this initial integration.
 ## Progressive response preview
 
 The shared compatible chat transport requests SSE streaming when the UI supports
-it and `streaming_enabled` is true (the default). The terminal shows the latest
-text on one transient stderr line, then clears it and renders the completed
-response once through the normal renderer. Previews are limited to the last 100
-characters and are displayed only when stderr is a TTY. Logs and history retain
+it and `streaming_enabled` is true (the default). The terminal appends new words to
+a transient stderr view: text already shown stays in place, and long lines continue
+on the next row. An unfinished word waits for its following space unless it is long.
+When the view fills the screen, it is erased and continues on a new page. On
+completion the view is erased and the whole response is rendered once through the
+normal renderer. Previews are displayed only when stderr is a TTY. Logs and history retain
 one complete reply. Failed attempts clear the preview before retrying.
 
 Set `"streaming_enabled": false` in configuration if the server needs full JSON

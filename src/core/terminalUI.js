@@ -1,5 +1,6 @@
 import chalk from "chalk";
 import ora from "ora";
+import ResponsePreview from "./responsePreview.js";
 import renderer from "./TerminalRenderer.js";
 import IRCFormatter from "../utils/ircFormatter.js";
 import { TerminalInput } from "./TerminalInput.js";
@@ -32,6 +33,7 @@ class TerminalUI {
    */
   constructor() {
     this.input = new TerminalInput();
+    this.preview = new ResponsePreview();
     this.noSpinner = true;
     this.activeSpinners = new Map();
     this.user = { nickname: "user" };
@@ -143,9 +145,13 @@ class TerminalUI {
    * @param {string} text - Accumulated response, or empty to clear the preview.
    */
   previewResponse(text) {
-    if (!process.stderr.isTTY) return;
-    const line = Array.from(text.slice(-202), char => char.codePointAt(0) < 32 || (char.codePointAt(0) >= 127 && char.codePointAt(0) < 160) ? " " : char).slice(-100).join("");
-    process.stderr.write(`\r\x1b[2K${line}`);
+    this.preview.update(text);
+  }
+
+  /** Removes transient text before permanent output; a live preview is redrawn below it. */
+  _prepareOutput() {
+    this.preview.clear();
+    this.input.clearCurrentLine();
   }
 
   /**
@@ -155,7 +161,7 @@ class TerminalUI {
    * @param {string} [timestamp] Optional override for the timestamp.
    */
   displayChatMessage(nickname, text, timestamp = null) {
-    this.input.clearCurrentLine();
+    this._prepareOutput();
     const plainText = text.trim();
     const ts = timestamp || IRCFormatter.getTimestamp();
 
@@ -179,6 +185,7 @@ class TerminalUI {
    * @param {string} text The message to display.
    */
   displayMessage(text) {
+    this.preview.clear();
     process.stdout.write(`${renderer.formatMarkdown(text)}\n`);
   }
 
@@ -187,7 +194,7 @@ class TerminalUI {
    * @param {string} text The message to display.
    */
   displayRawMessage(text) {
-    this.input.clearCurrentLine();
+    this._prepareOutput();
     process.stdout.write(`${text}\n`);
     this.writeToLog(this.activePlugin.formatSystem(text));
   }
@@ -197,7 +204,7 @@ class TerminalUI {
    * @param {string} text The thought text to display.
    */
   displayThought(text) {
-    this.input.clearCurrentLine();
+    this._prepareOutput();
     process.stdout.write(`${chalk.green.italic(`🗬  ${text}`)}\n`);
   }
 
@@ -206,7 +213,7 @@ class TerminalUI {
    * @param {string} text The info message to display.
    */
   displayInfo(text) {
-    this.input.clearCurrentLine();
+    this._prepareOutput();
     process.stdout.write(`${chalk.blue("ℹ ") + chalk.cyan(text)}\n`);
     this.writeToLog(this.activePlugin.formatSystem(`INFO: ${text}`));
   }
@@ -216,7 +223,7 @@ class TerminalUI {
    * @param {string} text The error message to display.
    */
   displayError(text) {
-    this.input.clearCurrentLine();
+    this._prepareOutput();
     process.stdout.write(`${chalk.red("✖ ") + chalk.red.bold(text)}\n`);
     this.writeToLog(this.activePlugin.formatSystem(`ERROR: ${text}`));
   }
@@ -236,6 +243,7 @@ class TerminalUI {
    */
   displayInfoPanel(title, data) {
     const renderedPanel = renderer.renderInfoPanel(title, data);
+    this.preview.clear();
     process.stdout.write(renderedPanel);
   }
 
@@ -246,6 +254,7 @@ class TerminalUI {
    */
   displayMenu(title, items) {
     const renderedMenu = renderer.renderMenu(title, items);
+    this.preview.clear();
     process.stdout.write(renderedMenu);
   }
 
@@ -256,6 +265,7 @@ class TerminalUI {
    * @param {string} [style] The style of the panel.
    */
   displayPanel(title, message, style = "none") {
+    this.preview.clear();
     process.stdout.write(renderer.renderPanel(title, message, style));
   }
 
@@ -291,7 +301,7 @@ class TerminalUI {
    * @param {string} detail The detail of the operation.
    */
   displayToolStatus(name, success, detail) {
-    this.input.clearCurrentLine();
+    this._prepareOutput();
     const statusIcon = success ? "✓" : "✗";
     const statusColor = success ? chalk.green : chalk.red;
     const ts = IRCFormatter.getTimestamp();
@@ -344,6 +354,7 @@ class TerminalUI {
    * Clears the terminal screen.
    */
   clear() {
+    this.preview.clear();
     process.stdout.write("\x1Bc");
   }
 
@@ -357,6 +368,7 @@ class TerminalUI {
   /** Releases input and every active monitoring spinner. */
   close() {
     this.stopAllMonitoring();
+    this.preview.clear();
     this.input.close();
   }
 
