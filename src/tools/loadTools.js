@@ -161,7 +161,7 @@ class LoadTools {
    * Records a bounded diagnostic without letting error output bypass index limits.
    * @param {object} operation Mutable state for this index operation.
    * @param {string} relative Project-relative path.
-   * @param {Error} error Failure to report.
+   * @param {Error & {code?: string}} error Failure to report.
    * @returns {void}
    */
   #diagnose(operation, relative, error) {

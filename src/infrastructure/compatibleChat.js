@@ -1,5 +1,6 @@
 import { addAbortSignal } from "node:stream";
 import readChatStream from "./chatStream.js";
+import { ApiError } from "../core/exceptions.js";
 
 /**
  * Preserves cancellation and HTTP metadata used by the common retry policy.
@@ -12,11 +13,7 @@ export function normalizeApiError(error) {
   const data = error.response?.data;
   // NVIDIA reports problem details (RFC 9457) instead of an OpenAI error object.
   const detail = typeof data?.detail === "string" ? data.detail : "";
-  return Object.assign(new Error(data?.error?.message || detail || error.message), {
-    name: "APIError",
-    response: error.response,
-    code: error.code,
-  });
+  return new ApiError(data?.error?.message || detail || error.message, { response: error.response, code: error.code });
 }
 
 /**

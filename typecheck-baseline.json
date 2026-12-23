@@ -2,111 +2,6 @@
   "typescript": "5.9.3",
   "diagnostics": [
     {
-      "file": "src/core/chatManager.js",
-      "code": 2345,
-      "message": "Argument of type '{ [key: string]: (...args: unknown[]) => unknown; }' is not assignable to parameter of type '{ [key: string]: (...args: unknown[]) => Promise<unknown>; }'.\n  'string' index signatures are incompatible.\n    Type '(...args: unknown[]) => unknown' is not assignable to type '(...args: unknown[]) => Promise<unknown>'.\n      Type '{}' is missing the following properties from type 'Promise<unknown>': then, catch, finally, [Symbol.toStringTag]",
-      "source": "this.tools",
-      "count": 1
-    },
-    {
-      "file": "src/infrastructure/cohere/adapter.js",
-      "code": 2339,
-      "message": "Property 'code' does not exist on type 'Error'.",
-      "source": "code",
-      "count": 2
-    },
-    {
-      "file": "src/infrastructure/cohere/adapter.js",
-      "code": 2339,
-      "message": "Property 'payload' does not exist on type 'Error'.",
-      "source": "payload",
-      "count": 1
-    },
-    {
-      "file": "src/infrastructure/cohere/adapter.js",
-      "code": 2339,
-      "message": "Property 'response' does not exist on type 'Error'.",
-      "source": "response",
-      "count": 4
-    },
-    {
-      "file": "src/infrastructure/cohere/adapter.js",
-      "code": 2339,
-      "message": "Property 'status' does not exist on type 'Error'.",
-      "source": "status",
-      "count": 1
-    },
-    {
-      "file": "src/infrastructure/gemini/adapter.js",
-      "code": 2339,
-      "message": "Property 'code' does not exist on type 'Error'.",
-      "source": "code",
-      "count": 2
-    },
-    {
-      "file": "src/infrastructure/gemini/adapter.js",
-      "code": 2339,
-      "message": "Property 'response' does not exist on type 'Error'.",
-      "source": "response",
-      "count": 3
-    },
-    {
-      "file": "src/infrastructure/openrouter/adapter.js",
-      "code": 2339,
-      "message": "Property 'code' does not exist on type 'Error'.",
-      "source": "code",
-      "count": 2
-    },
-    {
-      "file": "src/infrastructure/openrouter/adapter.js",
-      "code": 2339,
-      "message": "Property 'response' does not exist on type 'Error'.",
-      "source": "response",
-      "count": 5
-    },
-    {
-      "file": "src/tools/gitTools.js",
-      "code": 2339,
-      "message": "Property 'code' does not exist on type 'Error'.",
-      "source": "code",
-      "count": 2
-    },
-    {
-      "file": "src/tools/gitTools.js",
-      "code": 2339,
-      "message": "Property 'signal' does not exist on type 'Error'.",
-      "source": "signal",
-      "count": 2
-    },
-    {
-      "file": "src/tools/gitTools.js",
-      "code": 2339,
-      "message": "Property 'stdinError' does not exist on type 'Error'.",
-      "source": "stdinError",
-      "count": 1
-    },
-    {
-      "file": "src/tools/loadTools.js",
-      "code": 2339,
-      "message": "Property 'code' does not exist on type 'Error'.",
-      "source": "code",
-      "count": 1
-    },
-    {
-      "file": "src/utils/retryHandler.js",
-      "code": 2339,
-      "message": "Property 'code' does not exist on type 'Error'.",
-      "source": "code",
-      "count": 3
-    },
-    {
-      "file": "src/utils/retryHandler.js",
-      "code": 2339,
-      "message": "Property 'response' does not exist on type 'Error'.",
-      "source": "response",
-      "count": 1
-    },
-    {
       "file": "tests/binaryTools.test.js",
       "code": 2339,
       "message": "Property 'count' does not exist on type 'unknown'.",
@@ -228,7 +123,7 @@
     {
       "file": "tests/executionEngine.toolArgs.test.js",
       "code": 2345,
-      "message": "Argument of type '{}' is not assignable to parameter of type '{ [key: string]: (...args: unknown[]) => Promise<unknown>; }'.\n  Index signature for type 'string' is missing in type '{}'.",
+      "message": "Argument of type '{}' is not assignable to parameter of type '{ [key: string]: (...args: unknown[]) => unknown; }'.\n  Index signature for type 'string' is missing in type '{}'.",
       "source": "tools",
       "count": 1
     },

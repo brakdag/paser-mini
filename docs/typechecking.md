@@ -37,13 +37,10 @@ T19/T20 remove 37 occurrences: shared API error construction replaces seven copi
 Splitting `ChatManager` (2026-12-23) removes the undeclared `TurnProcessor.chatManager`
 property. The inventory now contains **135 diagnostics** (31 in production, 104 in tests).
 
-The retained diagnostics were reviewed by these groups:
+Production code (`src/**`) has no retained diagnostics. The remaining inventory is test-only:
 
 | Files | Existing contract or typing debt | Follow-up |
 | --- | --- | --- |
-| Provider `adapter.js` | Custom HTTP error properties without matching declarations | Further transport type maintenance after A07; retain retry/error behavior tests |
-| `chatManager.js`, `turnProcessor.js` | Tool return contract permits synchronous results while the engine annotation expects promises; manager field assigned after construction | Further shared-contract maintenance after A07 |
-| `gitTools.js`, `githubTools.js`, `loadTools.js`, `retryHandler.js` | Error objects extended with transport/OS metadata without matching declarations | Incremental type maintenance; transport contracts remain in T12 |
 | `tests/**/*.test.js` | Intentionally missing arguments, JSON Buffer coercion, `unknown` validation/error results, injected partial interfaces, mock properties and callbacks that TypeScript cannot infer as assigned | Narrow declarations as the corresponding contracts are maintained; retain behavior assertions |
 
 Small annotation defects were corrected during T21 rather than baselined:
@@ -62,6 +59,13 @@ Only resolved entries were removed: 19 production occurrences and one test
 occurrence. The new regression and feature tests introduce no inventory entries,
 `any` annotations, or `checkJs` exclusions. Remaining HTTP/OS error metadata and
 mock debt stays inventoried for later batches.
+
+Production debt is cleared (2026-12-23). Provider and tool errors now share
+`ApiError` (`src/core/exceptions/ApiError.js`) and the `TransportError` typedef for
+HTTP/OS metadata; `GitCommandError` in `gitTools.js` declares the git process fields;
+the `ExecutionEngine` tool contract is `=> unknown`, matching synchronous tools. The
+Cohere `status` and `payload` fields were dropped because nothing read them. The
+inventory now contains **104 diagnostics** (0 in production, 104 in tests).
 
 ## Maintaining the inventory
 

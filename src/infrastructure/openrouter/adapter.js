@@ -1,6 +1,7 @@
 import DEFAULT_MODELS from "../providerDefaults.js";
 import OpenAICompatibleAdapter from "../openAICompatibleAdapter.js";
 import logger from "../../core/logger.js";
+import { ApiError } from "../../core/exceptions.js";
 
 /** Adapter for OpenRouter, which relays models from many upstream providers. */
 export default class OpenRouterAdapter extends OpenAICompatibleAdapter {
@@ -81,7 +82,7 @@ export default class OpenRouterAdapter extends OpenAICompatibleAdapter {
 
   /**
    * Formats an API error into a standardized Error object.
-   * @param {Error} error - The caught error object.
+   * @param {import("../../core/exceptions/ApiError.js").TransportError} error - The caught error object.
    * @returns {Error} A formatted Error object with name "APIError".
    */
   _handleApiError(error) {
@@ -105,11 +106,7 @@ export default class OpenRouterAdapter extends OpenAICompatibleAdapter {
       logger.error(`[OpenRouterAdapter] PROVIDER '${providerName}' RAW REJECTION: ${rawProviderError}`);
     }
 
-    const apiError = new Error(errorMsg);
-    apiError.name = "APIError";
-    apiError.response = error.response;
-    apiError.code = error.code;
-    return apiError;
+    return new ApiError(errorMsg, { response: error.response, code: error.code });
   }
 
   /**

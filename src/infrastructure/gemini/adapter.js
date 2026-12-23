@@ -6,7 +6,12 @@ import logger from "../../core/logger.js";
 import BaseAdapter from "../baseAdapter.js";
 import IRCFormatter from "../../utils/ircFormatter.js";
 import RetryHandler from "../../utils/retryHandler.js";
-import { GeminiSafetyError, GeminiEmptyResponseError, UserInterruptException } from "../../core/exceptions.js";
+import {
+  GeminiSafetyError,
+  GeminiEmptyResponseError,
+  UserInterruptException,
+  ApiError,
+} from "../../core/exceptions.js";
 
 const BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 
@@ -263,7 +268,7 @@ class GeminiAdapter extends BaseAdapter {
   /**
    * Preserves domain/interruption errors and wraps transport errors with their cause.
    * @private
-   * @param {Error} error - The original error.
+   * @param {import("../../core/exceptions/ApiError.js").TransportError} error - The original error.
    * @returns {Error} The original domain/interruption error or wrapped APIError.
    */
   _wrapApiError(error) {
@@ -277,11 +282,7 @@ class GeminiAdapter extends BaseAdapter {
       return error;
     }
     const errorMsg = error.response?.data?.error?.message || error.message;
-    const wrappedError = new Error(errorMsg, { cause: error });
-    wrappedError.name = "APIError";
-    wrappedError.response = error.response;
-    wrappedError.code = error.code;
-    return wrappedError;
+    return new ApiError(errorMsg, { cause: error, response: error.response, code: error.code });
   }
 
   /**

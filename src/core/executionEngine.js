@@ -12,7 +12,7 @@ import TOOL_DEFINITIONS from "../infrastructure/toolDefinitions.js";
 class ExecutionEngine {
   /**
    * Initializes a new instance of the ExecutionEngine.
-   * @param {{[key: string]: (...args: unknown[]) => Promise<unknown>}} tools - A map of available tool functions.
+   * @param {{[key: string]: (...args: unknown[]) => unknown}} tools - A map of available tool functions.
    * @param {object} toolParser - The parser used to handle tool arguments and format responses.
    * @param {object} ui - The UI interface for tool monitoring and user interaction.
    * @param {object} [options] - Execution policy.

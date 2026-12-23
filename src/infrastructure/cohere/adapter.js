@@ -1,4 +1,5 @@
 import axios from "axios";
+import { ApiError } from "../../core/exceptions.js";
 import DEFAULT_MODELS from "../providerDefaults.js";
 import { contentBlocks } from "../contentBlocks.js";
 import BaseAdapter from "../baseAdapter.js";
@@ -100,7 +101,7 @@ class CohereAdapter extends BaseAdapter {
             signal?.throwIfAborted();
             return this._handleResponse(response);
           } catch (error) {
-            throw this._handleApiError(error, payload);
+            throw this._handleApiError(error);
           }
         },
         {
@@ -234,12 +235,11 @@ class CohereAdapter extends BaseAdapter {
 
   /**
    * Formats an API error into a standardized Error object.
-   * @param {Error} error - The caught error object.
-   * @param {object} payload - The payload sent to the API when the error occurred.
+   * @param {import("../../core/exceptions/ApiError.js").TransportError} error - The caught error object.
    * @private
    * @returns {Error} A formatted Error object with name "APIError".
    */
-  _handleApiError(error, payload) {
+  _handleApiError(error) {
     if (
       ["AbortError", "UserInterruptException", "TimeoutError"].includes(error.name) ||
       ("code" in error && error.code === "ERR_CANCELED")
@@ -247,13 +247,7 @@ class CohereAdapter extends BaseAdapter {
       return error;
     const errorData = error.response?.data;
     const errorMsg = errorData?.message || error.message;
-    const apiError = new Error(errorMsg);
-    apiError.name = "APIError";
-    apiError.status = error.response?.status;
-    apiError.code = error.code;
-    apiError.payload = payload;
-    apiError.response = error.response;
-    return apiError;
+    return new ApiError(errorMsg, { response: error.response, code: error.code });
   }
 
   /**

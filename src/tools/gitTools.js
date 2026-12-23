@@ -3,6 +3,21 @@ import PathValidator from "../utils/pathValidator.js";
 import gitPatchPaths from "../utils/gitPatchPaths.js";
 
 /**
+ * A failed git invocation. Callers read the process metadata assigned after creation.
+ * @typedef {Error & {code?: string|number, signal?: string, stdinError?: Error}} GitCommandError
+ */
+
+/**
+ * Creates a git failure with its cause, without assigning any metadata yet.
+ * @param {string} message - Human-readable failure description.
+ * @param {{cause: unknown}} options - Original failure, kept as the error cause.
+ * @returns {GitCommandError} The new error, ready for metadata.
+ */
+function gitCommandError(message, options) {
+  return new Error(message, options);
+}
+
+/**
  * Git operations wrapper providing a clean interface for repository management.
  */
 export default class GitTools {
@@ -62,7 +77,7 @@ export default class GitTools {
           clearTimeout(stdinErrorTimer);
           if (error) {
             const detail = stderr && stderr.trim() ? stderr.trim() : error.message;
-            const wrappedError = new Error(`Git error (${args.join(" ")}): ${detail}`, {
+            const wrappedError = gitCommandError(`Git error (${args.join(" ")}): ${detail}`, {
               cause: error,
             });
             // Node may report a timeout with `killed: true` and `code: null`
@@ -181,7 +196,7 @@ export default class GitTools {
       });
       return await this.#run(["apply", "--whitespace=nowarn", "-"], patch);
     } catch (e) {
-      const wrappedError = new Error(`Patch application failed: ${e.message}`, { cause: e });
+      const wrappedError = gitCommandError(`Patch application failed: ${e.message}`, { cause: e });
       wrappedError.code = e.code;
       wrappedError.signal = e.signal;
       throw wrappedError;
