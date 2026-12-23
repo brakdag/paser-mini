@@ -263,21 +263,21 @@ class SystemCommands {
    */
   static async handleRun(chatManager, ui, command) {
     if (!command.trim()) {
-      ui.displayError("Usage: /run <shell command>");
+      ui.displayError("Usage: ! <shell command> (alias: /run)");
       return true;
     }
-    ui.displayChatMessage(chatManager.user.nickname, `/run ${command}`);
+    ui.displayChatMessage(chatManager.user.nickname, `! ${command}`);
     // This is a user action, independent of the agent's tool catalog and permissions.
     const result = await new SystemTools().execute(command, { loginShell: true });
     const execution = { outcome: normalizeToolResult(result) };
     ui.displayMessage(`\n[Shell Output]\n${toolResultText(execution.outcome)}\n`);
     // Store the result before requesting guidance so it survives provider failures.
     chatManager.assistant.injectMessage("user", [
-      { type: "text", text: `User invoked /run ${command}` },
+      { type: "text", text: `User invoked ! ${command}` },
       ...SystemCommands.manualResultBlocks("execute", execution),
     ]);
     await chatManager.processTurn(
-      "Explain the result of my /run command and guide me through the next step. " +
+      "Explain the result of my ! shell command and guide me through the next step. " +
       "I am typing the shell commands myself; suggest commands for me to run and wait for me. " +
       "Do not execute more commands unless I explicitly ask you to.",
     );
@@ -295,13 +295,13 @@ class SystemCommands {
     const [, action = "status", argument = ""] = /^(\S+)?(?:\s+([\s\S]*))?$/.exec(payload) || [];
     const session = chatManager.sshSession;
     if (action.toLowerCase() === "status") {
-      ui.displayInfo(session.terminal ? `SSH connected: ${session.target}` : "SSH disconnected. /run executes locally.");
+      ui.displayInfo(session.terminal ? `SSH connected: ${session.target}` : "SSH disconnected. ! executes locally.");
       return true;
     }
     if (action.toLowerCase() === "disconnect") {
       const { target } = session;
       session.disconnect();
-      ui.displayInfo(`SSH disconnected${target ? `: ${target}` : ""}. /run executes locally.`);
+      ui.displayInfo(`SSH disconnected${target ? `: ${target}` : ""}. ! executes locally.`);
       chatManager.assistant.injectMessage("user", [{ type: "text", text: `User disconnected SSH session: ${target || "none"}.` }]);
       return true;
     }
@@ -316,10 +316,10 @@ class SystemCommands {
       if (action.toLowerCase() === "connect") {
         result = await ui.withTerminal(session, output => session.connect(argument, output));
         if (result.error || result.code !== 0) throw new Error(result.error || "SSH connection failed.");
-        ui.displayInfo(`SSH connected: ${session.target}. Use /ssh run <command>; /run executes locally.`);
+        ui.displayInfo(`SSH connected: ${session.target}. Use /ssh run <command>; ! executes locally.`);
         // Authentication conversation and keystrokes never enter model history.
         chatManager.assistant.injectMessage("user", [{ type: "text",
-          text: `User connected a persistent SSH shell to ${session.target}. Remote commands use /ssh run; /run remains local.` }]);
+          text: `User connected a persistent SSH shell to ${session.target}. Remote commands use /ssh run; ! remains local.` }]);
         return true;
       }
       ui.displayChatMessage(chatManager.user.nickname, `/ssh run ${argument}`);
@@ -335,7 +335,7 @@ class SystemCommands {
     await chatManager.processTurn(
       "Explain the result of my remote /ssh run command and guide me through the next step. " +
       "I type the commands myself; suggest /ssh run commands and wait for me. " +
-      "/run executes on my local PC. Do not execute more commands unless I explicitly ask you to.",
+      "! <command> executes on my local PC. Do not execute more commands unless I explicitly ask you to.",
     );
     return true;
   }

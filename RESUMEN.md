@@ -62,7 +62,7 @@ Key pieces:
 - `core/toolTracker.js`, `core/toolDetailExtractor.js`, `core/thoughtExtractor.js`: UI/diagnostics helpers.
 - `infrastructure/historyNormalizer.js`, `contextBudget.js`: keep history valid per provider and within token budgets.
 
-Interactive controls (from `README.md`): `/models`, `/rewrite`, `/reload`, `/execute` (shell access for the AI), `/run` (user shell command shared with the AI), `/ssh connect|run|status|disconnect` (persistent remote shell), `/tool` (manual tool call added to context), `/paste` (clipboard as a user turn, via `xclip`), `/exit`. Ctrl+] disconnects SSH during interaction.
+Interactive controls (from `README.md`): `/models`, `/rewrite`, `/reload`, `/execute` (shell access for the AI), `! <command>` (user shell command shared with the AI; alias `/run`), `/ssh connect|run|status|disconnect` (persistent remote shell), `/tool` (manual tool call added to context), `/paste` (clipboard as a user turn, via `xclip`), `/exit`. Ctrl+] disconnects SSH during interaction.
 
 ## 5. Tool-call protocol and tools
 

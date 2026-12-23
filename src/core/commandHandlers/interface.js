@@ -203,7 +203,7 @@ class InterfaceCommands {
       ["/mcp", "List configured MCP servers"],
       ["/mcp on|off <n> | /mcp -<n>", "Enable, disable or remove an MCP server"],
       ["/tool <call>", "Call a tool; share call and result with AI"],
-      ["/run <command>", "Run shell command; get output and AI guidance"],
+      ["! <command> | /run <command>", "Run shell command; get output and AI guidance"],
       ["/ssh connect [user@]host", "Open a persistent remote shell (SSH config aliases supported)"],
       ["/ssh run <command>", "Run remotely; keep directory/variables and get AI guidance"],
       ["/ssh status | disconnect", "Show or close SSH; Ctrl+] disconnects during interaction"],

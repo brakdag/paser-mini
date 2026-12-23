@@ -329,8 +329,9 @@ class CommandHandler {
       return SessionCommands.handleSavePayload(this.chatManager, this.ui, "last_request.json");
     }
 
-    if (/^\/run(?:\s|$)/i.test(input)) {
-      return SystemCommands.handleRun(this.chatManager, this.ui, input.replace(/^\/\S+\s*/, ""));
+    // "!" is the standard shell prefix; /run remains as an alias.
+    if (/^(?:!|\/run(?:\s|$))/i.test(input)) {
+      return SystemCommands.handleRun(this.chatManager, this.ui, input.replace(/^(?:!|\/run)\s*/i, ""));
     }
 
     if (/^\/ssh(?:\s|$)/i.test(input)) {

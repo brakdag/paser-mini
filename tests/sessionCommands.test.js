@@ -75,7 +75,7 @@ test("/ssh shares remote command results with the AI and preserves them on provi
   assert.match(request, /Remote SSH host: user@home/);
   assert.match(request, /remote Linux/);
   assert.match(request, /Exit code: 1/);
-  assert.match(request, /\/run executes on my local PC/);
+  assert.match(request, /! <command> executes on my local PC/);
   h.answers.push(new Error("Provider unavailable"));
   await assert.rejects(h.manager.commandHandler.handle("/ssh run false"), /Provider unavailable/);
   assert.match(JSON.stringify(h.assistant.getHistory()), /remote Linux/);
@@ -408,13 +408,13 @@ test("an empty prompt allows tools unless pure mode is explicitly enabled", asyn
   assert.equal(h.manager.engine.strictPureMode, false);
 });
 
-[false, true].forEach(pureMode => {
-  test(`/run shares literal shell input and output with the AI without agent shell access (pure=${pureMode})`, async t => {
+[["/RUN\t", false], ["! ", false], ["!", true]].forEach(([prefix, pureMode]) => {
+  test(`${JSON.stringify(prefix)} shares literal shell input and output with the AI without agent shell access (pure=${pureMode})`, async t => {
     const h = harness(t, { pureMode });
     const command = 'printf "%s" "a $HOME" | cat';
     const shell = t.mock.method(SystemTools.prototype, "execute", async () => "Console output\nwarning");
     h.answers.push("Try the next command yourself.");
-    assert.equal(await h.manager.commandHandler.handle(`/RUN\t${command}`), true);
+    assert.equal(await h.manager.commandHandler.handle(`${prefix}${command}`), true);
     assert.equal(shell.mock.calls[0].arguments[0], command);
     assert.deepEqual(shell.mock.calls[0].arguments[1], { loginShell: true });
     assert.equal(h.manager.ui.bashEnabled, false);
@@ -443,11 +443,13 @@ test("/run records command failures and preserves output if AI guidance fails", 
   assert.ok(h.messages.some(entry => entry.message.includes("command not found")));
 });
 
-test("/run without input reports usage and never launches a shell or AI request", async t => {
+test("! and /run without input reports usage and never launches a shell or AI request", async t => {
   const h = harness(t);
   const shell = t.mock.method(SystemTools.prototype, "execute", async () => "unused");
   assert.equal(await h.manager.commandHandler.handle("/run   "), true);
-  assert.match(h.errors.at(-1), /Usage: \/run/);
+  assert.match(h.errors.at(-1), /Usage: !/);
+  assert.equal(await h.manager.commandHandler.handle("!  "), true);
+  assert.equal(h.errors.filter(message => /Usage: !/.test(message)).length, 2);
   assert.equal(shell.mock.callCount(), 0);
   assert.equal(h.payloads.length, 0);
   await h.manager.commandHandler.handle("/runner");

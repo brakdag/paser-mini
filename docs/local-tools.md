@@ -78,8 +78,8 @@ The parser, validator, executable registry and generated prompt use this catalog
 `execute`, `eslint` and `inspect` can run code with user permissions. They are listed as
 requiring `/execute` and are rejected until the user enables it.
 
-For a guided console session, type `/run fastfetch` or `/run git status`.
-`/run` always executes the command you wrote, independently of `/execute`, pure
+For a guided console session, type `! fastfetch` or `! git status`.
+The space is optional and `/run <command>` is an alias. `!` always executes the command you wrote, independently of `/execute`, pure
 chat mode, and the agent's tool catalog. It does not enable shell access for the
 agent. The command runs in the project directory using `$SHELL -lc` (a login
 shell, falling back to `/bin/sh` when `$SHELL` is unset). It inherits the process
@@ -109,7 +109,7 @@ and the `node-pty` dependency (installation may require native build tools).
 SSH uses your normal keys, agent, host verification and `~/.ssh/config`; aliases
 in that file can configure ports, identity files and jump hosts. One connection
 belongs to each chat session. Directory changes and exported variables survive
-between `/ssh run` commands; reconnecting starts a fresh shell. `/run` continues
+between `/ssh run` commands; reconnecting starts a fresh shell. `!` continues
 to execute locally. The remote terminal uses POSIX `sh`; changing its `PS1` prompt
 or replacing the shell can interrupt command completion detection (use `Ctrl+]`
 to disconnect). SSH is a manual command, available even with `/execute off`

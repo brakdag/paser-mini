@@ -4,6 +4,10 @@
 
 No hay tareas pendientes.
 
+## Completadas sin archivar
+
+- [x] **C01 · Ejecutar comandos de consola del usuario con `!`.** `! ls -la` (o `!ls -la`) reemplaza a `/run ls -la` como forma principal, siguiendo el estándar de Claude Code. `/run` se conserva como alias.
+
 ## Historial
 
 Los trabajos completados y sus verificaciones se conservan en:
