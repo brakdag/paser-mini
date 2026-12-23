@@ -168,59 +168,13 @@ class InterfaceCommands {
   }
 
   /**
-   * Displays the help menu listing all available commands.
+   * Displays the help menu with the rows of the command registry.
    * @param {object} ui The terminal UI instance.
+   * @param {Array<[string, string]>} rows The help rows, as declared by each command.
    * @returns {boolean} True if the operation succeeded.
    */
-  static handleHelp(ui) {
-    const helpData = [
-      ["/help", "Show this help menu"],
-      ["/config", "Show current system configuration"],
-      ["/models", "Change AI model and temperature"],
-      ['/model "model-id"', "Set exact model ID; keep temperature"],
-      ["/cache | /reload", "Rebuild system prompt and tools cache"],
-      ["/fav", "Favorites: + save, -<n> remove, <n> select"],
-      ["/reset", "Clear history; keep system prompt"],
-      ["/rewrite <msg> | /r <msg>", "Replace last turn, including tool calls"],
-      ["/connect [provider]", "Select a provider by menu, name or index"],
-      ['/custom "endpoint"', "Connect custom API; then choose /model"],
-      ["Custom endpoint", 'e.g. /custom "http://localhost:8000/v1"'],
-      ["Custom URL", "HTTP(S); no credentials, query or fragment"],
-      ["Custom API path", "Adds /chat/completions automatically"],
-      ["Custom API key", "Optional env: CUSTOM_API_KEY; never saved"],
-      ["/connect compatible", "Reconnect saved endpoint and model"],
-      ["/execute [on|off]", "Toggle or set shell command access"],
-      ["/trunc <n>", "Context trim budget in tokens (0 disables)"],
-      ["/true", "Toggle immersion mode (formatted history)"],
-      ["/sp", "Show current system prompt"],
-      ["/c", "Ask AI to read session log for context"],
-      ["/mchk", "Check configured models"],
-      ["/rpm <n>", "Set RPM (Requests Per Minute) limit"],
-      ["/clear", "Clear terminal"],
-      ["/tools", "List all available tools (Native + MCP)"],
-      ["/mcp", "List configured MCP servers"],
-      ["/mcp on|off <n> | /mcp -<n>", "Enable, disable or remove an MCP server"],
-      ["/tool <call>", "Call a tool; share call and result with AI"],
-      ["! <command> | /run <command>", "Run shell command; get output and AI guidance"],
-      ["/ssh connect [user@]host", "Open a persistent remote shell (SSH config aliases supported)"],
-      ["/ssh run <command>", "Run remotely; keep directory/variables and get AI guidance"],
-      ["/ssh status | disconnect", "Show or close SSH; Ctrl+] disconnects during interaction"],
-      ["/ping <msg>", "Send a message and measure response latency"],
-      ["/fountain", "Set rendering mode to Screenplay"],
-      ["/irc", "Set rendering mode to IRC (default)"],
-      ["/clean", "Set rendering mode to Clean (Minimalist)"],
-      ["/topic <text>", "Change the channel topic"],
-      ["/nick <name>", "Change your user nickname"],
-      ["/me <action>", "Perform an action (roleplay)"],
-      ["/action <txt>", "Perform a narrative action (full-width)"],
-      ["/paim <msg>", "Simulate AI response (Pishin AI Message)"],
-      ["/join <#ch>", "Change channel and mode (#charla, #work)"],
-      ["/s [file]", "Save last request payload to JSON"],
-      ["/paste", "Paste system clipboard content as user turn"],
-      ["/q, /quit, /exit", "Exit application"],
-    ];
-
-    ui.displayInfoPanel("Available Commands", helpData);
+  static handleHelp(ui, rows) {
+    ui.displayInfoPanel("Available Commands", rows);
     return true;
   }
 }

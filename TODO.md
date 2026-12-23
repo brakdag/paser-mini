@@ -6,8 +6,6 @@ Origen: [Diagnóstico.md](Diagnóstico.md), donde está el detalle de cada halla
 
 ### Siguientes
 
-- [ ] **D09 · Dividir las funciones más complejas (M3).** `fetchRaw`, `renderWeb`, `_connectServer`, `buildPrompt`, `inspect` y `_evaluateAST`.
-- [ ] **D10 · Registro único de comandos (M6).** Despacho, nombres reservados y `/help` desde una sola tabla.
 - [ ] **D11 · Separar las capas (M4).** Mover `logger`, `exceptions`, `configManager` y `schemas` fuera de `core`.
 
 ## Completadas sin archivar
@@ -28,6 +26,8 @@ Origen: [Diagnóstico.md](Diagnóstico.md), donde está el detalle de cada halla
 - [x] **D16 · Repositorio ordenado.** Informes en `docs/audits/`, y nuevos `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md` y `.editorconfig`.
 - [x] **D15 · Formato automático.** Prettier formatea el JavaScript (`npm run format`); `npm run check` y la CI lo comprueban.
 - [x] **D12 · Deuda de tipos de `src/`.** Quedó en 0 con una clase `ApiError` común. Las 104 entradas restantes son de pruebas.
+- [x] **D09 · Funciones más complejas divididas.** `webTools`, `McpManager`, `systemPromptManager`, `inspectTools` y `smartParser` cumplen los límites generales.
+- [x] **D10 · Registro único de comandos.** `src/core/commandRegistry.js` define ejecución, `/help` y nombres reservados. También corrige que un mensaje como `constructor` se tomara por un comando.
 - [x] **C01 · Ejecutar comandos de consola del usuario con `!`.** `! ls -la` (o `!ls -la`) reemplaza a `/run ls -la` como forma principal, siguiendo el estándar de Claude Code. `/run` se conserva como alias.
 
 ## Historial

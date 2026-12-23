@@ -43,3 +43,5 @@ Type control currently checks for changes against existing debt. It does **not**
 mean TypeScript has zero errors. `npm run typecheck:raw` reports all existing
 diagnostics and exits nonzero; [the reviewed baseline](typechecking.md)
 describes its scope, limitations and review process.
+
+To add a slash command, add one entry to `COMMANDS` in `src/core/commandRegistry.js` with its names, argument rule (`none`, `optional` or `required`), help rows and `run`; dispatch, `/help` and the reserved shortcut names follow from that entry.

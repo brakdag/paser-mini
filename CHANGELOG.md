@@ -28,6 +28,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 
 ### Fixed
 
+- Messages such as `constructor` or `__proto__` are sent to the model instead of being taken for commands.
 - The retired Groq default model has been replaced.
 
 ### Security
