@@ -11,7 +11,7 @@ const DEFAULT_MODELS = Object.freeze({
   ZENMUX: "google/gemini-3.1-pro-preview",
   GROQ: "llama3-8b-8192",
   CEREBRAS: "llama3.1-8b",
-  COHERE: "command-r-plus",
+  COHERE: "command-a-03-2025",
   CLOUDFLARE: "@cf/meta/llama-3.1-8b-instruct",
   ZAI: "glm-4.7-flash",
 });

@@ -2,6 +2,13 @@ import ValidationResult from "./validationResult.js";
 import normalizeArgumentNames from "./toolArguments.js";
 
 /**
+ * Keeps the historical "Required" message for missing fields (Zod 4 reports them as "Invalid input").
+ * @param {{code: string, input?: unknown}} issue - Raw Zod issue.
+ * @returns {string|undefined} Custom message, or undefined to use Zod's default.
+ */
+const missingFieldMessage = (issue) => (issue.code === "invalid_type" && issue.input === undefined ? "Required" : undefined);
+
+/**
  * Validates tool arguments against registered Zod schemas to ensure type safety and structural integrity.
  */
 class SchemaValidator {
@@ -57,7 +64,7 @@ class SchemaValidator {
     } catch (error) {
       return new ValidationResult(false, [error.message]);
     }
-    const result = schema.safeParse(normalized);
+    const result = schema.safeParse(normalized, { error: missingFieldMessage });
 
     if (!result.success) {
       const errors = result.error.issues.map((issue) => {

@@ -1766,3 +1766,36 @@ const parser = new SmartToolParser();
 **Paso 5.** Correr otra vez `npm audit --omit=dev` y anotar aquí lo que queda sin resolver.
 
 **Paso 6.** Marcar esta tarea con `[x]`. `bun.lock` no se actualiza con estos pasos; informarlo.
+
+## Segunda tanda — V01 a V04
+
+- **V01:** comprobado contra la API real con `command-a-03-2025`: el modelo llamó a `read` y respondió con el contenido, sin errores 422. El modelo por defecto `command-r-plus` ya no existe en Cohere y se reemplazó por el probado.
+- **V02:** `zod` 4.6.7. `schemaValidator.js` conserva el mensaje "Required" para campos faltantes.
+- **V03:** `minimatch` 11.0.22 mediante `overrides`; ESLint sigue en la versión 9. `npm audit --omit=dev` informa 0 vulnerabilidades. Queda una moderada de `semver`, solo en dependencias de desarrollo.
+- **V04:** se retiraron `bun.lock`, `bun_install.sh` y sus referencias.
+
+Se conservan las tareas originales:
+
+- [x] **V01 · P2 · Verificar las herramientas de Cohere contra la API real.**
+  - Alcance: B02 envía el marcador `@@call:` en lugar de `Ə`; solo se probó con respuestas simuladas.
+  - Criterios: con `COHERE_API_KEY`, un modelo de Cohere lee un archivo con `read` y responde sin errores 422.
+- [x] **V02 · P2 · Migrar `zod` a la versión 4.**
+  - Alcance: queda una vulnerabilidad alta que solo se corrige con el cambio de versión mayor. Revisar `src/core/schemas.js`, `src/core/schemaValidator.js` y `src/infrastructure/toolDefinitions.js`.
+  - Criterios: `npm audit --omit=dev` sin vulnerabilidades altas y `npm run check` aprobado.
+- [x] **V03 · P2 · Resolver las 4 vulnerabilidades moderadas de `minimatch` y ESLint.**
+  - Alcance: `npm audit fix` queda en un bucle con las dependencias actuales; no usarlo. Revisar `overrides` en `package.json`.
+  - Criterios: resolverlas o registrar por qué no afectan a la aplicación.
+- [x] **V04 · P2 · Retirar Bun del proyecto.**
+  - Decisión del usuario (2026-12-23): se deja de usar Bun porque no mejora el rendimiento de este proyecto. `npm` queda como única vía de instalación.
+  - Alcance: `bun.lock`, `bun_install.sh`, `.gitignore` y `RESUMEN.md`. No hay referencias en `src`, `tests`, `scripts`, `package.json`, `README.md` ni en CI.
+  - No tocar: los archivos `docs/work-history-*.md`, que registran trabajo pasado.
+  - Pasos:
+    1. Correr `git rm bun.lock bun_install.sh`.
+    2. Correr `ls bin/bunpani`. Si el binario existe, no borrarlo: avisar al usuario y esperar su respuesta. Si no existe, quitar la línea `bin/bunpani` de `.gitignore`.
+    3. En `RESUMEN.md`, quitar `` `bin/bunpani` `` de la lista de archivos ignorados (sección 2).
+    4. En `RESUMEN.md`, reemplazar el párrafo que empieza con "Two lockfiles exist" por: ``The only lockfile is `package-lock.json`. Install dependencies with `npm ci --ignore-scripts`.``
+    5. En `RESUMEN.md`, sección 11, dejar la línea sobre el binario de 105.96 MB, pero cambiar "now git-ignored" por "since retired along with Bun".
+    6. Correr `git grep -n -i -w -e bun -e bunpani -e bun_install -- . ':!package-lock.json' ':!docs/work-history-*' ':!TODO.md'`. Solo debe aparecer la línea del paso 5.
+    7. Correr `npm run check`.
+    8. Informar al usuario que `~/.local/bin/bunpani` es un enlace roto fuera del repositorio y que puede borrarlo con `rm ~/.local/bin/bunpani`. No borrarlo sin su permiso.
+  - Criterios: el paso 6 no muestra otras referencias y `npm run check` termina sin errores.

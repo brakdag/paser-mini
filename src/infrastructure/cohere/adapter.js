@@ -304,7 +304,7 @@ class CohereAdapter extends BaseAdapter {
       return response.data.models.map((m) => m.name);
     } catch (error) {
       logger.error(`[CohereAdapter] Error fetching models: ${error.message}`);
-      return ["command-r-plus", "command-r"];
+      return ["command-a-03-2025", "command-r-plus-08-2024"];
     }
   }
 

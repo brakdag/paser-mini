@@ -12,4 +12,3 @@ mcp.json
 !.env.example
 /docs/api/
 *.heapsnapshot
-bin/bunpani

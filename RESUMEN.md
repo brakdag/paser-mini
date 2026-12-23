@@ -36,9 +36,9 @@ Language note: the repository's `docs/documentation_policy.md` requires architec
 | `.github/workflows/checks.yml` | CI: `npm ci --ignore-scripts`, installs `bubblewrap` and `util-linux`, then runs the checks on Node 24 and 26. |
 | `.paser-mini/` | **Local runtime state, git-ignored.** Contains `config/` (`config.json`, `mcp.json`, `model_cache.json`), `cache/`, `log/`, `staff/`. Do not commit or copy it. |
 
-Git-ignored items: `node_modules/`, `.env`, `.env.*` (except `.env.example`), `.paser-mini/`, `mcp.json`, `last_request.json`, `/docs/api/`, `*.heapsnapshot`, `bin/bunpani`.
+Git-ignored items: `node_modules/`, `.env`, `.env.*` (except `.env.example`), `.paser-mini/`, `mcp.json`, `last_request.json`, `/docs/api/`, `*.heapsnapshot`.
 
-Two lockfiles exist: `package-lock.json` and `bun.lock`. `bun_install.sh` is an alternative installer. Treat `npm ci` as the documented path.
+The only lockfile is `package-lock.json`. Install dependencies with `npm ci --ignore-scripts`.
 
 ## 3. Startup and main flow
 
@@ -128,7 +128,7 @@ Verified against the code during this review:
 
 - `TODO.md` lists only open tasks. The 2026-12-23 review fixes are complete and archived in `docs/work-history-2026-12-23.md`.
 - Completed work is archived in `docs/work-history-*.md`. Each archive records scope, evidence and acceptance criteria. The `docs/work-history-2026-12-20.md` archive records:
-  - removal of a 105.96 MB binary (`bin/bunpani`) from git history, now git-ignored;
+  - removal of a 105.96 MB binary (`bin/bunpani`) from git history, since retired along with Bun;
   - implementation of `/paste` in `src/core/commandHandlers/paste.js` (reads the clipboard with `xclip`, injects it as one user turn), with tests in `tests/pasteCommand.test.js`;
   - test stabilization: POSIX locale forced for git commands (`LC_ALL=C`), and removal of the decommissioned provider from tests.
 - Git: branch `main`, clean working tree at the time the session started. Recent commits: `9b71c1f funciando`, `4e12145 check`, `cf64562 feat: clean implementation without binary artifacts`, `ee91fd8 added /paste`, `de8686c ssh session`.
