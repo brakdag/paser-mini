@@ -30,6 +30,11 @@ Run `bash install.sh` from the clone to install the `paser-mini` launcher in
 `~/.local/bin` (add it to PATH). Then run `paser-mini` from the project you want
 the agent to access. The `paser_mini` npm command remains available as an alias.
 
+> **Note:** `/ssh` uses `node-pty`, which has no prebuilt Linux binary and is not
+> compiled by `npm ci --ignore-scripts`. To use `/ssh`, run `npm rebuild node-pty`
+> once after installing (requires Python, `make` and a C++ compiler). Without it,
+> `tests/sshSession.test.js` fails, which is why the GitHub Actions checks are red.
+
 ## Usage
 
 ```bash
