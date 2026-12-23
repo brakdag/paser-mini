@@ -4,6 +4,7 @@ import stylistic from "@stylistic/eslint-plugin";
 import prettierConfig from "eslint-config-prettier";
 import jsdoc from "eslint-plugin-jsdoc";
 import globals from "globals";
+import limits from "./eslint.limits.js";
 
 export default [
   { ignores: ["tests/errores/**", "node_modules/**"] },
@@ -59,4 +60,5 @@ export default [
       }],
     },
   },
+  ...limits,
 ];

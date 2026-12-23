@@ -4,9 +4,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { stripVTControlCharacters } from "node:util";
+import { checkCoverage, mergeCoverage } from "./coverage.js";
 
 const source = fileURLToPath(new URL("../", import.meta.url));
-const INPUTS = ["src", "tests", "scripts", "package.json", "install.sh", "jsconfig.json", "eslint.config.js", "typecheck-baseline.json"];
+const INPUTS = ["src", "tests", "scripts", "package.json", "install.sh", "jsconfig.json", "eslint.config.js", "eslint.limits.js", "typecheck-baseline.json"];
 const EXCLUDED = new Set([".paser-mini", ".git", ".codex", ".agents", ".aws", ".env"]);
 const INHERITED = ["PATH", "TMPDIR", "TEMP", "TMP", "LANG", "LC_ALL", "TERM", "CI", "NO_COLOR", "FORCE_COLOR"];
 // Dummy credentials keep providers constructible; tests use fake transports, never these values.
@@ -85,13 +86,16 @@ function balancedGroups(count) {
 
 /**
  * Runs the complete suite in parallel groups, printing each one when it finishes.
+ * @param {string[]} [reports] - LCOV destination of each group, to measure coverage.
  * @returns {Promise<boolean>} Whether every group passed.
  */
-async function runSuite() {
+async function runSuite(reports = []) {
   const started = performance.now();
   const groups = balancedGroups(Math.min(MAX_GROUPS, os.availableParallelism()));
   const results = await Promise.all(groups.map(async (files, index) => {
-    const result = await runIsolated(["--test-reporter=spec", ...files], "pipe");
+    const coverage = reports[index] ? ["--experimental-test-coverage", "--test-coverage-include=src/**",
+      "--test-reporter=lcov", `--test-reporter-destination=${reports[index]}`] : [];
+    const result = await runIsolated(["--test-reporter=spec", "--test-reporter-destination=stdout", ...coverage, ...files], "pipe");
     console.log(`${result.output}\nGroup ${index + 1}/${groups.length}: ${result.passed ? "passed" : "FAILED"}\n`);
     return result;
   }));
@@ -106,7 +110,31 @@ async function runSuite() {
   return failed.length === 0;
 }
 
-// Explicit files or options run in one process with live output.
-const args = process.argv.slice(2);
-const passed = args.length ? (await runIsolated(args, "inherit")).passed : await runSuite();
-process.exitCode = passed ? 0 : 1;
+/**
+ * Runs the complete suite and requires the minimum coverage across all groups.
+ * @returns {Promise<boolean>} Whether tests and coverage passed.
+ */
+async function runCoverage() {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "paser-coverage-"));
+  try {
+    const reports = Array.from({ length: MAX_GROUPS }, (_, index) => path.join(directory, `${index}.lcov`));
+    if (!await runSuite(reports)) return false;
+    const { passed, summary } = checkCoverage(mergeCoverage(reports.filter(file => fs.existsSync(file)).map(file => fs.readFileSync(file, "utf8"))));
+    console.log(summary);
+    return passed;
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Explicit files or options run in one process with live output.
+ * @param {string[]} args - Command-line arguments.
+ * @returns {Promise<boolean>} Whether the requested run passed.
+ */
+async function main(args) {
+  if (args[0] === "--coverage") return runCoverage();
+  return args.length ? (await runIsolated(args, "inherit")).passed : runSuite();
+}
+
+process.exitCode = await main(process.argv.slice(2)) ? 0 : 1;

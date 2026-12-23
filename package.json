@@ -15,7 +15,8 @@
   "scripts": {
     "start": "node src/main.js",
     "test": "node scripts/test.js",
-    "lint": "eslint --max-warnings=0 src tests scripts",
+    "coverage": "node scripts/test.js --coverage",
+    "lint": "eslint --max-warnings=0 src tests scripts eslint.config.js eslint.limits.js",
     "typecheck": "node scripts/typecheck.js",
     "typecheck:raw": "tsc --noEmit -p jsconfig.json",
     "check": "npm run lint && npm run typecheck && npm test"

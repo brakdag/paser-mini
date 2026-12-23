@@ -12,13 +12,21 @@ user namespaces. See the [run execution policy](local-tools.md#run-execution-pol
 suite. They can also be run separately as `npm run lint`, `npm run typecheck` and
 `npm test`. CI runs the same checks on Node 26 and builds `node-pty` with
 `npm rebuild node-pty` after `npm ci --ignore-scripts`. `eslint.config.js` is the
-only lint configuration. ESLint 9 is retained for Airbnb 3 compatibility.
+only lint configuration and imports its size limits from `eslint.limits.js`. ESLint 9 is retained for Airbnb 3 compatibility.
 
 `npm test` splits the suite into up to four parallel groups, prints each group when
 it finishes and ends with the total. `npm test -- tests/name.test.js` runs only the
 given files, in one process with live output. If one file becomes much slower, update
 `SLOW_FILES` in `scripts/test.js` to keep the groups balanced. Files of a group share
 one process, so tests must restore any global state they change.
+
+`npm run coverage` runs the same suite and fails when fewer lines of `src` are covered
+than the minimum in `scripts/coverage.js`; CI uses it instead of `npm test`. Code that
+runs in other processes, such as `evalWorker.js`, is not measured.
+
+ESLint limits the complexity, length, depth and parameters of each function, and rejects
+import cycles. `eslint.limits.js` lists the files that already exceeded a limit, with
+their worst value: lower or delete entries after simplifying, and never raise them.
 
 Each group creates a temporary project and HOME, copies only test inputs and
 application code, and links the installed dependencies. It does not copy project
