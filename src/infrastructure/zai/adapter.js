@@ -288,29 +288,6 @@ class ZaiAdapter extends BaseAdapter {
       return FALLBACK_MODELS;
     }
   }
-
-  /**
-   * Checks if a specific model is available and responding.
-   * @param {string} modelName - The name of the model to check.
-   * @returns {Promise<boolean>} True if available, false otherwise.
-   */
-  async checkAvailability(modelName) {
-    try {
-      await this.client.post("/chat/completions", {
-        model: modelName,
-        messages: [{ role: "user", content: "hi" }],
-        max_tokens: 1,
-      });
-      return true;
-    } catch (error) {
-      const status = error.response?.status;
-      if (status === 404 || status === 400) return false;
-      logger.warn(
-        `[ZaiAdapter] Availability check failed for ${modelName}: ${error.message}`,
-      );
-      throw error; // Fail explicitly on unknown errors
-    }
-  }
 }
 
 export default ZaiAdapter;

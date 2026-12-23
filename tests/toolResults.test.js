@@ -149,12 +149,12 @@ test("two MCP tools retain block order and remote errors through the real turn a
   });
 });
 
-const providers = ["gemini", "nvidia", "nvidia-minimax", "cohere", "zai", "groq", "cerebras", "cloudflare", "openrouter", "huggingface", "zenmux"];
+const providers = ["gemini", "nvidia", "cohere", "zai", "groq", "cerebras", "cloudflare", "openrouter", "huggingface", "zenmux"];
 providers.forEach(provider => {
   test(`${provider}: wire payload preserves text order and explicitly handles unsupported content`, async () => {
     const { default: Adapter } = await import(`../src/infrastructure/${provider}/adapter.js`);
     const adapter = new Adapter({ ui: {}, configManager: { get(key, fallback) { return key === "rpm_limit" ? 60000000 : fallback; } } });
-    const client = adapter.restClient?.client || adapter.client;
+    const { client } = adapter;
     let payload = {};
     /**
      * Captures the actual serialized request without network access.

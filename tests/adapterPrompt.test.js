@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 const providers = [
-  ["gemini", false], ["nvidia", false], ["nvidia-minimax", false],
+  ["gemini", false], ["nvidia", true],
   ["cohere", false], ["zai", false],
   ["groq", true], ["cerebras", true], ["cloudflare", true],
   ["openrouter", true], ["huggingface", true], ["zenmux", true],

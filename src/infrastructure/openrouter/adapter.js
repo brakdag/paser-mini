@@ -1,5 +1,5 @@
 import axios from "axios";
-import { appendChatMessage, resetChatHistory } from "../compatibleChat.js";
+import { appendChatMessage, readErrorBody, requestChatText, resetChatHistory } from "../compatibleChat.js";
 import DEFAULT_MODELS from "../providerDefaults.js";
 import BaseAdapter from "../baseAdapter.js";
 import logger from "../../core/logger.js";
@@ -117,14 +117,12 @@ class OpenRouterAdapter extends BaseAdapter {
               `[OpenRouterAdapter] Requesting: ${this.client.defaults.baseURL}/chat/completions`,
             );
 
-            const response = await this.client.post(
-              "/chat/completions",
-              payload,
-              { signal },
-            );
-            signal?.throwIfAborted();
-            return this._handleResponse(response);
+            // Replies cut by max_tokens stay usable, as in complete JSON responses.
+            const text = await requestChatText(this, payload, { signal, finishReasons: ["stop", "length"] });
+            return this._handleResponse(text);
           } catch (error) {
+            await readErrorBody(error, signal);
+            signal?.throwIfAborted();
             throw this._handleApiError(error);
           }
         },
@@ -223,13 +221,13 @@ class OpenRouterAdapter extends BaseAdapter {
 
   /**
    * Processes the API response and injects the assistant's message into history.
-   * @param {object} response - The axios response object.
+   * @param {string} text - Raw reply text.
    * @private
    * @returns {string} The extracted text content.
    * @throws {Error} If the response text is empty.
    */
-  _handleResponse(response) {
-    const textContent = this.normalizeResponseText(response.data.choices[0].message.content || "");
+  _handleResponse(text) {
+    const textContent = this.normalizeResponseText(text);
 
     if (textContent) {
       const msgTimestamp = IRCFormatter.getTimestamp();
@@ -333,29 +331,6 @@ class OpenRouterAdapter extends BaseAdapter {
         `[OpenRouterAdapter] Error fetching models: ${error.message}`,
       );
       return ["openai/gpt-3.5-turbo", "anthropic/claude-3-opus"];
-    }
-  }
-
-  /**
-   * Checks if a specific model is available and responding.
-   * @param {string} modelName - The name of the model to check.
-   * @returns {Promise<boolean>} True if available, false otherwise.
-   */
-  async checkAvailability(modelName) {
-    try {
-      await this.client.post("/chat/completions", {
-        model: modelName,
-        messages: [{ role: "user", content: "hi" }],
-        max_tokens: 1,
-      });
-      return true;
-    } catch (error) {
-      const status = error.response?.status;
-      if (status === 404 || status === 400) return false;
-      logger.warn(
-        `[OpenRouterAdapter] Availability check failed for ${modelName}: ${error.message}`,
-      );
-      throw error;
     }
   }
 }

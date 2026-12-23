@@ -49,7 +49,7 @@ module paths, and `parseInt`'s string input in `tail`. Newly added type-control,
 AST and system-tool tests and scripts have no baseline exemptions.
 
 A07 aligns the twelve adapter constructor options, string timestamps in
-ConversationState and both NVIDIA adapters, synchronous/asynchronous terminal
+the NVIDIA adapter, synchronous/asynchronous terminal
 input, and the configuration reads in ChatManager. Its injected configuration
 contract names the storage methods the manager actually uses. Base startup now
 declares `void | Promise<void>` and optional cancellation; ChatManager awaits it

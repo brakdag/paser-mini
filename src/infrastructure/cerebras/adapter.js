@@ -183,29 +183,6 @@ class CerebrasAdapter extends BaseAdapter {
       return ["llama3.1-8b", "llama3.1-70b"];
     }
   }
-
-  /**
-   * Checks if a specific model is available and responsive.
-   * @param {string} modelName - The model identifier to check.
-   * @returns {Promise<boolean>} True if available, false otherwise.
-   */
-  async checkAvailability(modelName) {
-    try {
-      await this.client.post("/chat/completions", {
-        model: modelName,
-        messages: [{ role: "user", content: "hi" }],
-        max_tokens: 1,
-      });
-      return true;
-    } catch (error) {
-      const status = error.response?.status;
-      if (status === 404 || status === 400) {
-        return false;
-      }
-      logger.warn(`[CerebrasAdapter] Model check failed for ${modelName}: ${error.message}`);
-      return false;
-    }
-  }
 }
 
 export default CerebrasAdapter;

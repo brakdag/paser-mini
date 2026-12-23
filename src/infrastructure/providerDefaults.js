@@ -4,8 +4,7 @@
  */
 const DEFAULT_MODELS = Object.freeze({
   GEMINI: "gemini-flash-lite-latest",
-  NVIDIA: "z-ai/glm-5.2",
-  NVIDIA_MINIMAX: "minimaxai/minimax-m3",
+  NVIDIA: "z-ai/glm-5.3-flash",
   HUGGINGFACE: "meta-llama/Meta-Llama-3-8B-Instruct",
   OPENROUTER: "stealth/crouton-alpha",
   ZENMUX: "google/gemini-3.1-pro-preview",

@@ -181,7 +181,7 @@ If the required delay cannot fit in the remaining budget, the request fails
 with `TimeoutError` immediately, without retrying early or waiting uselessly.
 No retry is announced or delayed after the final attempt.
 
-Cancellation and expiry reach Axios, NVIDIA's REST client, rate limiting and
+Cancellation and expiry reach Axios, rate limiting and
 backoff. Failed/cancelled requests restore the prior history, including messages
 removed by context preparation; late responses are discarded before committing
 history. A custom transport that ignores `AbortSignal` must settle before the

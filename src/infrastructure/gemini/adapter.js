@@ -368,25 +368,15 @@ class GeminiAdapter extends BaseAdapter {
   }
 
   /**
-   * Checks if a specific model is available and responsive.
-   * @param {string} modelName - The name of the model to check.
-   * @returns {Promise<boolean>} True if available, false otherwise.
+   * Sends the smallest generation request for an availability check.
+   * @param {string} modelName - The model to probe.
+   * @param {object} options - Transport options.
+   * @returns {Promise<void>} Completion; rejects with the transport error.
    */
-  async checkAvailability(modelName) {
-    try {
-      const name = modelName.replace(/^models\//, "");
-      const url = `${BASE_URL}/models/${name}:generateContent?key=${this.apiKey}`;
-      const payload = { contents: [{ role: "user", parts: [{ text: "hi" }] }] };
-      await this.client.post(url, payload);
-      return true;
-    } catch (error) {
-      const status = error.response?.status;
-      if (status === 404 || status === 400) return false;
-      logger.warn(
-        `[GeminiAdapter] Availability check inconclusive for ${modelName} (HTTP ${status || "unknown"}): ${error.message}. Assuming available.`,
-      );
-      return true;
-    }
+  async _probeModel(modelName, options) {
+    const name = modelName.replace(/^models\//, "");
+    const url = `${BASE_URL}/models/${name}:generateContent?key=${this.apiKey}`;
+    await this.client.post(url, { contents: [{ role: "user", parts: [{ text: "hi" }] }] }, options);
   }
 }
 

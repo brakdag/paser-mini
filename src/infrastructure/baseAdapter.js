@@ -9,6 +9,10 @@ import IRCFormatter from "../utils/ircFormatter.js";
 import RequestBudget from "../utils/requestBudget.js";
 import { contextSettings, estimateContextTokens, planContext } from "./contextBudget.js";
 
+const PROBE_TIMEOUT_MS = 15000;
+/** Rejections that retrying cannot fix: invalid, forbidden, missing, unsupported or retired models. */
+const UNAVAILABLE_STATUSES = new Set([400, 403, 404, 405, 410, 422]);
+
 /**
  * Base class for AI adapters. This class is abstract and cannot be instantiated directly.
  */
@@ -16,6 +20,9 @@ export default class BaseAdapter {
   systemInstructionInHistory = false;
 
   supportsImageParts = false;
+
+  /** @type {import("axios").AxiosInstance} HTTP client created by each provider. */
+  client;
 
   /** @type {import("../utils/retryHandler.js").default|undefined} */
   retryHandler;
@@ -401,12 +408,32 @@ export default class BaseAdapter {
   }
 
   /**
-   * Checks if a specific model is available and responding.
-   * @param {string} _modelName - The name of the model to check.
-   * @returns {Promise<boolean>} True if available, false otherwise.
-   * @throws {Error} If the method is not implemented by the subclass.
+   * Checks whether the account can ever use a model. Quota, overload, timeouts and
+   * credential failures say nothing permanent about the model, so it stays available.
+   * @param {string} modelName - The name of the model to check.
+   * @returns {Promise<boolean>} False only when the provider rejects the model itself.
    */
-  async checkAvailability(_modelName) {
-    throw new Error("Method 'checkAvailability()' must be implemented.");
+  async checkAvailability(modelName) {
+    try {
+      await this._probeModel(modelName, { timeout: PROBE_TIMEOUT_MS });
+      return true;
+    } catch (error) {
+      const status = error.response?.status;
+      const available = !UNAVAILABLE_STATUSES.has(status);
+      logger.warn(`[${this.constructor.name}] ${modelName} is ${available ? "assumed available" : "unavailable"} (HTTP ${status || "none"}): ${error.message}`);
+      return available;
+    }
+  }
+
+  /**
+   * Sends the smallest generation request; providers with another wire format override it.
+   * @param {string} modelName - The model to probe.
+   * @param {object} options - Transport options.
+   * @returns {Promise<void>} Completion; rejects with the transport error.
+   */
+  async _probeModel(modelName, options) {
+    await this.client.post("/chat/completions", {
+      model: modelName, messages: [{ role: "user", content: "hi" }], max_tokens: 1,
+    }, options);
   }
 }

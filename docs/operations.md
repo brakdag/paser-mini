@@ -37,7 +37,7 @@ the project `.env` at startup. Keep credentials out of version control.
 | Provider ID | Environment variables |
 | --- | --- |
 | `GEMINI` | `GEMINI_API_KEY`, falling back to `GOOGLE_API_KEY` |
-| `NVIDIA`, `NVIDIA_MINIMAX` | `NVIDIA_API_KEY` |
+| `NVIDIA` | `NVIDIA_API_KEY` |
 | `HUGGINGFACE` | `HUGGINGFACE_API_KEY` |
 | `OPENROUTER` | `OPENROUTER_API_KEY` |
 | `GROQ` | `GROQ_API_KEY` |
@@ -59,6 +59,10 @@ global values win. Other settings live in `.paser-mini/config/config.json`:
 `max_tokens`. Embedded callers can set temporary values without saving them.
 Changing files externally does not reload an existing ConfigManager;
 `/reload` rebuilds the prompt/catalog, not this JSON configuration instance.
+`/mchk` stores `unavailable_models` as lists keyed by provider ID and replaces only
+the current provider's list. It hides models rejected with HTTP 400, 403, 404, 405,
+410 or 422; quota, credential, server and network failures keep them listed. Lists
+saved in the former unkeyed format are ignored; run `/mchk` again to rebuild them.
 The shared `model.temperature` is the session's temperature source;
 `session.temperature` remains a read-only accessor for existing integrations.
 

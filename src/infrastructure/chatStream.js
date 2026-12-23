@@ -6,9 +6,10 @@ import { addAbortSignal } from "node:stream";
  * @param {object} [options] - Observer and cancellation.
  * @param {AbortSignal} [options.signal] - Cancels the response.
  * @param {(text: string) => void} [options.preview] - Transient accumulated text.
+ * @param {string[]} [options.finishReasons] - Finish reasons accepted as a usable reply.
  * @returns {Promise<string>} Complete text after the completion sentinel.
  */
-export default async function readChatStream(stream, { signal, preview = () => {} } = {}) {
+export default async function readChatStream(stream, { signal, preview = () => {}, finishReasons = ["stop"] } = {}) {
   if (signal) addAbortSignal(signal, stream);
   const decoder = new TextDecoder();
   let pending = "";
@@ -23,10 +24,14 @@ export default async function readChatStream(stream, { signal, preview = () => {
     if (Buffer.byteLength(value, "utf8") > 1024 * 1024) throw new Error("Chat stream event too large");
     if (value === "[DONE]") { done = true; return; }
     const parsed = JSON.parse(value);
-    if (parsed.error) throw new Error("Chat stream returned an error");
+    if (parsed.error) {
+      // Mid-stream failures arrive after HTTP 200; expose them like an ordinary error response.
+      const status = Number(parsed.error.code) || undefined;
+      throw Object.assign(new Error("Chat stream returned an error"), { response: { status, data: { error: parsed.error } } });
+    }
     const choice = parsed.choices?.[0];
     if (choice?.delta?.tool_calls || choice?.delta?.function_call) throw new Error("Native tool streaming is unsupported; use text tools");
-    if (choice?.finish_reason && !["stop"].includes(choice.finish_reason)) throw new Error(`Incomplete chat stream: ${choice.finish_reason}`);
+    if (choice?.finish_reason && !finishReasons.includes(choice.finish_reason)) throw new Error(`Incomplete chat stream: ${choice.finish_reason}`);
     const fragment = choice?.delta?.content;
     if (fragment != null && typeof fragment !== "string") throw new Error("Invalid chat text fragment");
     if (fragment) { text += fragment; preview(text); }

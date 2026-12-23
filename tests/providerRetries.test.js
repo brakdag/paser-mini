@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { AxiosError } from "axios";
 import ApiCommunicator from "../src/core/ApiCommunicator.js";
 
-const providers = ["gemini", "nvidia", "nvidia-minimax", "cohere", "zai", "groq", "cerebras", "cloudflare", "openrouter", "huggingface", "zenmux"];
+const providers = ["gemini", "nvidia", "cohere", "zai", "groq", "cerebras", "cloudflare", "openrouter", "huggingface", "zenmux"];
 const data = {
   choices: [{ message: { content: "Answer" } }],
   candidates: [{ content: { parts: [{ text: "Answer" }] } }],
@@ -44,7 +44,7 @@ async function fixture(provider, transport) {
     waits.push(ms);
     elapsed += ms;
   };
-  const client = adapter.restClient?.client || adapter.client;
+  const { client } = adapter;
   /**
    * @param {object} config - Wire request.
    * @returns {Promise<object>} Simulated Axios response.
@@ -119,7 +119,7 @@ providers.forEach(provider => {
     const deferred = Promise.withResolvers();
     const response = deferred.promise;
     const h = await fixture(provider, async () => data);
-    const client = h.adapter.restClient?.client || h.adapter.client;
+    const { client } = h.adapter;
     /**
      * Bypasses Axios cancellation to verify the adapter's own late-result guard.
      * @param {string} _url - Endpoint.

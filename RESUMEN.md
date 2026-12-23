@@ -21,7 +21,7 @@ Language note: the repository's `docs/documentation_policy.md` requires architec
 | `src/core/commandHandlers/` | Slash-command handlers: `ai.js`, `config.js`, `favorites.js`, `interface.js`, `models.js`, `paste.js`, `session.js`, `system.js`. |
 | `src/core/exceptions/` | Custom errors (e.g. `TurnLimitError`). |
 | `src/infrastructure/` | "Nerves": provider adapters, provider registry/factory, MCP client manager, tool definitions registry, context budget, history normalization, the system instruction. |
-| `src/infrastructure/<provider>/` | One folder per provider with an `adapter.js`: `cerebras`, `cloudflare`, `cohere`, `compatible`, `gemini`, `github`, `groq`, `huggingface`, `nvidia`, `nvidia-minimax`, `openrouter`, `zai`, `zenmux`. |
+| `src/infrastructure/<provider>/` | One folder per provider with an `adapter.js`: `cerebras`, `cloudflare`, `cohere`, `compatible`, `gemini`, `github`, `groq`, `huggingface`, `nvidia`, `openrouter`, `zai`, `zenmux`. |
 | `src/infrastructure/system_instruction.json` | The agent's persona, protocol and tool-usage rules (contains a `{TOOL_CATALOG}` placeholder). |
 | `src/tools/` | "Hands": about 22 tool modules (file, git, GitHub, search, web, AST, JSON, zip, binary/image, eval, inspect, memory, notification, system, utilities, fountain screenplay, QR, perf, loader). |
 | `src/formats/` | Output/format plugins: `CleanFormat`, `IRCFormat`, `FountainFormat`, shared `FormatPlugin` base. |
@@ -60,7 +60,7 @@ Key pieces:
 - `core/smartParser.js`: parses **tool calls embedded in model text** (see §5), not only native function-calling.
 - `core/executionEngine.js` and `core/toolExecutor.js`: validate arguments (`toolArguments.js`, `schemaValidator.js`, `schemas.js`, `schemaRegistry.js`) and run tools; results are wrapped by `toolResult.js` and `infrastructure/contentBlocks.js`.
 - `core/toolTracker.js`, `core/toolDetailExtractor.js`, `core/thoughtExtractor.js`: UI/diagnostics helpers.
-- `infrastructure/historyNormalizer.js`, `conversationState.js`, `contextBudget.js`: keep history valid per provider and within token budgets.
+- `infrastructure/historyNormalizer.js`, `contextBudget.js`: keep history valid per provider and within token budgets.
 
 Interactive controls (from `README.md`): `/models`, `/rewrite`, `/reload`, `/execute` (shell access for the AI), `/run` (user shell command shared with the AI), `/ssh connect|run|status|disconnect` (persistent remote shell), `/tool` (manual tool call added to context), `/paste` (clipboard as a user turn, via `xclip`), `/exit`. Ctrl+] disconnects SSH during interaction.
 
@@ -76,8 +76,8 @@ Interactive controls (from `README.md`): `/models`, `/rewrite`, `/reload`, `/exe
 
 ## 6. Providers
 
-- `infrastructure/providerManager.js` is a factory with a static `PROVIDERS` registry (name, default model, adapter path). Defaults are in `providerDefaults.js`; all adapters extend `baseAdapter.js`, and `compatibleChat.js` / `payloadMapper.js` handle OpenAI-style payloads.
-- Providers present in code: Gemini (`GOOGLE_API_KEY` or `GEMINI_API_KEY`), NVIDIA, NVIDIA MiniMax, HuggingFace, OpenRouter, Groq, Cerebras, Cohere, Cloudflare, GitHub, Z.ai, ZenMux, and a generic `compatible` endpoint (configurable chat-completions URL).
+- `infrastructure/providerManager.js` is a factory with a static `PROVIDERS` registry (name, default model, adapter path). Defaults are in `providerDefaults.js`; all adapters extend `baseAdapter.js`, and `compatibleChat.js` handles OpenAI-style payloads.
+- Providers present in code: Gemini (`GOOGLE_API_KEY` or `GEMINI_API_KEY`), NVIDIA, HuggingFace, OpenRouter, Groq, Cerebras, Cohere, Cloudflare, GitHub, Z.ai, ZenMux, and a generic `compatible` endpoint (configurable chat-completions URL).
 - Credentials are read from environment variables (table in `docs/operations.md#executables-and-credentials`). `.env` is loaded automatically but must stay out of git.
 
 ## 7. Configuration, persistence and logs

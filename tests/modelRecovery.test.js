@@ -194,9 +194,10 @@ test("a late HTTP response after cancellation is discarded", { timeout: 1000 }, 
 test("/models still lists models and selects a filtered index", async () => {
   const menus = [];
   const errors = [];
-  const settings = new Map([["unavailable_models", ["models/hidden"]]]);
+  const settings = new Map([["unavailable_models", { GEMINI: ["models/hidden"], NVIDIA: ["models/available"] }]]);
   const chatManager = {
     assistant: {
+      providerId: "GEMINI",
       async getAvailableModels() { return ["models/hidden", "models/available"]; },
       startChat(name) { this.currentModel = name; },
     },

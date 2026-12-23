@@ -38,7 +38,10 @@ export function resetChatHistory(adapter, override = null) {
  */
 export function normalizeApiError(error) {
   if (["AbortError", "UserInterruptException", "TimeoutError"].includes(error.name) || error.code === "ERR_CANCELED") return error;
-  return Object.assign(new Error(error.response?.data?.error?.message || error.message), {
+  const data = error.response?.data;
+  // NVIDIA reports problem details (RFC 9457) instead of an OpenAI error object.
+  const detail = typeof data?.detail === "string" ? data.detail : "";
+  return Object.assign(new Error(data?.error?.message || detail || error.message), {
     name: "APIError", response: error.response, code: error.code,
   });
 }
@@ -49,7 +52,7 @@ export function normalizeApiError(error) {
  * @param {AbortSignal} [signal] - Caller cancellation.
  * @returns {Promise<void>} The body was read, or left unavailable.
  */
-async function readErrorBody(error, signal) {
+export async function readErrorBody(error, signal) {
   const stream = error.response?.data;
   if (!stream?.[Symbol.asyncIterator] || typeof stream.destroy !== "function") return;
   const timeout = AbortSignal.timeout(5000);
@@ -69,6 +72,31 @@ async function readErrorBody(error, signal) {
     // Keep the HTTP status message when the body is unavailable or is not JSON.
   }
   Object.assign(error.response, { data });
+}
+
+/**
+ * Performs one chat-completions attempt, streaming a transient preview when the UI supports it.
+ * @param {object} adapter - Adapter providing client, configuration and UI.
+ * @param {object} payload - Wire payload without the stream flag.
+ * @param {object} [options] - Attempt policy.
+ * @param {AbortSignal} [options.signal] - Cancels the request.
+ * @param {string[]} [options.finishReasons] - Stream finish reasons accepted as a usable reply.
+ * @returns {Promise<string>} Raw reply text, possibly empty.
+ */
+export async function requestChatText(adapter, payload, { signal, finishReasons } = {}) {
+  const streaming = adapter.configManager.get("streaming_enabled", true) === true
+    && typeof adapter.ui?.previewResponse === "function" && adapter.ui.streaming !== false;
+  const response = await adapter.client.post("/chat/completions", streaming ? { ...payload, stream: true } : payload,
+    streaming ? { signal, responseType: "stream" } : { signal });
+  signal?.throwIfAborted();
+  /**
+   * @param {string} text - Transient accumulated response.
+   * @returns {void} Updates the temporary terminal preview.
+   */
+  const preview = text => adapter.ui.previewResponse(text);
+  return streaming && response.data?.[Symbol.asyncIterator]
+    ? readChatStream(response.data, { signal, preview, finishReasons })
+    : response.data?.choices?.[0]?.message?.content || "";
 }
 
 /**
@@ -92,6 +120,7 @@ export async function sendChatCompletion(adapter, message, role, { signal, budge
     })),
     temperature: adapter.temperature,
     max_tokens: adapter.getMaxOutputTokens(),
+    ...adapter.getPayloadExtras?.(),
   };
   adapter._validateContextPayload(payload);
   const owner = adapter;
@@ -100,19 +129,7 @@ export async function sendChatCompletion(adapter, message, role, { signal, budge
   const name = adapter.constructor.name.replace(/Adapter$/, "");
   return adapter.retryHandler.execute(async () => {
     try {
-      const streaming = adapter.configManager.get("streaming_enabled", true) === true
-        && typeof adapter.ui?.previewResponse === "function" && adapter.ui.streaming !== false;
-      const response = await adapter.client.post("/chat/completions", streaming ? { ...payload, stream: true } : payload,
-        streaming ? { signal, responseType: "stream" } : { signal });
-      signal?.throwIfAborted();
-      /**
-       * @param {string} text - Transient accumulated response.
-       * @returns {void} Updates the temporary terminal preview.
-       */
-      const preview = text => adapter.ui.previewResponse(text);
-      const raw = streaming && response.data?.[Symbol.asyncIterator]
-        ? await readChatStream(response.data, { signal, preview })
-        : response.data?.choices?.[0]?.message?.content || "";
+      const raw = await requestChatText(adapter, payload, { signal, finishReasons: adapter.finishReasons });
       const content = adapter.normalizeResponseText(raw);
       if (!content) throw new Error(`Empty response from ${name}`);
       adapter.injectMessage("assistant", content, IRCFormatter.getTimestamp());

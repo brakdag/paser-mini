@@ -309,23 +309,15 @@ class CohereAdapter extends BaseAdapter {
   }
 
   /**
-   * Checks if a specific model is available and responsive.
-   * @param {string} modelName - The name of the model to check.
-   * @returns {Promise<boolean>} True if the model is available, false otherwise.
+   * Sends the smallest generation request for an availability check.
+   * @param {string} modelName - The model to probe.
+   * @param {object} options - Transport options.
+   * @returns {Promise<void>} Completion; rejects with the transport error.
    */
-  async checkAvailability(modelName) {
-    try {
-      await this.client.post("/chat", {
-        model: modelName,
-        messages: [{ role: "user", content: "hi" }],
-        max_tokens: 1,
-      });
-      return true;
-    } catch (error) {
-      const status = error.response?.status;
-      if (status === 404 || status === 400) return false;
-      return true;
-    }
+  async _probeModel(modelName, options) {
+    await this.client.post("/chat", {
+      model: modelName, messages: [{ role: "user", content: "hi" }], max_tokens: 1,
+    }, options);
   }
 }
 

@@ -133,29 +133,6 @@ class HuggingFaceAdapter extends BaseAdapter {
       return ["meta-llama/Meta-Llama-3-8B-Instruct", "mistralai/Mistral-7B-Instruct-v0.2"];
     }
   }
-
-  /**
-   * Checks if a specific model is available and responding.
-   * @param {string} modelName - The name of the model to check.
-   * @returns {Promise<boolean>} True if available, false otherwise.
-   */
-  async checkAvailability(modelName) {
-    try {
-      await this.client.post("/chat/completions", {
-        model: modelName,
-        messages: [{ role: "user", content: "hi" }],
-        max_tokens: 1,
-      });
-      return true;
-    } catch (error) {
-      const status = error.response?.status;
-      if (status === 404 || status === 400) return false;
-      logger.warn(
-        `[HuggingFaceAdapter] Availability check inconclusive for ${modelName} (HTTP ${status || "unknown"}): ${error.message}. Assuming available.`,
-      );
-      return true;
-    }
-  }
 }
 
 export default HuggingFaceAdapter;

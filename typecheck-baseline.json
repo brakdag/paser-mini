@@ -58,34 +58,6 @@
       "count": 3
     },
     {
-      "file": "src/infrastructure/nvidia-minimax/adapter.js",
-      "code": 2339,
-      "message": "Property 'code' does not exist on type 'Error'.",
-      "source": "code",
-      "count": 2
-    },
-    {
-      "file": "src/infrastructure/nvidia-minimax/adapter.js",
-      "code": 2339,
-      "message": "Property 'response' does not exist on type 'Error'.",
-      "source": "response",
-      "count": 5
-    },
-    {
-      "file": "src/infrastructure/nvidia/adapter.js",
-      "code": 2339,
-      "message": "Property 'code' does not exist on type 'Error'.",
-      "source": "code",
-      "count": 2
-    },
-    {
-      "file": "src/infrastructure/nvidia/adapter.js",
-      "code": 2339,
-      "message": "Property 'response' does not exist on type 'Error'.",
-      "source": "response",
-      "count": 3
-    },
-    {
       "file": "src/infrastructure/openrouter/adapter.js",
       "code": 2339,
       "message": "Property 'code' does not exist on type 'Error'.",

@@ -1,6 +1,17 @@
 import parseCommandArguments from "../../utils/commandArguments.js";
 
 /**
+ * Reads the models rejected by each provider. The former single list did not record
+ * which provider each model belonged to, so it is ignored until the next scan.
+ * @param {object} configManager - Configuration storage.
+ * @returns {Record<string, string[]>} Unavailable models by provider ID.
+ */
+function unavailableByProvider(configManager) {
+  const saved = configManager.get("unavailable_models", {});
+  return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+}
+
+/**
  * Handles commands for managing AI models, including selection, availability checks, and variant switching.
  */
 class ModelCommands {
@@ -42,7 +53,7 @@ class ModelCommands {
 
       if (arg === undefined || isIndex || chatManager.assistant.providerId !== "GEMINI") {
         const allModels = await chatManager.assistant.getAvailableModels();
-        const unavailable = chatManager.configManager.get("unavailable_models", []);
+        const unavailable = unavailableByProvider(chatManager.configManager)[chatManager.assistant.providerId] || [];
         const models = allModels.filter((m) => !unavailable.includes(m));
 
         if (arg === undefined) {
@@ -75,12 +86,13 @@ class ModelCommands {
   }
 
   /**
-   * Scans all available models to check their current availability and updates the unavailable list.
+   * Scans all available models to check their current availability and updates the current provider's unavailable list.
    * @param {object} chatManager The chat manager instance.
    * @param {object} ui The terminal UI instance.
    * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleModelsCheck(chatManager, ui) {
+    const { providerId } = chatManager.assistant;
     const models = await chatManager.assistant.getAvailableModels();
     if (models.length === 0) {
       ui.displayError("No models found to check.");
@@ -99,10 +111,16 @@ class ModelCommands {
       }
     }
 
-    chatManager.configManager.save("unavailable_models", unavailable);
+    if (unavailable.length === models.length) {
+      ui.displayError("Every model was rejected; check the provider credentials. The saved list was not changed.");
+      return true;
+    }
+    chatManager.configManager.save("unavailable_models", {
+      ...unavailableByProvider(chatManager.configManager), [providerId]: unavailable,
+    });
     ui.displayInfo(`Model Scan complete. ${unavailable.length} models unavailable.`);
     ui.displayInfo(
-      `Diagnostic finished. Updated unavailable_models list (${unavailable.length} entries).`,
+      `Diagnostic finished. Updated unavailable_models list for ${providerId} (${unavailable.length} entries).`,
     );
 
     return true;

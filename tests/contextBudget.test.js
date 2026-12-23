@@ -7,7 +7,7 @@ import ExecutionEngine from "../src/core/executionEngine.js";
 import SmartToolParser from "../src/core/smartParser.js";
 import RepetitionDetector from "../src/core/repetitionDetector.js";
 
-const providers = ["gemini", "nvidia", "nvidia-minimax", "cohere", "zai", "groq", "cerebras", "cloudflare", "openrouter", "huggingface", "zenmux"];
+const providers = ["gemini", "nvidia", "cohere", "zai", "groq", "cerebras", "cloudflare", "openrouter", "huggingface", "zenmux"];
 
 /**
  * Creates a real adapter with simulated transport and mutable local settings.
@@ -30,11 +30,7 @@ async function fixture(t, provider = "gemini") {
     candidates: [{ content: { parts: [{ text: "Answer" }] } }],
     message: { content: [{ text: "Answer" }] },
   };
-  if (adapter.restClient) {
-    t.mock.method(adapter.restClient, "chatCompletions", async payload => { payloads.push(structuredClone(payload)); return data; });
-  } else {
-    t.mock.method(adapter.client, "post", async (_url, payload) => { payloads.push(structuredClone(payload)); return { data }; });
-  }
+  t.mock.method(adapter.client, "post", async (_url, payload) => { payloads.push(structuredClone(payload)); return { data }; });
   return { adapter, settings, payloads, information };
 }
 
@@ -266,7 +262,7 @@ test("transport failure still restores history after truncation", async (t) => {
   await adapter.sendMessage("Earlier question".repeat(500));
   settings.context_window_limit = adapter.getMaxOutputTokens() + 900;
   const before = structuredClone(adapter.getHistory());
-  t.mock.method(adapter.restClient, "chatCompletions", async () => { throw new Error("Transport failed"); });
+  t.mock.method(adapter.client, "post", async () => { throw new Error("Transport failed"); });
   t.mock.method(adapter.retryHandler, "execute", async operation => operation());
   await assert.rejects(adapter.sendMessage("Huge result".repeat(1000)), /Transport failed/);
   assert.deepEqual(adapter.getHistory(), before);

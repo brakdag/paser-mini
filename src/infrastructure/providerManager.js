@@ -21,11 +21,6 @@ class ProviderManager {
       defaultModel: DEFAULT_MODELS.NVIDIA,
       path: "./nvidia/adapter.js",
     },
-    NVIDIA_MINIMAX: {
-      name: "NVIDIA MiniMax M3",
-      defaultModel: DEFAULT_MODELS.NVIDIA_MINIMAX,
-      path: "./nvidia-minimax/adapter.js",
-    },
     HUGGINGFACE: {
       name: "HuggingFace",
       defaultModel: DEFAULT_MODELS.HUGGINGFACE,

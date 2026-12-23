@@ -49,7 +49,7 @@ async function fixture(providerId, rawReply = null) {
   const body = "Hola.\n> [12:33] <Paser> Una cita";
   const reply = rawReply ?? "[12:34] <Paser> ".repeat(3) + body;
   const requests = [];
-  const client = adapter.restClient?.client || adapter.client;
+  const { client } = adapter;
   /**
    * Captures requests and supplies metadata and replies without network access.
    * @param {object} config - Axios request configuration.

@@ -143,29 +143,6 @@ class GroqAdapter extends BaseAdapter {
       return ["llama3-8b-8192", "llama3-70b-8192", "mixtral-8x7b-32768"];
     }
   }
-
-  /**
-   * Checks if a specific model is available and responsive.
-   * @param {string} modelName - The model identifier to check.
-   * @returns {Promise<boolean>} True if available, false otherwise.
-   */
-  async checkAvailability(modelName) {
-    try {
-      await this.client.post("/chat/completions", {
-        model: modelName,
-        messages: [{ role: "user", content: "hi" }],
-        max_tokens: 1,
-      });
-      return true;
-    } catch (error) {
-      const status = error.response?.status;
-      if (status === 404 || status === 400) {
-        return false;
-      }
-      logger.warn(`[GroqAdapter] Model check failed for ${modelName}: ${error.message}`);
-      return false;
-    }
-  }
 }
 
 export default GroqAdapter;

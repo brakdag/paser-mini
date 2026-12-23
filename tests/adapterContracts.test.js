@@ -18,7 +18,7 @@ new ProviderManager().getProviders().forEach(provider => {
       } },
     });
     assert.equal(adapter.currentModel, provider.id === "COMPATIBLE" ? "fixture" : provider.defaultModel);
-    const client = adapter.restClient?.client || adapter.client;
+    const { client } = adapter;
     const requests = [];
     /**
      * Captures requests including provider-specific startup metadata.
@@ -72,5 +72,29 @@ new ProviderManager().getProviders().forEach(provider => {
       { role: "system", content: "Retained instruction" },
     ]);
     assert.deepEqual(restored, before);
+  });
+});
+
+new ProviderManager().getProviders().forEach(({ id }) => {
+  test(`${id}: only permanent model rejections count as unavailable`, async () => {
+    const values = { compatible_base_url: "http://localhost:9999/v1", model_name: "fixture" };
+    const adapter = await new ProviderManager().createAdapter({
+      providerId: id, ui: {}, configManager: { get(key, fallback) { return values[key] ?? fallback; } },
+    });
+    const outcomes = [[200, true], [429, true], [503, true], [500, true], [401, true], [402, true], [undefined, true],
+      [400, false], [403, false], [404, false], [410, false]];
+    let status;
+    Object.assign(adapter.client, {
+      /** @returns {Promise<object>} Simulated probe. */
+      post: async () => {
+        if (status === 200) return { data: {} };
+        throw Object.assign(new Error("Probe failed"), status ? { response: { status } } : { code: "ECONNABORTED" });
+      },
+    });
+    for (let index = 0; index < outcomes.length; index += 1) {
+      const [code, expected] = outcomes[index];
+      status = code;
+      assert.equal(await adapter.checkAvailability("model"), expected, `HTTP ${code}`);
+    }
   });
 });
