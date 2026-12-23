@@ -36,10 +36,7 @@ describe("pathValidator", () => {
   it("accepts names that begin with dots", async () => {
     const target = path.join(fixtureDir, "..cache");
     await fs.mkdir(target, { recursive: true });
-    assert.strictEqual(
-      PathValidator.getSafePath(rel("..cache")),
-      path.resolve(target),
-    );
+    assert.strictEqual(PathValidator.getSafePath(rel("..cache")), path.resolve(target));
   });
 
   it("accepts and writes a new nested path inside the root", async () => {
@@ -66,14 +63,8 @@ describe("pathValidator", () => {
     const linkPath = path.join(fixtureDir, "escape-link");
     await fs.symlink(externalDir, linkPath, "dir");
 
-    assert.throws(
-      () => PathValidator.getSafePath(rel("escape-link/secret.txt")),
-      /resolves outside of project root/,
-    );
-    await assert.rejects(
-      () => fileTools.read(rel("escape-link/secret.txt")),
-      /resolves outside of project root/,
-    );
+    assert.throws(() => PathValidator.getSafePath(rel("escape-link/secret.txt")), /resolves outside of project root/);
+    await assert.rejects(() => fileTools.read(rel("escape-link/secret.txt")), /resolves outside of project root/);
   });
 
   it("rejects a dangling symlink targeting a nonexistent external file", async () => {
@@ -81,14 +72,8 @@ describe("pathValidator", () => {
     const linkPath = path.join(fixtureDir, "dangling-file");
     await fs.symlink(target, linkPath, "file");
 
-    assert.throws(
-      () => PathValidator.getSafePath(rel("dangling-file")),
-      /resolves outside of project root/,
-    );
-    await assert.rejects(
-      () => fileTools.write(rel("dangling-file"), "escaped"),
-      /resolves outside of project root/,
-    );
+    assert.throws(() => PathValidator.getSafePath(rel("dangling-file")), /resolves outside of project root/);
+    await assert.rejects(() => fileTools.write(rel("dangling-file"), "escaped"), /resolves outside of project root/);
     await assert.rejects(() => fs.access(target), /ENOENT/);
   });
 
@@ -107,10 +92,7 @@ describe("pathValidator", () => {
   it("rejects a dangling symlink whose target escapes through a relative hop", async () => {
     const linkPath = path.join(fixtureDir, "relative-escape");
     await fs.symlink("../../../../etc/passwd", linkPath, "file");
-    assert.throws(
-      () => PathValidator.getSafePath(rel("relative-escape")),
-      /resolves outside of project root/,
-    );
+    assert.throws(() => PathValidator.getSafePath(rel("relative-escape")), /resolves outside of project root/);
   });
 
   it("rejects a compound link whose intermediate symlink redirects '..'", async () => {
@@ -123,14 +105,8 @@ describe("pathValidator", () => {
     const compound = path.join(fixtureDir, "compound-link");
     await fs.symlink("bridge/../outside.txt", compound, "file");
 
-    assert.throws(
-      () => PathValidator.getSafePath(rel("compound-link")),
-      /resolves outside of project root/,
-    );
-    await assert.rejects(
-      () => fileTools.write(rel("compound-link"), "escaped"),
-      /resolves outside of project root/,
-    );
+    assert.throws(() => PathValidator.getSafePath(rel("compound-link")), /resolves outside of project root/);
+    await assert.rejects(() => fileTools.write(rel("compound-link"), "escaped"), /resolves outside of project root/);
     const sentinel = await fs.access(path.join(externalDir, "outside.txt")).then(
       () => true,
       () => false,
@@ -146,14 +122,8 @@ describe("pathValidator", () => {
     await fs.symlink(target, compound, "file");
     assert.strictEqual(await fs.readlink(compound), target);
 
-    assert.throws(
-      () => PathValidator.getSafePath(rel("abs-compound")),
-      /resolves outside of project root/,
-    );
-    await assert.rejects(
-      () => fileTools.write(rel("abs-compound"), "escaped"),
-      /resolves outside of project root/,
-    );
+    assert.throws(() => PathValidator.getSafePath(rel("abs-compound")), /resolves outside of project root/);
+    await assert.rejects(() => fileTools.write(rel("abs-compound"), "escaped"), /resolves outside of project root/);
     await assert.rejects(() => fs.access(path.join(externalDir, "abs-outside.txt")), /ENOENT/);
   });
 
@@ -165,10 +135,7 @@ describe("pathValidator", () => {
     const compound = path.join(fixtureDir, "chain-compound");
     await fs.symlink("chain-hop/../chain-outside.txt", compound, "file");
 
-    assert.throws(
-      () => PathValidator.getSafePath(rel("chain-compound")),
-      /resolves outside of project root/,
-    );
+    assert.throws(() => PathValidator.getSafePath(rel("chain-compound")), /resolves outside of project root/);
   });
 
   it("rejects a symlink loop instead of recursing forever", async () => {
@@ -176,10 +143,7 @@ describe("pathValidator", () => {
     const b = path.join(fixtureDir, "loop-b");
     await fs.symlink(b, a, "file");
     await fs.symlink(a, b, "file");
-    assert.throws(
-      () => PathValidator.getSafePath(rel("loop-a")),
-      /too many levels of symbolic links/,
-    );
+    assert.throws(() => PathValidator.getSafePath(rel("loop-a")), /too many levels of symbolic links/);
   });
 
   it("checks literal '..' after a symlink in both relative and absolute inputs", async () => {
@@ -264,10 +228,7 @@ describe("pathValidator", () => {
     const root = path.join(fixtureDir, "move-root");
     await fs.mkdir(root);
     const tools = new FileTools({ pathValidator: new PathValidator({ root }) });
-    await assert.rejects(
-      () => tools.rename(".", "moved"),
-      /refusing to move the project root/,
-    );
+    await assert.rejects(() => tools.rename(".", "moved"), /refusing to move the project root/);
     await fs.access(root);
   });
 

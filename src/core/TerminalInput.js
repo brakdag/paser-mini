@@ -100,12 +100,12 @@ export class TerminalInput {
     const wasRaw = input.isRaw;
     this.rl.pause();
     const listeners = /** @type {Array<(data: Buffer|string) => void>} */ (input.listeners("data"));
-    listeners.forEach(listener => input.removeListener("data", listener));
+    listeners.forEach((listener) => input.removeListener("data", listener));
     /**
      * @param {Buffer|string} data - Raw terminal keystrokes.
      * @returns {void} Keystrokes forwarded privately.
      */
-    const forward = data => session.write(data.toString());
+    const forward = (data) => session.write(data.toString());
     /**
      * Resizes the remote terminal with the local window.
      * @returns {void} Remote terminal resized.
@@ -116,14 +116,14 @@ export class TerminalInput {
       input.on("data", forward);
       process.stdout.on("resize", resize);
       input.resume();
-      return await operation(text => process.stdout.write(text));
+      return await operation((text) => process.stdout.write(text));
     } finally {
       input.pause();
       input.removeListener("data", forward);
       process.stdout.removeListener("resize", resize);
       input.setRawMode(this.closed ? false : wasRaw);
       if (!this.closed) {
-        listeners.forEach(listener => input.on("data", listener));
+        listeners.forEach((listener) => input.on("data", listener));
         this.rl.resume();
       }
       process.stdout.write("\n");

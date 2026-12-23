@@ -55,13 +55,18 @@ class McpManager {
         servers = {};
       }
       // Reconcile removals, disabled servers and changed connection settings first.
-      await Promise.all(Array.from(this.clients.keys()).map(async (name) => {
-        const config = servers[name];
-        if (!config || config.enabled === false ||
-            this.registrations.get(name)?.config !== JSON.stringify(this._resolveEnvVars(config))) {
-          await this._disconnectServer(name);
-        }
-      }));
+      await Promise.all(
+        Array.from(this.clients.keys()).map(async (name) => {
+          const config = servers[name];
+          if (
+            !config ||
+            config.enabled === false ||
+            this.registrations.get(name)?.config !== JSON.stringify(this._resolveEnvVars(config))
+          ) {
+            await this._disconnectServer(name);
+          }
+        }),
+      );
       // Stable configuration order also makes collision diagnostics deterministic.
       const entries = Object.entries(servers);
       for (let index = 0; index < entries.length; index += 1) {
@@ -183,22 +188,19 @@ class McpManager {
       if (Array.from(this.registrations.values()).some((entry) => entry.safeName === safeServerName)) {
         throw new Error(`Normalized MCP server name collision: ${safeServerName}`);
       }
-      
+
       if (resolvedConfig.type === "http" && resolvedConfig.url) {
         logger.info(`[McpManager] Connecting to HTTP MCP server: ${serverName} at ${resolvedConfig.url}...`);
-        
+
         const requestInit = {};
         if (resolvedConfig.headers) {
           requestInit.headers = resolvedConfig.headers;
         }
-        
-        transport = new StreamableHTTPClientTransport(
-          new URL(resolvedConfig.url),
-          { requestInit }
-        );
+
+        transport = new StreamableHTTPClientTransport(new URL(resolvedConfig.url), { requestInit });
       } else {
         logger.info(`[McpManager] Spawning stdio MCP server: ${serverName}...`);
-        
+
         transport = this.createStdioTransport({
           command: resolvedConfig.command,
           args: resolvedConfig.args || [],
@@ -212,10 +214,7 @@ class McpManager {
         });
       }
 
-      client = new Client(
-        { name: `paser-mini-${serverName}`, version: "1.0.0" },
-        { capabilities: {} }
-      );
+      client = new Client({ name: `paser-mini-${serverName}`, version: "1.0.0" }, { capabilities: {} });
 
       let closed = false;
       /** Removes the catalog when the SDK reports a closed connection. */
@@ -237,7 +236,8 @@ class McpManager {
         discovered.push(...response.tools);
         cursor = response.nextCursor;
         if (cursor === undefined) break;
-        if (typeof cursor !== "string" || cursors.has(cursor)) throw new Error("Invalid or repeated MCP discovery cursor");
+        if (typeof cursor !== "string" || cursors.has(cursor))
+          throw new Error("Invalid or repeated MCP discovery cursor");
         cursors.add(cursor);
       }
       const tools = {};
@@ -269,7 +269,9 @@ class McpManager {
       this.clients.set(serverName, client);
       this.errors.delete(serverName);
       this.registrations.set(serverName, {
-        names: Object.keys(tools), safeName: safeServerName, config: JSON.stringify(resolvedConfig),
+        names: Object.keys(tools),
+        safeName: safeServerName,
+        config: JSON.stringify(resolvedConfig),
       });
       Object.assign(this.tools, tools);
       Object.assign(this.schemas, schemas);
@@ -312,10 +314,10 @@ class McpManager {
     this.stopping = true;
     // Do not queue behind a handshake/discovery waiting on an unresponsive server.
     this.shutdownPromise = Promise.allSettled([
-      ...Array.from(this.connecting, client => client.close()),
-      ...Array.from(this.clients.keys(), name => this._disconnectServer(name)),
-    ]).then(results => {
-      const errors = results.filter(result => result.status === "rejected").map(result => result.reason);
+      ...Array.from(this.connecting, (client) => client.close()),
+      ...Array.from(this.clients.keys(), (name) => this._disconnectServer(name)),
+    ]).then((results) => {
+      const errors = results.filter((result) => result.status === "rejected").map((result) => result.reason);
       if (errors.length) throw new AggregateError(errors, "MCP shutdown failed");
     });
     return this.shutdownPromise;

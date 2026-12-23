@@ -104,7 +104,7 @@ export default class JsonTools {
       value: target,
     });
   }
-  
+
   /**
    * Retrieves a specific JSON node.
    * @param {string} filePath - Path to the JSON file.
@@ -154,4 +154,3 @@ export default class JsonTools {
     await fs.writeFile(safePath, JSON.stringify(updatedData, null, 2), "utf8");
   }
 }
-

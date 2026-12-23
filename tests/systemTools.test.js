@@ -16,7 +16,10 @@ const require = createRequire(import.meta.url);
 function setEnvironment(t, values) {
   Object.entries(values).forEach(([key, value]) => {
     const previous = process.env[key];
-    t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; });
+    t.after(() => {
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    });
     process.env[key] = value;
   });
 }
@@ -30,7 +33,10 @@ async function fixture(t) {
   const root = await fs.mkdtemp(path.join(process.cwd(), "tests", "tmp-system-"));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   const file = path.join(root, "code.js");
-  await fs.writeFile(file, "/** Returns a number.\n * @returns {number} A constant.\n */\nexport function value() { return 1; }\n");
+  await fs.writeFile(
+    file,
+    "/** Returns a number.\n * @returns {number} A constant.\n */\nexport function value() { return 1; }\n",
+  );
   return { root, file };
 }
 
@@ -45,12 +51,17 @@ describe("systemTools", () => {
     assert.strictEqual(result, "output\nwarning");
   });
 
-  it("uses the user's login shell with inherited PATH and literal command text", async t => {
+  it("uses the user's login shell with inherited PATH and literal command text", async (t) => {
     setEnvironment(t, { SHELL: "/custom/bin/zsh", PATH: "/custom/bin:/usr/bin:/bin" });
     const calls = [];
     const tools = new SystemTools({
-      async execFileRunner(...args) { calls.push(args); return { stdout: "output", stderr: "warning" }; },
-      async execRunner() { assert.fail("User commands must use the login shell"); },
+      async execFileRunner(...args) {
+        calls.push(args);
+        return { stdout: "output", stderr: "warning" };
+      },
+      async execRunner() {
+        assert.fail("User commands must use the login shell");
+      },
     });
     const command = 'fastfetch | cat; printf "%s" "$PATH"';
     assert.strictEqual(await tools.execute(command, { loginShell: true }), "output\nwarning");
@@ -64,9 +75,14 @@ describe("systemTools", () => {
     assert.strictEqual(calls[1][0], "/bin/sh");
   });
 
-  it("finds a program added to PATH by the user's login profile", async t => {
+  it("finds a program added to PATH by the user's login profile", async (t) => {
     const shell = "/usr/bin/zsh";
-    try { await fs.access(shell); } catch { t.skip("zsh is required for this profile integration test"); return; }
+    try {
+      await fs.access(shell);
+    } catch {
+      t.skip("zsh is required for this profile integration test");
+      return;
+    }
     const { root } = await fixture(t);
     const bin = path.join(root, "bin");
     await fs.mkdir(bin);
@@ -89,7 +105,10 @@ describe("systemTools", () => {
      * @param {...unknown} args - Executable, arguments and options.
      * @returns {Promise<{stdout: string}>} Empty successful output.
      */
-    const execFileRunner = async (...args) => { calls.push(args); return { stdout: "" }; };
+    const execFileRunner = async (...args) => {
+      calls.push(args);
+      return { stdout: "" };
+    };
     const tools = new SystemTools({ execFileRunner });
     assert.strictEqual(await tools.analyzeCode(file), "No type or syntax errors found.");
     assert.strictEqual(await tools.lintCode(file), "No linting issues found.");
@@ -117,7 +136,10 @@ describe("systemTools", () => {
      * @param {string[]} args - CLI arguments.
      * @returns {Promise<{stdout: string}>} Empty successful output.
      */
-    const execFileRunner = async (_command, args) => { received.push(args); return { stdout: "" }; };
+    const execFileRunner = async (_command, args) => {
+      received.push(args);
+      return { stdout: "" };
+    };
     const tools = new SystemTools({ execFileRunner });
     await assert.rejects(tools.analyzeCode(root), /must contain tsconfig.json or jsconfig.json/);
     await fs.writeFile(path.join(root, "jsconfig.json"), "{}");
@@ -136,7 +158,9 @@ describe("systemTools", () => {
      * Simulates a failing subprocess.
      * @returns {Promise<never>} The selected failure.
      */
-    const execFileRunner = async () => { throw failure; };
+    const execFileRunner = async () => {
+      throw failure;
+    };
     const tools = new SystemTools({ execFileRunner });
     assert.match(await tools.analyzeCode(file), /TS2322/);
     await assert.rejects(tools.lintCode(file), /Linting error/);

@@ -28,7 +28,9 @@ class ModelCommands {
       if (args.length !== 1 || !args[0].trim()) throw new Error('Usage: /model "model-id"');
       const [modelName] = args;
       await chatManager.switchProvider({
-        providerId: chatManager.assistant.providerId, modelName, temp: chatManager.model.temperature,
+        providerId: chatManager.assistant.providerId,
+        modelName,
+        temp: chatManager.model.temperature,
       });
       chatManager.saveConfig("model_name", modelName);
       ui.displayInfo(`Model changed to ${modelName}`);
@@ -61,9 +63,7 @@ class ModelCommands {
           return true;
         }
 
-        modelName = isIndex
-          ? models[Number(arg)]
-          : models.find((m) => m.toLowerCase() === arg.toLowerCase());
+        modelName = isIndex ? models[Number(arg)] : models.find((m) => m.toLowerCase() === arg.toLowerCase());
       }
 
       if (!modelName) {
@@ -73,7 +73,9 @@ class ModelCommands {
       const newTemp = parts[2] ? parseFloat(parts[2]) : chatManager.model.temperature;
 
       await chatManager.switchProvider({
-        providerId: chatManager.assistant.providerId, modelName, temp: newTemp,
+        providerId: chatManager.assistant.providerId,
+        modelName,
+        temp: newTemp,
       });
       chatManager.saveConfig("model_name", modelName);
       chatManager.saveConfig("default_temperature", newTemp);
@@ -116,7 +118,8 @@ class ModelCommands {
       return true;
     }
     chatManager.configManager.save("unavailable_models", {
-      ...unavailableByProvider(chatManager.configManager), [providerId]: unavailable,
+      ...unavailableByProvider(chatManager.configManager),
+      [providerId]: unavailable,
     });
     ui.displayInfo(`Model Scan complete. ${unavailable.length} models unavailable.`);
     ui.displayInfo(
@@ -125,7 +128,6 @@ class ModelCommands {
 
     return true;
   }
-
 }
 
 export default ModelCommands;

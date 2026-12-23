@@ -16,12 +16,12 @@ const MAX_CONVERT_BYTES = 8;
  * @returns {Buffer} Decoded bytes.
  */
 function parseHex(value, label, maxBytes) {
-  if (typeof value !== "string") throw new Error(`${label  } must be a hexadecimal string`);
+  if (typeof value !== "string") throw new Error(`${label} must be a hexadecimal string`);
   const compact = value.replace(/\s+/g, "");
   if (compact.length === 0 || compact.length % 2 !== 0 || !/^[0-9a-f]+$/i.test(compact)) {
-    throw new Error(`${label  } must contain a non-empty, even-length hexadecimal string`);
+    throw new Error(`${label} must contain a non-empty, even-length hexadecimal string`);
   }
-  if (compact.length / 2 > maxBytes) throw new Error(`${label  } exceeds the ${  maxBytes  }-byte limit`);
+  if (compact.length / 2 > maxBytes) throw new Error(`${label} exceeds the ${maxBytes}-byte limit`);
   return Buffer.from(compact, "hex");
 }
 
@@ -33,7 +33,7 @@ function parseHex(value, label, maxBytes) {
  */
 function assertRangeNumber(value, label, allowZero = true) {
   if (!Number.isSafeInteger(value) || value < 0 || (!allowZero && value === 0)) {
-    throw new Error(`${label  } must be a ${  allowZero ? "non-negative" : "positive"  } safe integer`);
+    throw new Error(`${label} must be a ${allowZero ? "non-negative" : "positive"} safe integer`);
   }
 }
 
@@ -42,9 +42,16 @@ function assertRangeNumber(value, label, allowZero = true) {
  */
 class BinaryTools {
   #MAGIC_NUMBERS = {
-    ZIP: "504b0304", PDF: "25504446", PNG: "89504e470d0a1a0a", JPEG: "ffd8ff",
-    GIF: "47494638", "EXE/DLL": "4d5a", "7z": "377abfb5271c",
-    RAR: "52617221a700", SQLite: "53514c69746520666f726d61742033", ELF: "7f454c46",
+    ZIP: "504b0304",
+    PDF: "25504446",
+    PNG: "89504e470d0a1a0a",
+    JPEG: "ffd8ff",
+    GIF: "47494638",
+    "EXE/DLL": "4d5a",
+    "7z": "377abfb5271c",
+    RAR: "52617221a700",
+    SQLite: "53514c69746520666f726d61742033",
+    ELF: "7f454c46",
   };
 
   /**
@@ -57,7 +64,7 @@ class BinaryTools {
   async #inspectBinary(filePath, offset, length) {
     assertRangeNumber(offset, "offset");
     assertRangeNumber(length, "length", false);
-    if (length > MAX_INSPECT_BYTES) throw new Error(`length exceeds the ${  MAX_INSPECT_BYTES  }-byte inspection limit`);
+    if (length > MAX_INSPECT_BYTES) throw new Error(`length exceeds the ${MAX_INSPECT_BYTES}-byte inspection limit`);
     const handle = await fs.open(filePath, "r");
     try {
       const buffer = Buffer.alloc(Math.min(length, MAX_INSPECT_BYTES));
@@ -66,10 +73,16 @@ class BinaryTools {
       output += "--------------------------------------------------------------------------\n";
       for (let i = 0; i < bytesRead; i += 16) {
         const chunk = buffer.subarray(i, Math.min(i + 16, bytesRead));
-        const hex = chunk.toString("hex").match(/.{1,2}/g)?.join(" ") || "";
-        const ascii = Array.from(chunk, (byte) => (byte >= 0x20 && byte <= 0x7e ? String.fromCharCode(byte) : ".")).join("");
+        const hex =
+          chunk
+            .toString("hex")
+            .match(/.{1,2}/g)
+            ?.join(" ") || "";
+        const ascii = Array.from(chunk, (byte) =>
+          byte >= 0x20 && byte <= 0x7e ? String.fromCharCode(byte) : ".",
+        ).join("");
         const currentOffset = (offset + i).toString(16).padStart(8, "0");
-        output += `${currentOffset  } | ${  hex.padEnd(47)  } | ${  ascii  }\n`;
+        output += `${currentOffset} | ${hex.padEnd(47)} | ${ascii}\n`;
       }
       return output;
     } finally {
@@ -92,16 +105,17 @@ class BinaryTools {
     if (end !== undefined) assertRangeNumber(end, "end", false);
     const readLength = end !== undefined ? end - start : length;
     if (!Number.isSafeInteger(readLength) || readLength <= 0) throw new Error("Invalid extraction range");
-    if (readLength > MAX_EXTRACT_BYTES) throw new Error(`Extraction exceeds the ${  MAX_EXTRACT_BYTES  }-byte limit`);
+    if (readLength > MAX_EXTRACT_BYTES) throw new Error(`Extraction exceeds the ${MAX_EXTRACT_BYTES}-byte limit`);
     const handle = await fs.open(filePath, "r");
     try {
       const stats = await handle.stat();
-      if (start > stats.size || readLength > stats.size - start) throw new Error("Extraction range extends beyond end of file");
+      if (start > stats.size || readLength > stats.size - start)
+        throw new Error("Extraction range extends beyond end of file");
       const buffer = Buffer.alloc(readLength);
       const { bytesRead } = await handle.read(buffer, 0, readLength, start);
       if (bytesRead !== readLength) throw new Error("File changed while extracting; incomplete range was not written");
       await fs.writeFile(outputFile, buffer);
-      return `Extracted ${  bytesRead  } bytes to ${  outputFile}`;
+      return `Extracted ${bytesRead} bytes to ${outputFile}`;
     } finally {
       await handle.close();
     }
@@ -175,19 +189,28 @@ class BinaryTools {
     const buf = parseHex(hexString, "hexString", MAX_CONVERT_BYTES);
     if (endianness !== "LE" && endianness !== "BE") throw new Error("endianness must be LE or BE");
     const sizes = { Int8: 1, UInt8: 1, Int16: 2, UInt16: 2, Int32: 4, UInt32: 4, Float32: 4, Float64: 8 };
-    if (!Object.hasOwn(sizes, type)) throw new Error(`Unsupported type: ${  type}`);
-    if (buf.length !== sizes[type]) throw new Error(`${type  } requires exactly ${  sizes[type]  } byte(s)`);
+    if (!Object.hasOwn(sizes, type)) throw new Error(`Unsupported type: ${type}`);
+    if (buf.length !== sizes[type]) throw new Error(`${type} requires exactly ${sizes[type]} byte(s)`);
     const isLE = endianness === "LE";
     switch (type) {
-      case "Int8": return buf.readInt8();
-      case "UInt8": return buf.readUInt8();
-      case "Int16": return isLE ? buf.readInt16LE() : buf.readInt16BE();
-      case "UInt16": return isLE ? buf.readUInt16LE() : buf.readUInt16BE();
-      case "Int32": return isLE ? buf.readInt32LE() : buf.readInt32BE();
-      case "UInt32": return isLE ? buf.readUInt32LE() : buf.readUInt32BE();
-      case "Float32": return isLE ? buf.readFloatLE() : buf.readFloatBE();
-      case "Float64": return isLE ? buf.readDoubleLE() : buf.readDoubleBE();
-      default: throw new Error(`Unsupported type: ${  type}`);
+      case "Int8":
+        return buf.readInt8();
+      case "UInt8":
+        return buf.readUInt8();
+      case "Int16":
+        return isLE ? buf.readInt16LE() : buf.readInt16BE();
+      case "UInt16":
+        return isLE ? buf.readUInt16LE() : buf.readUInt16BE();
+      case "Int32":
+        return isLE ? buf.readInt32LE() : buf.readInt32BE();
+      case "UInt32":
+        return isLE ? buf.readUInt32LE() : buf.readUInt32BE();
+      case "Float32":
+        return isLE ? buf.readFloatLE() : buf.readFloatBE();
+      case "Float64":
+        return isLE ? buf.readDoubleLE() : buf.readDoubleBE();
+      default:
+        throw new Error(`Unsupported type: ${type}`);
     }
   }
 
@@ -206,7 +229,7 @@ class BinaryTools {
     const params = { action, filePath, offset, length, end, endianness, ...options };
     if (action === "convert") return this.#executeHexCommand(params);
     if (!["inspect", "extract", "search", "detect"].includes(action)) {
-      throw new Error(`Unsupported action: ${  action}`);
+      throw new Error(`Unsupported action: ${action}`);
     }
     const safeInput = PathValidator.getSafePath(filePath);
     const safeOutput = action === "extract" ? PathValidator.getSafeMutationPath(params.outputFile) : undefined;
@@ -228,14 +251,31 @@ class BinaryTools {
    * @param {string} [params.type] - Conversion type.
    * @returns {Promise<unknown>} Command result.
    */
-  async #executeHexCommand({ action, filePath, offset, length, end, endianness, outputFile, pattern, hexString, type }) {
+  async #executeHexCommand({
+    action,
+    filePath,
+    offset,
+    length,
+    end,
+    endianness,
+    outputFile,
+    pattern,
+    hexString,
+    type,
+  }) {
     switch (action) {
-      case "inspect": return this.#inspectBinary(filePath, offset, length);
-      case "extract": return this.#extractBinary(filePath, offset, end, length, outputFile);
-      case "search": return this.#searchBinary(filePath, pattern);
-      case "detect": return this.#detectBinary(filePath);
-      case "convert": return this.#convertBinary(hexString, type, endianness);
-      default: throw new Error(`Unsupported action: ${  action}`);
+      case "inspect":
+        return this.#inspectBinary(filePath, offset, length);
+      case "extract":
+        return this.#extractBinary(filePath, offset, end, length, outputFile);
+      case "search":
+        return this.#searchBinary(filePath, pattern);
+      case "detect":
+        return this.#detectBinary(filePath);
+      case "convert":
+        return this.#convertBinary(hexString, type, endianness);
+      default:
+        throw new Error(`Unsupported action: ${action}`);
     }
   }
 }

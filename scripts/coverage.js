@@ -9,16 +9,22 @@ export const MIN_LINE_COVERAGE = 92;
 export function mergeCoverage(reports) {
   const files = new Map();
   let lines;
-  reports.join("\n").split("\n").forEach((entry) => {
-    if (entry.startsWith("SF:")) {
-      const file = entry.slice(3).replaceAll("\\", "/").replace(/^.*?(?=src\/)/u, "");
-      if (!files.has(file)) files.set(file, new Map());
-      lines = files.get(file);
-    } else if (entry.startsWith("DA:")) {
-      const [line, hits] = entry.slice(3).split(",").map(Number);
-      lines.set(line, lines.get(line) || hits > 0);
-    }
-  });
+  reports
+    .join("\n")
+    .split("\n")
+    .forEach((entry) => {
+      if (entry.startsWith("SF:")) {
+        const file = entry
+          .slice(3)
+          .replaceAll("\\", "/")
+          .replace(/^.*?(?=src\/)/u, "");
+        if (!files.has(file)) files.set(file, new Map());
+        lines = files.get(file);
+      } else if (entry.startsWith("DA:")) {
+        const [line, hits] = entry.slice(3).split(",").map(Number);
+        lines.set(line, lines.get(line) || hits > 0);
+      }
+    });
   return files;
 }
 
@@ -35,11 +41,20 @@ export function checkCoverage(files, minimum = MIN_LINE_COVERAGE) {
   });
   const total = rows.reduce((sum, row) => sum + row.total, 0);
   const percentage = total ? (rows.reduce((sum, row) => sum + row.covered, 0) / total) * 100 : 0;
-  const worst = rows.filter(row => row.missing).sort((left, right) => right.missing - left.missing).slice(0, 10)
-    .map(({ file, covered, total: size, missing }) => `  ${((covered / size) * 100).toFixed(1).padStart(5)}%  ${file} (${missing} lines uncovered)`);
+  const worst = rows
+    .filter((row) => row.missing)
+    .sort((left, right) => right.missing - left.missing)
+    .slice(0, 10)
+    .map(
+      ({ file, covered, total: size, missing }) =>
+        `  ${((covered / size) * 100).toFixed(1).padStart(5)}%  ${file} (${missing} lines uncovered)`,
+    );
   const passed = percentage >= minimum;
   return {
     passed,
-    summary: [`Line coverage: ${percentage.toFixed(2)}% (minimum ${minimum}%)${passed ? "" : " FAILED"}. Most uncovered lines:`, ...worst].join("\n"),
+    summary: [
+      `Line coverage: ${percentage.toFixed(2)}% (minimum ${minimum}%)${passed ? "" : " FAILED"}. Most uncovered lines:`,
+      ...worst,
+    ].join("\n"),
   };
 }

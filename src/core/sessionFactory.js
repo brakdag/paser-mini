@@ -16,8 +16,13 @@ import { getToolInstance } from "../infrastructure/registry.js";
  * @returns {Promise<ChatManager>} The configured session, ready to start.
  */
 export default async function createSession({
-  ui, configManager, systemInstruction, tools, pureMode = false,
-  providerManager = new ProviderManager(), resolveTool = getToolInstance,
+  ui,
+  configManager,
+  systemInstruction,
+  tools,
+  pureMode = false,
+  providerManager = new ProviderManager(),
+  resolveTool = getToolInstance,
   instanceMode = false,
 }) {
   const providerId = configManager.get("provider", "GEMINI");
@@ -30,17 +35,31 @@ export default async function createSession({
     temperature: Number.parseFloat(configManager.get("default_temperature", 0.7)),
   };
   const assistant = await providerManager.createAdapter({
-    providerId, ui, configManager, userNickname: user.nickname, agentNickname: model.nickname,
+    providerId,
+    ui,
+    configManager,
+    userNickname: user.nickname,
+    agentNickname: model.nickname,
   });
   const session = new ChatManager({
-    assistant, tools, systemInstruction, pureMode, ui, user, model, configManager, instanceMode,
+    assistant,
+    tools,
+    systemInstruction,
+    pureMode,
+    ui,
+    user,
+    model,
+    configManager,
+    instanceMode,
   });
   session.providerManager = providerManager;
   /** Loads and binds contexts only when tools are first enabled. */
   session.prepareToolContexts = async () => {
     if (session.toolContexts) return;
     const [memory, system, util] = await Promise.all([
-      resolveTool("memoryTools"), resolveTool("systemTools"), resolveTool("utilTools"),
+      resolveTool("memoryTools"),
+      resolveTool("systemTools"),
+      resolveTool("utilTools"),
     ]);
     session.toolContexts = { memory, system, util };
     session.bindToolContexts();

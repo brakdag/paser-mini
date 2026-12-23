@@ -33,12 +33,16 @@ describe("binaryTools", () => {
       data.set([0xde, 0xad, 0xbe, 0xef], 64 * 1024 - 2);
       data.set([0xde, 0xad, 0xbe, 0xef], data.length - 4);
       await fs.writeFile(source, data);
-      const result = await binaryTools.handleHexCommand("search", source, 0, 256, undefined, "LE", { pattern: "de ad be ef" });
+      const result = await binaryTools.handleHexCommand("search", source, 0, 256, undefined, "LE", {
+        pattern: "de ad be ef",
+      });
       assert.deepEqual(result.offsets, [64 * 1024 - 2, data.length - 4]);
       assert.equal(result.count, 2);
 
       await fs.writeFile(source, Buffer.from([0xaa, 0xaa, 0xaa]));
-      const overlapping = await binaryTools.handleHexCommand("search", source, 0, 256, undefined, "LE", { pattern: "aaaa" });
+      const overlapping = await binaryTools.handleHexCommand("search", source, 0, 256, undefined, "LE", {
+        pattern: "aaaa",
+      });
       assert.deepEqual(overlapping.offsets, [0, 1]);
     });
   });
@@ -47,18 +51,33 @@ describe("binaryTools", () => {
     await withFixture(async (directory) => {
       const source = path.join(directory, "source.bin");
       await fs.writeFile(source, Buffer.alloc(0));
-      assert.deepEqual(await binaryTools.handleHexCommand("search", source, 0, 256, undefined, "LE", { pattern: "00" }), { offsets: [], count: 0 });
+      assert.deepEqual(
+        await binaryTools.handleHexCommand("search", source, 0, 256, undefined, "LE", { pattern: "00" }),
+        { offsets: [], count: 0 },
+      );
       assert.deepEqual(await binaryTools.handleHexCommand("detect", source), { type: "Unknown", signature: null });
       await fs.writeFile(source, Buffer.from("there is no match"));
-      assert.deepEqual(await binaryTools.handleHexCommand("search", source, 0, 256, undefined, "LE", { pattern: "ffff" }), { offsets: [], count: 0 });
+      assert.deepEqual(
+        await binaryTools.handleHexCommand("search", source, 0, 256, undefined, "LE", { pattern: "ffff" }),
+        { offsets: [], count: 0 },
+      );
 
       const longPattern = Buffer.alloc(64 * 1024 + 12, 0x7a);
       const file = Buffer.concat([Buffer.from("prefix"), longPattern, Buffer.from("suffix")]);
       await fs.writeFile(source, file);
-      const result = await binaryTools.handleHexCommand("search", source, 0, 256, undefined, "LE", { pattern: longPattern.toString("hex") });
+      const result = await binaryTools.handleHexCommand("search", source, 0, 256, undefined, "LE", {
+        pattern: longPattern.toString("hex"),
+      });
       assert.deepEqual(result.offsets, [6]);
       assert.equal(result.count, 1);
-      assert.deepEqual((await binaryTools.handleHexCommand("search", source, 0, 256, undefined, "LE", { pattern: Buffer.alloc(128 * 1024, 0x7a).toString("hex") })).offsets, []);
+      assert.deepEqual(
+        (
+          await binaryTools.handleHexCommand("search", source, 0, 256, undefined, "LE", {
+            pattern: Buffer.alloc(128 * 1024, 0x7a).toString("hex"),
+          })
+        ).offsets,
+        [],
+      );
     });
   });
 
@@ -66,11 +85,18 @@ describe("binaryTools", () => {
     await withFixture(async (directory) => {
       const source = path.join(directory, "source.bin");
       await fs.writeFile(source, Buffer.alloc(10_020, 0));
-      await Promise.all(["", "0", "0g", "00xx"].map((pattern) => (
-        assert.rejects(binaryTools.handleHexCommand("search", source, 0, 256, undefined, "LE", { pattern }), /pattern must contain/)
-      )));
+      await Promise.all(
+        ["", "0", "0g", "00xx"].map((pattern) =>
+          assert.rejects(
+            binaryTools.handleHexCommand("search", source, 0, 256, undefined, "LE", { pattern }),
+            /pattern must contain/,
+          ),
+        ),
+      );
       await assert.rejects(
-        binaryTools.handleHexCommand("search", source, 0, 256, undefined, "LE", { pattern: Buffer.alloc(1024 * 1024 + 1).toString("hex") }),
+        binaryTools.handleHexCommand("search", source, 0, 256, undefined, "LE", {
+          pattern: Buffer.alloc(1024 * 1024 + 1).toString("hex"),
+        }),
         /exceeds/,
       );
       const capped = await binaryTools.handleHexCommand("search", source, 0, 256, undefined, "LE", { pattern: "00" });
@@ -93,7 +119,10 @@ describe("binaryTools", () => {
       await assert.rejects(binaryTools.handleHexCommand("inspect", source, -1, 1), /offset must/);
       await assert.rejects(binaryTools.handleHexCommand("inspect", source, 0, 0), /length must/);
       await assert.rejects(binaryTools.handleHexCommand("inspect", source, 0, 65 * 1024), /inspection limit/);
-      await assert.rejects(binaryTools.handleHexCommand("inspect", source, Number.MAX_SAFE_INTEGER + 1, 1), /offset must/);
+      await assert.rejects(
+        binaryTools.handleHexCommand("inspect", source, Number.MAX_SAFE_INTEGER + 1, 1),
+        /offset must/,
+      );
     });
   });
 
@@ -104,10 +133,22 @@ describe("binaryTools", () => {
       await fs.writeFile(source, Buffer.from([1, 2, 3, 4]));
       await binaryTools.handleHexCommand("extract", source, 1, 256, 3, "LE", { outputFile: output });
       assert.deepEqual(await fs.readFile(output), Buffer.from([2, 3]));
-      await assert.rejects(binaryTools.handleHexCommand("extract", source, 2, 5, undefined, "LE", { outputFile: output }), /extends beyond/);
-      await assert.rejects(binaryTools.handleHexCommand("extract", source, 3, 256, 2, "LE", { outputFile: output }), /Invalid extraction range/);
-      await assert.rejects(binaryTools.handleHexCommand("extract", source, 0, 256, undefined, "LE", { outputFile: "../escape.bin" }), /outside of project root/);
-      await assert.rejects(binaryTools.handleHexCommand("extract", source, 0, 0, undefined, "LE", { outputFile: output }), /length must/);
+      await assert.rejects(
+        binaryTools.handleHexCommand("extract", source, 2, 5, undefined, "LE", { outputFile: output }),
+        /extends beyond/,
+      );
+      await assert.rejects(
+        binaryTools.handleHexCommand("extract", source, 3, 256, 2, "LE", { outputFile: output }),
+        /Invalid extraction range/,
+      );
+      await assert.rejects(
+        binaryTools.handleHexCommand("extract", source, 0, 256, undefined, "LE", { outputFile: "../escape.bin" }),
+        /outside of project root/,
+      );
+      await assert.rejects(
+        binaryTools.handleHexCommand("extract", source, 0, 0, undefined, "LE", { outputFile: output }),
+        /length must/,
+      );
     });
   });
 
@@ -124,7 +165,10 @@ describe("binaryTools", () => {
         await fs.symlink(outsideFile, inputLink);
         await fs.symlink(outsideFile, outputLink);
         await assert.rejects(binaryTools.handleHexCommand("detect", inputLink), /resolves outside/);
-        await assert.rejects(binaryTools.handleHexCommand("extract", source, 0, 1, undefined, "LE", { outputFile: outputLink }), /resolves outside/);
+        await assert.rejects(
+          binaryTools.handleHexCommand("extract", source, 0, 1, undefined, "LE", { outputFile: outputLink }),
+          /resolves outside/,
+        );
         assert.equal(await fs.readFile(outsideFile, "utf8"), "sentinel");
       } finally {
         await fs.rm(externalDirectory, { recursive: true, force: true });
@@ -137,9 +181,24 @@ describe("binaryTools", () => {
       const source = path.join(directory, "source.bin");
       await fs.writeFile(source, Buffer.from([0x25, 0x50, 0x44, 0x46]));
       assert.deepEqual(await binaryTools.handleHexCommand("detect", source), { type: "PDF", signature: "25504446" });
-      assert.equal(await binaryTools.handleHexCommand("convert", undefined, 0, 256, undefined, "BE", { hexString: "01 02", type: "UInt16" }), 258);
-      await assert.rejects(binaryTools.handleHexCommand("convert", undefined, 0, 256, undefined, "BE", { hexString: "01", type: "UInt16" }), /requires exactly 2/);
-      await assert.rejects(binaryTools.handleHexCommand("convert", undefined, 0, 256, undefined, "BE", { hexString: "0z", type: "UInt8" }), /hexString must contain/);
+      assert.equal(
+        await binaryTools.handleHexCommand("convert", undefined, 0, 256, undefined, "BE", {
+          hexString: "01 02",
+          type: "UInt16",
+        }),
+        258,
+      );
+      await assert.rejects(
+        binaryTools.handleHexCommand("convert", undefined, 0, 256, undefined, "BE", {
+          hexString: "01",
+          type: "UInt16",
+        }),
+        /requires exactly 2/,
+      );
+      await assert.rejects(
+        binaryTools.handleHexCommand("convert", undefined, 0, 256, undefined, "BE", { hexString: "0z", type: "UInt8" }),
+        /hexString must contain/,
+      );
     });
   });
 });

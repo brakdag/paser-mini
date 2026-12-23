@@ -30,33 +30,50 @@ async function fixture(t, mode, immersion, reply = "Respuesta") {
   const output = [];
   const logs = [];
   const payloads = [];
-  t.mock.method(process.stdout, "write", chunk => { output.push(String(chunk)); return true; });
-  t.mock.method(ui, "writeToLog", text => { logs.push(text); });
+  t.mock.method(process.stdout, "write", (chunk) => {
+    output.push(String(chunk));
+    return true;
+  });
+  t.mock.method(ui, "writeToLog", (text) => {
+    logs.push(text);
+  });
   const assistant = new GeminiAdapter({ ui, configManager });
   t.mock.method(assistant.client, "post", async (_url, payload) => {
     payloads.push(structuredClone(payload));
     return { data: { candidates: [{ content: { parts: [{ text: reply }] } }] } };
   });
   const providerManager = {
-    getProviders() { return [{ id: "GEMINI", defaultModel: "test-model" }]; },
-    async createAdapter() { return assistant; },
+    getProviders() {
+      return [{ id: "GEMINI", defaultModel: "test-model" }];
+    },
+    async createAdapter() {
+      return assistant;
+    },
   };
   const manager = await createSession({
-    ui, configManager, providerManager, tools: {}, systemInstruction: "", pureMode: true,
+    ui,
+    configManager,
+    providerManager,
+    tools: {},
+    systemInstruction: "",
+    pureMode: true,
   });
   await manager.initializeSession();
   return { manager, assistant, ui, output, logs, payloads, dir, globalDir, providerManager };
 }
 
-["IRC", "FOUNTAIN", "CLEAN"].forEach(mode => {
-  [false, true].forEach(immersion => {
-    test(`${mode}, immersion ${immersion}: /ping and /me keep persisted names in terminal, log and payload`, async t => {
+["IRC", "FOUNTAIN", "CLEAN"].forEach((mode) => {
+  [false, true].forEach((immersion) => {
+    test(`${mode}, immersion ${immersion}: /ping and /me keep persisted names in terminal, log and payload`, async (t) => {
       const h = await fixture(t, mode, immersion);
       await h.manager.commandHandler.handle('/ping "Hola"');
       await h.manager.commandHandler.handle("/me saluda");
       assert.match(h.output.join(""), /<Lucía>/u);
       assert.match(h.logs[0], mode === "FOUNTAIN" ? /LUCÍA/u : /<Lucía>/u);
-      assert.match(h.logs.find(entry => entry.includes("saluda")), mode === "FOUNTAIN" ? /LUCÍA/u : /<Lucía>/u);
+      assert.match(
+        h.logs.find((entry) => entry.includes("saluda")),
+        mode === "FOUNTAIN" ? /LUCÍA/u : /<Lucía>/u,
+      );
       assert.doesNotMatch(h.output.join("") + h.logs.join(""), /undefined/);
       assert.equal(h.assistant.getHistory()[0].parts[0].text, '"Hola"');
       assert.equal(h.assistant.getHistory()[2].parts[0].text, "* saluda *");
@@ -69,7 +86,7 @@ async function fixture(t, mode, immersion, reply = "Respuesta") {
       assert.doesNotMatch(JSON.stringify(h.payloads), /undefined/);
     });
 
-    test(`${mode}, immersion ${immersion}: /paim stores raw agent text and formats its identity once`, async t => {
+    test(`${mode}, immersion ${immersion}: /paim stores raw agent text and formats its identity once`, async (t) => {
       const h = await fixture(t, mode, immersion);
       await h.manager.commandHandler.handle("/paim Mensaje inyectado");
       assert.match(h.output.join(""), /<Paser>/);
@@ -89,19 +106,29 @@ async function fixture(t, mode, immersion, reply = "Respuesta") {
   });
 });
 
-test("/nick persists globally and a session in another project uses it immediately", async t => {
+test("/nick persists globally and a session in another project uses it immediately", async (t) => {
   const h = await fixture(t, "IRC", true);
   await h.manager.commandHandler.handle("/nick Gustavo");
   await h.manager.commandHandler.handle("/ping Primera sesión");
   assert.equal(h.ui.user.nickname, "Gustavo");
-  assert.match(h.logs.find(entry => entry.includes("Primera sesión")), /<Gustavo>/);
+  assert.match(
+    h.logs.find((entry) => entry.includes("Primera sesión")),
+    /<Gustavo>/,
+  );
   assert.match(h.payloads[0].contents[0].parts[0].text, /<Gustavo>/);
   const configManager = new ConfigManager({ globalDir: h.globalDir, localDir: path.join(h.dir, "project-b") });
   const ui = new TerminalUI();
   const messages = [];
-  t.mock.method(ui, "writeToLog", text => { messages.push(text); });
+  t.mock.method(ui, "writeToLog", (text) => {
+    messages.push(text);
+  });
   const manager = await createSession({
-    ui, configManager, providerManager: h.providerManager, tools: {}, systemInstruction: "", pureMode: true,
+    ui,
+    configManager,
+    providerManager: h.providerManager,
+    tools: {},
+    systemInstruction: "",
+    pureMode: true,
   });
   await manager.initializeSession();
   await manager.commandHandler.handle("/ping Otro proyecto");
@@ -122,14 +149,14 @@ test("terminal nickname setters update the shared identities", () => {
   assert.equal(model.nickname, "new-agent");
 });
 
-test("immersed IRC displays and logs exactly one header while retaining formatted model context", async t => {
+test("immersed IRC displays and logs exactly one header while retaining formatted model context", async (t) => {
   const h = await fixture(t, "IRC", true, `${"[12:34] <Paser> ".repeat(3)}Una respuesta`);
   for (let turn = 0; turn < 3; turn += 1) {
     await h.manager.commandHandler.handle(`/ping Pregunta ${turn}`);
   }
-  const answers = h.logs.filter(entry => entry.includes("Una respuesta"));
+  const answers = h.logs.filter((entry) => entry.includes("Una respuesta"));
   assert.equal(answers.length, 3);
-  answers.forEach(entry => assert.match(entry, /^\[\d{2}:\d{2}\] <Paser> Una respuesta$/));
+  answers.forEach((entry) => assert.match(entry, /^\[\d{2}:\d{2}\] <Paser> Una respuesta$/));
   assert.equal(h.output.join("").match(/<Paser>/g).length, 3);
   assert.equal(h.assistant.getHistory().at(-1).parts[0].text, "Una respuesta");
   assert.match(h.payloads.at(-1).contents[1].parts[0].text, /^\[\d{2}:\d{2}\] <Paser> Una respuesta$/);

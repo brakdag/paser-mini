@@ -7,13 +7,7 @@ import { randomUUID } from "crypto";
  * Keys belonging to the user's global scope and persisting across projects.
  * @type {Set<string>}
  */
-const GLOBAL_KEYS = new Set([
-  "favorites",
-  "fetch_headers",
-  "unavailable_models",
-  "user_nickname",
-  "agent_nickname"
-]);
+const GLOBAL_KEYS = new Set(["favorites", "fetch_headers", "unavailable_models", "user_nickname", "agent_nickname"]);
 
 /**
  * Manages the application configuration, providing layered persistence:
@@ -167,7 +161,7 @@ class ConfigManager {
 
     if (key in this.localConfig) return this.localConfig[key];
     if (key in this.globalConfig) return this.globalConfig[key];
-    
+
     return defaultValue;
   }
 

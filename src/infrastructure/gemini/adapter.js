@@ -6,11 +6,7 @@ import logger from "../../core/logger.js";
 import BaseAdapter from "../baseAdapter.js";
 import IRCFormatter from "../../utils/ircFormatter.js";
 import RetryHandler from "../../utils/retryHandler.js";
-import {
-  GeminiSafetyError,
-  GeminiEmptyResponseError,
-  UserInterruptException,
-} from "../../core/exceptions.js";
+import { GeminiSafetyError, GeminiEmptyResponseError, UserInterruptException } from "../../core/exceptions.js";
 
 const BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 
@@ -27,12 +23,7 @@ class GeminiAdapter extends BaseAdapter {
    * @param {string} [params.userNickname] - The nickname of the user.
    * @param {string} [params.agentNickname] - The nickname of the agent.
    */
-  constructor({
-    ui,
-    configManager,
-    userNickname = "user",
-    agentNickname = "assistant",
-  }) {
+  constructor({ ui, configManager, userNickname = "user", agentNickname = "assistant" }) {
     super({ ui, configManager, userNickname, agentNickname });
     this.apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
     if (!this.apiKey) this.missingCredentials = ["GEMINI_API_KEY or GOOGLE_API_KEY"];
@@ -85,11 +76,7 @@ class GeminiAdapter extends BaseAdapter {
           textContent = JSON.stringify(part);
         }
 
-        const formattedText = this.formatTextForPayload(
-          role,
-          textContent,
-          entry.timestamp,
-        );
+        const formattedText = this.formatTextForPayload(role, textContent, entry.timestamp);
 
         return {
           text: formattedText,
@@ -140,7 +127,7 @@ class GeminiAdapter extends BaseAdapter {
    * @returns {Array<object>} An array of Gemini API parts.
    */
   _createParts(content) {
-    return contentBlocks(content).map(block => {
+    return contentBlocks(content).map((block) => {
       if (block.type === "image" && block.data && block.mimeType) {
         return { inline_data: { mime_type: block.mimeType, data: block.data } };
       }
@@ -209,7 +196,8 @@ class GeminiAdapter extends BaseAdapter {
           }
         },
         {
-          signal, budget,
+          signal,
+          budget,
           /**
            * Callback executed when a retry is attempted.
            * @param {number} attempt - The current attempt number.
@@ -248,9 +236,7 @@ class GeminiAdapter extends BaseAdapter {
   _processApiResponse(data) {
     const { candidates } = data;
     if (!candidates || candidates.length === 0) {
-      throw new GeminiEmptyResponseError(
-        "No response candidates returned (possible safety block).",
-      );
+      throw new GeminiEmptyResponseError("No response candidates returned (possible safety block).");
     }
 
     const candidate = candidates[0];
@@ -281,10 +267,13 @@ class GeminiAdapter extends BaseAdapter {
    * @returns {Error} The original domain/interruption error or wrapped APIError.
    */
   _wrapApiError(error) {
-    if (["AbortError", "TimeoutError"].includes(error.name) || ("code" in error && error.code === "ERR_CANCELED")) return error;
-    if (error instanceof GeminiSafetyError ||
-        error instanceof GeminiEmptyResponseError ||
-        error instanceof UserInterruptException) {
+    if (["AbortError", "TimeoutError"].includes(error.name) || ("code" in error && error.code === "ERR_CANCELED"))
+      return error;
+    if (
+      error instanceof GeminiSafetyError ||
+      error instanceof GeminiEmptyResponseError ||
+      error instanceof UserInterruptException
+    ) {
       return error;
     }
     const errorMsg = error.response?.data?.error?.message || error.message;

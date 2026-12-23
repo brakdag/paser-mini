@@ -89,7 +89,9 @@ export default class ChatLoop {
       ui.displayInfo("Agent interrupted. Processing new request...");
     } else if (error.name === "APIError") {
       const status = error.response?.status || error.code || error.name;
-      ui.displayError(`AI connection error (${status}): ${error.message}. The session remains active; please try again in a moment.`);
+      ui.displayError(
+        `AI connection error (${status}): ${error.message}. The session remains active; please try again in a moment.`,
+      );
     } else if (error.name !== "TurnLimitError") {
       // TurnProcessor already displayed turn limits.
       ui.displayError(`Critical error in processTurn: ${error.message}`);

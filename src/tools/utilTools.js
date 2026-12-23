@@ -75,10 +75,10 @@ export default class UtilTools {
     try {
       const oldNickname = this.#model.nickname;
       this.#model.nickname = newNickname; // Instant mutation by reference
-      
+
       if (this.#saveConfig) this.#saveConfig(AGENT_NICKNAME_CONFIG_KEY, newNickname);
       else new ConfigManager().save(AGENT_NICKNAME_CONFIG_KEY, newNickname);
-      
+
       return `*** ${oldNickname} is now known as ${newNickname}`;
     } catch (e) {
       throw new Error(`Failed to update nickname: ${e.message}`);

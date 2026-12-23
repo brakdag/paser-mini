@@ -7,9 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const execFileAsync = promisify(execFile);
 const here = path.dirname(fileURLToPath(import.meta.url));
-const moduleUrl = pathToFileURL(
-  path.resolve(here, "..", "src", "tools", "evalTools.js"),
-).href;
+const moduleUrl = pathToFileURL(path.resolve(here, "..", "src", "tools", "evalTools.js")).href;
 
 /**
  * Runs a snippet in a fresh Node process with no other active handles.

@@ -30,11 +30,7 @@ const PROTECTED_NAMES = new Set([".git", ".paser-mini", ".codex", ".agents", ".a
 function isInside(base, target) {
   const relative = path.relative(base, target);
   if (relative === "") return true;
-  return (
-    relative !== ".." &&
-    !relative.startsWith(`..${path.sep}`) &&
-    !path.isAbsolute(relative)
-  );
+  return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 }
 
 /**
@@ -134,9 +130,7 @@ function canonicalize(inputPath) {
             try {
               target = fs.readlinkSync(next);
             } catch (error) {
-              throw new Error(
-                `Security Error: cannot inspect symlink ${next}: ${error.message}`,
-              );
+              throw new Error(`Security Error: cannot inspect symlink ${next}: ${error.message}`);
             }
 
             if (path.isAbsolute(target)) {
@@ -286,7 +280,8 @@ export default class PathValidator {
     // though the validated final target is elsewhere. Resolve parents before
     // handing mutations to fs, while keeping a final symlink as a link.
     const leaf = path.basename(safePath);
-    const mutationPath = leaf === "." || leaf === ".." ? canonical : path.join(canonicalize(path.dirname(safePath)), leaf);
+    const mutationPath =
+      leaf === "." || leaf === ".." ? canonical : path.join(canonicalize(path.dirname(safePath)), leaf);
     // unlink/rename act on the entry, not its final symlink target. An entry
     // in an external parent must not be changed even if it links back inside.
     if (!isInside(this.#realRoot, path.dirname(mutationPath))) {

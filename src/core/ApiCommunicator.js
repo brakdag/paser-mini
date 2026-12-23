@@ -46,7 +46,6 @@ class ApiCommunicator {
       this.pendingRequest = null;
     }
   }
-
 }
 
 export default ApiCommunicator;

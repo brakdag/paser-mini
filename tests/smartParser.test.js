@@ -72,14 +72,7 @@ describe("SmartToolParser positional invocation", () => {
       endianness: "BE",
     };
     const positional = parser.buildPositionalArgs("bin", args);
-    assert.deepStrictEqual(positional, [
-      "inspect",
-      "f.bin",
-      0,
-      undefined,
-      undefined,
-      "BE",
-    ]);
+    assert.deepStrictEqual(positional, ["inspect", "f.bin", 0, undefined, undefined, "BE"]);
   });
 
   test("trailing omitted optional parameters are not passed at all", () => {
@@ -107,7 +100,7 @@ describe("SmartToolParser positional invocation", () => {
 
 describe("SmartToolParser extraction and cleaning", () => {
   test("extractToolCalls finds a delimited call", () => {
-    const calls = parser.extractToolCalls("intro \u018fread(\"a.txt\")\u0259 outro");
+    const calls = parser.extractToolCalls('intro \u018fread("a.txt")\u0259 outro');
     assert.strictEqual(calls.length, 1);
     assert.strictEqual(calls[0].error, null);
     assert.deepStrictEqual(calls[0].data, {
@@ -117,7 +110,7 @@ describe("SmartToolParser extraction and cleaning", () => {
   });
 
   test("cleanResponse strips delimiters and keeps surrounding text", () => {
-    const cleaned = parser.cleanResponse("a \u018fread(\"x\")\u0259 b");
+    const cleaned = parser.cleanResponse('a \u018fread("x")\u0259 b');
     assert.strictEqual(cleaned, "a  b");
   });
 
@@ -155,7 +148,10 @@ describe("SmartToolParser extraction and cleaning", () => {
 
   test("separate delimited calls are kept in order", () => {
     const calls = parser.extractToolCalls('Əread("a")ə text Əread("b")ə');
-    assert.deepStrictEqual(calls.map((call) => call.data.args.path), ["a", "b"]);
+    assert.deepStrictEqual(
+      calls.map((call) => call.data.args.path),
+      ["a", "b"],
+    );
   });
 
   test("a broken block does not consume the next tool call", () => {
@@ -167,7 +163,7 @@ describe("SmartToolParser extraction and cleaning", () => {
   test("unsupported argument expressions are rejected", () => {
     // The interpolation below is deliberately input data for the parser.
     // eslint-disable-next-line no-template-curly-in-string
-    const expressions = ['foo()', '...["a"]', '"a" + "b"', '{[key]: "x"}', '{...obj}', '`a${x}`'];
+    const expressions = ["foo()", '...["a"]', '"a" + "b"', '{[key]: "x"}', "{...obj}", "`a${x}`"];
     expressions.forEach((expression) => {
       const result = parser.parseCall(`push(${expression})`);
       assert.strictEqual(result.data, null, expression);
@@ -186,7 +182,10 @@ describe("SmartToolParser extraction and cleaning", () => {
   test("mixed calls with optional closing markers remain ordered", () => {
     const source = 'Əread("a") text Əread("b")ə text Əread("c")';
     const calls = parser.extractToolCalls(source);
-    assert.deepStrictEqual(calls.map((call) => call.data.args.path), ["a", "b", "c"]);
+    assert.deepStrictEqual(
+      calls.map((call) => call.data.args.path),
+      ["a", "b", "c"],
+    );
     assert.strictEqual(parser.cleanResponse(source), " text  text ");
   });
 

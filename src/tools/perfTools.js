@@ -49,10 +49,7 @@ export default class PerfTools {
     const snapshotStream = v8.getHeapSnapshot();
     const fileStream = fs.createWriteStream(safePath);
 
-    await pipeline(
-      snapshotStream,
-      fileStream,
-    );
+    await pipeline(snapshotStream, fileStream);
 
     return `Heap snapshot written to ${safePath}`;
   }

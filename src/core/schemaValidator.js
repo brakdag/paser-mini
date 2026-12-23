@@ -6,7 +6,8 @@ import normalizeArgumentNames from "./toolArguments.js";
  * @param {{code: string, input?: unknown}} issue - Raw Zod issue.
  * @returns {string|undefined} Custom message, or undefined to use Zod's default.
  */
-const missingFieldMessage = (issue) => (issue.code === "invalid_type" && issue.input === undefined ? "Required" : undefined);
+const missingFieldMessage = (issue) =>
+  issue.code === "invalid_type" && issue.input === undefined ? "Required" : undefined;
 
 /**
  * Validates tool arguments against registered Zod schemas to ensure type safety and structural integrity.
@@ -42,18 +43,14 @@ class SchemaValidator {
     const schema = this.schemas.get(toolName);
 
     if (!schema) {
-      return new ValidationResult(false, [
-        `Tool '${toolName}' not found in schema registry.`,
-      ]);
+      return new ValidationResult(false, [`Tool '${toolName}' not found in schema registry.`]);
     }
 
     if (typeof args !== "object" || args === null || Array.isArray(args)) {
-      return new ValidationResult(false, [
-        `Arguments for '${toolName}' must be a JSON object, got ${typeof args}.`,
-      ]);
+      return new ValidationResult(false, [`Arguments for '${toolName}' must be a JSON object, got ${typeof args}.`]);
     }
 
-    if (typeof schema.safeParse !== 'function') {
+    if (typeof schema.safeParse !== "function") {
       const errorMsg = `CRITICAL: Schema for tool '${toolName}' is not a Zod schema. Type: ${typeof schema}. Value: ${JSON.stringify(schema)}`;
       throw new TypeError(errorMsg);
     }

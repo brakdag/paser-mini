@@ -17,9 +17,15 @@ const DEFAULT_LIMITS = {
   maxBatchBytes: 512 * 1024,
 };
 const MIME_TYPES = {
-  js: "text/javascript", json: "application/json", md: "text/markdown",
-  txt: "text/plain", html: "text/html", css: "text/css", xml: "application/xml",
-  yml: "text/yaml", yaml: "text/yaml",
+  js: "text/javascript",
+  json: "application/json",
+  md: "text/markdown",
+  txt: "text/plain",
+  html: "text/html",
+  css: "text/css",
+  xml: "application/xml",
+  yml: "text/yaml",
+  yaml: "text/yaml",
 };
 
 /**
@@ -29,8 +35,7 @@ const MIME_TYPES = {
  * @returns {boolean} Whether both describe the same unchanged regular file.
  */
 function sameFile(left, right) {
-  return right.isFile() && ["dev", "ino", "size", "mtimeMs", "ctimeMs"]
-    .every((key) => left[key] === right[key]);
+  return right.isFile() && ["dev", "ino", "size", "mtimeMs", "ctimeMs"].every((key) => left[key] === right[key]);
 }
 
 /**
@@ -197,7 +202,11 @@ class LoadTools {
         if (state.visited >= this.#limits.maxIndexEntries) {
           state.stopped = true;
           state.truncated = true;
-          this.#diagnose(state, relative, loadError("ENTRY_LIMIT", "Index entry limit reached; index a narrower directory."));
+          this.#diagnose(
+            state,
+            relative,
+            loadError("ENTRY_LIMIT", "Index entry limit reached; index a narrower directory."),
+          );
         } else {
           state.visited += 1;
           const fullPath = path.join(directory, entry.name);
@@ -235,7 +244,11 @@ class LoadTools {
       if (state.files.length >= this.#limits.maxIndexFiles || bytes > state.remaining) {
         state.stopped = true;
         state.truncated = true;
-        this.#diagnose(state, relative, loadError("INDEX_LIMIT", "Index file/output limit reached; index a narrower directory."));
+        this.#diagnose(
+          state,
+          relative,
+          loadError("INDEX_LIMIT", "Index file/output limit reached; index a narrower directory."),
+        );
       } else {
         state.files.push(file);
         state.snapshots.push({ ...file, stats });
@@ -259,9 +272,21 @@ class LoadTools {
     const root = await this.#fs.realpath(this.#paths.getRoot());
     const segments = path.relative(root, directory).split(path.sep).filter(Boolean);
     const state = {
-      root, files: [], snapshots: [], diagnostics: [], omittedDiagnostics: 0,
-      remaining: this.#limits.maxIndexBytes - 1024, visited: 0, stopped: false, truncated: false,
-      extensions: filter ? String(filter).split(",").map((ext) => ext.trim().replace(/^\./, "").toLowerCase()).filter(Boolean) : null,
+      root,
+      files: [],
+      snapshots: [],
+      diagnostics: [],
+      omittedDiagnostics: 0,
+      remaining: this.#limits.maxIndexBytes - 1024,
+      visited: 0,
+      stopped: false,
+      truncated: false,
+      extensions: filter
+        ? String(filter)
+            .split(",")
+            .map((ext) => ext.trim().replace(/^\./, "").toLowerCase())
+            .filter(Boolean)
+        : null,
     };
     let layers = [];
     let current = root;
@@ -282,8 +307,11 @@ class LoadTools {
     if (!excluded) await this.#scan(directory, layers, state, segments.length);
     this.#cachedIndex = state.snapshots;
     return JSON.stringify({
-      total: state.files.length, files: state.files, truncated: state.truncated,
-      diagnostics: state.diagnostics, omittedDiagnostics: state.omittedDiagnostics,
+      total: state.files.length,
+      files: state.files,
+      truncated: state.truncated,
+      diagnostics: state.diagnostics,
+      omittedDiagnostics: state.omittedDiagnostics,
     });
   }
 
@@ -309,10 +337,13 @@ class LoadTools {
   async load(ids) {
     const input = String(ids).trim();
     if (input.length > this.#limits.maxBatchFiles * 32) throw new Error("ID request too large; use a smaller batch.");
-    if (!/^\d+(?:\s*,\s*\d+)*$/.test(input)) throw new Error("No valid IDs provided; use comma-separated nonnegative integers.");
+    if (!/^\d+(?:\s*,\s*\d+)*$/.test(input))
+      throw new Error("No valid IDs provided; use comma-separated nonnegative integers.");
     const requested = input.split(",").map(Number);
-    if (requested.some((id) => !Number.isSafeInteger(id))) throw new Error("No valid IDs provided; ID exceeds integer range.");
-    if (requested.length > this.#limits.maxBatchFiles) throw new Error(`Batch exceeds ${this.#limits.maxBatchFiles} IDs; use a smaller batch.`);
+    if (requested.some((id) => !Number.isSafeInteger(id)))
+      throw new Error("No valid IDs provided; ID exceeds integer range.");
+    if (requested.length > this.#limits.maxBatchFiles)
+      throw new Error(`Batch exceeds ${this.#limits.maxBatchFiles} IDs; use a smaller batch.`);
     const idList = [...new Set(requested)];
     if (!this.#cachedIndex) throw new Error("No index available. Run index() first.");
     const fileMap = new Map(this.#cachedIndex.map((file) => [file.id, file]));
@@ -329,7 +360,12 @@ class LoadTools {
         const content = await this.#readBounded(safePath, FILE_SIZE_LIMIT, file.stats);
         part = this.#part(id, file.path, content.toString("utf8"));
       } catch (error) {
-        part = this.#part(id, file?.path || "File not found", `Error [${error.code || "LOAD_ERROR"}]: ${error.message.slice(0, 512)}`, true);
+        part = this.#part(
+          id,
+          file?.path || "File not found",
+          `Error [${error.code || "LOAD_ERROR"}]: ${error.message.slice(0, 512)}`,
+          true,
+        );
       }
       const bytes = Buffer.byteLength(part) + 1;
       if (bytes > remaining) truncated = true;
@@ -339,7 +375,14 @@ class LoadTools {
       }
     }
     if (truncated) {
-      parts.push(this.#part(-1, "Batch truncated", `Batch byte limit of ${this.#limits.maxBatchBytes} reached. Remaining IDs omitted; request a smaller batch.`, true));
+      parts.push(
+        this.#part(
+          -1,
+          "Batch truncated",
+          `Batch byte limit of ${this.#limits.maxBatchBytes} reached. Remaining IDs omitted; request a smaller batch.`,
+          true,
+        ),
+      );
     }
     return `${parts.join("\n")}\n${BOUNDARY}--\n`;
   }

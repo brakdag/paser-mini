@@ -14,8 +14,21 @@ export default class TurnControl {
    * @param {number} [options.maxDurationMs] - Elapsed scheduling deadline; Infinity disables the limit.
    * @param {() => number} [options.now] - Monotonic clock.
    */
-  constructor(ui, { maxActions = Infinity, maxRequests = Infinity, maxErrors = Infinity, maxDurationMs = Infinity, now = () => performance.now() } = {}) {
-    if ([maxActions, maxRequests, maxErrors, maxDurationMs].some(value => value !== Infinity && (!Number.isSafeInteger(value) || value <= 0))) {
+  constructor(
+    ui,
+    {
+      maxActions = Infinity,
+      maxRequests = Infinity,
+      maxErrors = Infinity,
+      maxDurationMs = Infinity,
+      now = () => performance.now(),
+    } = {},
+  ) {
+    if (
+      [maxActions, maxRequests, maxErrors, maxDurationMs].some(
+        (value) => value !== Infinity && (!Number.isSafeInteger(value) || value <= 0),
+      )
+    ) {
       throw new RangeError("Turn limits must be positive safe integers or Infinity.");
     }
     this.ui = ui;

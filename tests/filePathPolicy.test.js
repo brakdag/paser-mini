@@ -28,7 +28,10 @@ function makeInspector(calls) {
        * Marks the simulated process as terminated.
        * @returns {boolean} Successful termination.
        */
-      child.kill = () => { child.killed = true; return true; };
+      child.kill = () => {
+        child.killed = true;
+        return true;
+      };
       queueMicrotask(() => child.stdout.emit("data", Buffer.from("debug> ")));
       return child;
     },
@@ -62,12 +65,14 @@ describe("file tools share the project path policy", () => {
     const zip = new JSZip();
     zip.file("hello.txt", "hello");
     const archive = await zip.generateAsync({ type: "nodebuffer" });
-    await Promise.all([fixtureDir, externalDir].map(async (dir) => {
-      await fs.writeFile(path.join(dir, "sample.js"), "const value = 42;");
-      await fs.writeFile(path.join(dir, "sample.zip"), archive);
-      await fs.writeFile(path.join(dir, "sample.png"), "image fixture");
-      await fs.mkdir(path.join(dir, "deep"));
-    }));
+    await Promise.all(
+      [fixtureDir, externalDir].map(async (dir) => {
+        await fs.writeFile(path.join(dir, "sample.js"), "const value = 42;");
+        await fs.writeFile(path.join(dir, "sample.zip"), archive);
+        await fs.writeFile(path.join(dir, "sample.png"), "image fixture");
+        await fs.mkdir(path.join(dir, "deep"));
+      }),
+    );
     await fs.symlink(fixtureDir, path.join(fixtureDir, "internal"), "dir");
     await fs.symlink(externalDir, path.join(fixtureDir, "external"), "dir");
     await fs.symlink(path.join(externalDir, "deep"), path.join(fixtureDir, "bridge"), "dir");
@@ -81,26 +86,31 @@ describe("file tools share the project path policy", () => {
 
   const operations = [
     {
-      name: "AST", filename: "sample.js",
+      name: "AST",
+      filename: "sample.js",
       async run(input) {
         const result = JSON.parse(await new AstTools().analyze(input, "Identifier"));
         assert.deepEqual(result.results, [{ type: "Identifier", name: "value" }]);
       },
     },
     {
-      name: "ZIP", filename: "sample.zip",
+      name: "ZIP",
+      filename: "sample.zip",
       async run(input) {
         const result = JSON.parse(await new ZipTools().listContents(input));
         assert.deepEqual(result.files, ["hello.txt"]);
       },
     },
     {
-      name: "image", filename: "sample.png",
+      name: "image",
+      filename: "sample.png",
       async run(input) {
         const calls = [];
         const result = await makeImageTools(calls).seeImage(input);
         assert.deepEqual(result, {
-          mime_type: "image/jpeg", data: Buffer.from("jpeg fixture").toString("base64"), resolution: "20x10",
+          mime_type: "image/jpeg",
+          data: Buffer.from("jpeg fixture").toString("base64"),
+          resolution: "20x10",
         });
         assert.equal(calls.length, 2);
         assert.ok(path.isAbsolute(calls[0].args.at(-2)));
@@ -109,7 +119,8 @@ describe("file tools share the project path policy", () => {
       },
     },
     {
-      name: "inspector", filename: "sample.js",
+      name: "inspector",
+      filename: "sample.js",
       async run(input) {
         const calls = [];
         const inspector = makeInspector(calls);

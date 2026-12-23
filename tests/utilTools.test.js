@@ -11,9 +11,6 @@ describe("utilTools", () => {
   });
 
   it("should throw on invalid JSON", async () => {
-    await assert.rejects(
-      async () => utilTools.validateJson("not json"),
-      /Invalid JSON/,
-    );
+    await assert.rejects(async () => utilTools.validateJson("not json"), /Invalid JSON/);
   });
 });

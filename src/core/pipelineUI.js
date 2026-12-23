@@ -15,7 +15,9 @@ export default class PipelineUI extends TerminalUI {
     this.response = "";
     this.outputError = null;
     /** @param {Error} error - Output failure retained until publication. */
-    this.onOutputError = error => { this.outputError = error; };
+    this.onOutputError = (error) => {
+      this.outputError = error;
+    };
     output.on("error", this.onOutputError);
   }
 
@@ -29,16 +31,24 @@ export default class PipelineUI extends TerminalUI {
   }
 
   /** @param {string} text - Diagnostic. */
-  displayInfo(text) { this.diagnostic.write(`${text}\n`); }
+  displayInfo(text) {
+    this.diagnostic.write(`${text}\n`);
+  }
 
   /** @param {string} text - Diagnostic. */
-  displayError(text) { this.displayInfo(text); }
+  displayError(text) {
+    this.displayInfo(text);
+  }
 
   /** @param {string} text - Diagnostic. */
-  displayRawMessage(text) { this.displayInfo(text); }
+  displayRawMessage(text) {
+    this.displayInfo(text);
+  }
 
   /** @param {string} text - Diagnostic. */
-  displayThought(text) { this.displayInfo(text); }
+  displayThought(text) {
+    this.displayInfo(text);
+  }
 
   /** Pipeline has no monitoring UI. */
   startToolMonitoring() {}
@@ -53,7 +63,7 @@ export default class PipelineUI extends TerminalUI {
   async publish() {
     if (this.outputError) throw this.outputError;
     await new Promise((resolve, reject) => {
-      this.output.write(`${this.response}\n`, error => error ? reject(error) : resolve());
+      this.output.write(`${this.response}\n`, (error) => (error ? reject(error) : resolve()));
     });
     if (this.outputError) throw this.outputError;
   }

@@ -12,7 +12,7 @@ export default function describeError(error, seen = new Set()) {
   seen.add(error);
   const status = "response" in error ? /** @type {{status?: number}} */ (error.response)?.status : undefined;
   const nested = [error.cause, ...(error instanceof AggregateError ? error.errors : [])]
-    .filter(entry => entry !== undefined && !seen.has(entry))
-    .map(entry => `Caused by: ${describeError(entry, seen)}`);
+    .filter((entry) => entry !== undefined && !seen.has(entry))
+    .map((entry) => `Caused by: ${describeError(entry, seen)}`);
   return [`${error.stack || error.message}${status ? ` (HTTP ${status})` : ""}`, ...nested].join("\n");
 }

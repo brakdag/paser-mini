@@ -30,28 +30,19 @@ describe("evalTools", () => {
 
   it("rejects traversal above the root", async () => {
     const evalTools = new EvalTools();
-    await assert.rejects(
-      () => evalTools.executeJS('await BrowserFS.read("../../etc/passwd");'),
-      /SECURITY_ERR/,
-    );
+    await assert.rejects(() => evalTools.executeJS('await BrowserFS.read("../../etc/passwd");'), /SECURITY_ERR/);
   });
 
   it("terminates an await that never settles", async () => {
     const evalTools = new EvalTools();
     const started = Date.now();
-    await assert.rejects(
-      () => evalTools.executeJS("await new Promise(() => {});"),
-      /ASYNC_TIMEOUT/,
-    );
+    await assert.rejects(() => evalTools.executeJS("await new Promise(() => {});"), /ASYNC_TIMEOUT/);
     // The deadline is 5s; the point is that it returns at all.
     assert.ok(Date.now() - started < 15000);
   });
 
   it("bounds synchronously blocking code", async () => {
     const evalTools = new EvalTools();
-    await assert.rejects(
-      () => evalTools.executeJS("while (true) {}"),
-      /timed out|Script execution/i,
-    );
+    await assert.rejects(() => evalTools.executeJS("while (true) {}"), /timed out|Script execution/i);
   });
 });

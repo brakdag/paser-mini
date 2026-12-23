@@ -4,7 +4,7 @@ import { SystemTools } from "../../tools/systemTools.js";
 import reloadPrompt from "./reloadPrompt.js";
 
 /**
- * Handles system-level commands such as clearing the terminal, 
+ * Handles system-level commands such as clearing the terminal,
  * exiting the application, and resetting the session.
  */
 class SystemCommands {
@@ -29,7 +29,6 @@ class SystemCommands {
    */
   static handleExit(chatManager) {
     chatManager.requestExit();
-
   }
 
   /**
@@ -73,7 +72,7 @@ class SystemCommands {
     const stateChangeMsg = targetStatus
       ? "SYSTEM UPDATE: /execute is enabled. The tools `execute`, `eslint` and `inspect` are available and run with user permissions."
       : "SYSTEM UPDATE: /execute is disabled. The tools `execute`, `eslint` and `inspect` are not available.";
-    
+
     chatManager.assistant.injectMessage("server", ui.formatSystemMessage(stateChangeMsg));
     return true;
   }
@@ -111,7 +110,9 @@ class SystemCommands {
     if (limit === 0) {
       ui.displayInfo("Context truncation DISABLED. Provider context limits still apply.");
     } else {
-      ui.displayInfo(`Context truncation ENABLED. Approximate complete-turn budget: ${limit} tokens; active text is shortened if needed, with a minimum for instructions and response reserve.`);
+      ui.displayInfo(
+        `Context truncation ENABLED. Approximate complete-turn budget: ${limit} tokens; active text is shortened if needed, with a minimum for instructions and response reserve.`,
+      );
     }
     return true;
   }
@@ -206,11 +207,8 @@ class SystemCommands {
 
     try {
       ui.displayInfo(`Executing tool: ${data.name}`);
-      const execution = await chatManager.engine.executeToolCall(
-        data.name,
-        data.args,
-      );
-      
+      const execution = await chatManager.engine.executeToolCall(data.name, data.args);
+
       const output = toolResultText(execution.outcome);
       ui.displayMessage(`\n[Tool Output]\n${output}\n`);
       chatManager.assistant.injectMessage("user", [
@@ -258,8 +256,8 @@ class SystemCommands {
     ]);
     await chatManager.processTurn(
       "Explain the result of my ! shell command and guide me through the next step. " +
-      "I am typing the shell commands myself; suggest commands for me to run and wait for me. " +
-      "Do not execute more commands unless I explicitly ask you to.",
+        "I am typing the shell commands myself; suggest commands for me to run and wait for me. " +
+        "Do not execute more commands unless I explicitly ask you to.",
     );
     return true;
   }

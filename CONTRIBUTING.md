@@ -24,7 +24,7 @@ Run the full check:
 npm run check
 ```
 
-It runs lint, the type baseline and the test suite. Behaviour changes need a test.
+It runs the format check (`npm run format` fixes it), lint, the type baseline and the test suite. Behaviour changes need a test.
 
 For the design of the code, see [architecture](docs/ARCHITECTURE.md). For the type-checking baseline, see [type checking](docs/typechecking.md).
 

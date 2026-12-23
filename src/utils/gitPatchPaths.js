@@ -47,8 +47,10 @@ export default function gitPatchPaths(patch) {
   let binary = false;
   patch.split("\n").forEach((line) => {
     if (oldLines > 0 || newLines > 0) {
-      if (line.startsWith(" ")) { oldLines -= 1; newLines -= 1; }
-      else if (line.startsWith("-")) oldLines -= 1;
+      if (line.startsWith(" ")) {
+        oldLines -= 1;
+        newLines -= 1;
+      } else if (line.startsWith("-")) oldLines -= 1;
       else if (line.startsWith("+")) newLines -= 1;
       return;
     }

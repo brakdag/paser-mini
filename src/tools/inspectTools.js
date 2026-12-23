@@ -96,7 +96,7 @@ export default class InspectTools {
     this.#generation += 1;
     const child = this.#inspectProcess;
     this.#inspectProcess = null;
-    this.#waiters.forEach(done => done());
+    this.#waiters.forEach((done) => done());
     this.#buffer = "";
     if (!child) return Promise.resolve();
     /**
@@ -118,7 +118,11 @@ export default class InspectTools {
         return;
       }
       const timer = setTimeout(() => kill("SIGKILL"), 200);
-      child.once("close", () => { clearTimeout(timer); kill("SIGKILL"); resolve(); });
+      child.once("close", () => {
+        clearTimeout(timer);
+        kill("SIGKILL");
+        resolve();
+      });
       child.stdin.destroy();
       kill("SIGTERM");
     });
@@ -156,7 +160,9 @@ export default class InspectTools {
       if (this.#inspectProcess) throw new Error("An inspector session is already active");
       if (generation !== this.#generation) throw new Error("Inspector was closed during startup");
       this.#closing = null;
-      this.#inspectProcess = this.#spawnProcess("node", ["inspect", safePath], { detached: process.platform !== "win32" });
+      this.#inspectProcess = this.#spawnProcess("node", ["inspect", safePath], {
+        detached: process.platform !== "win32",
+      });
       const child = this.#inspectProcess;
 
       /**
@@ -173,14 +179,14 @@ export default class InspectTools {
       child.on("error", (err) => {
         this.#buffer += `Inspector error: ${err.message}`;
         if (this.#inspectProcess === child) this.#inspectProcess = null;
-        this.#waiters.forEach(done => done());
+        this.#waiters.forEach((done) => done());
       });
       child.on("close", () => {
         child.stdout.removeListener("data", dataHandler);
         child.stderr.removeListener("data", dataHandler);
         child.stdin.destroy();
         if (this.#inspectProcess === child) this.#inspectProcess = null;
-        this.#waiters.forEach(done => done());
+        this.#waiters.forEach((done) => done());
       });
 
       const startupOutput = await this.#waitForPrompt();
@@ -191,7 +197,9 @@ export default class InspectTools {
 
       if (c) {
         // Allow the debugger to stabilize in paused state after break-on-start
-        await new Promise((r) => { setTimeout(r, 200); });
+        await new Promise((r) => {
+          setTimeout(r, 200);
+        });
         if (this.#inspectProcess !== child) return "[Process terminated]";
         this.#buffer = "";
         child.stdin.write(`${c}\n`);

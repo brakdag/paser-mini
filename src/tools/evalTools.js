@@ -37,28 +37,68 @@ export default class EvalTools {
     // These trees supply the runtime and private kernel interfaces. A project
     // must not replace them, or be an ancestor exposing the host filesystem.
     const reserved = ["/usr", "/lib", "/lib64", "/runtime", "/proc", "/dev", "/etc"];
-    if ([root, realRoot].some(candidate => candidate === "/" || candidate === "/tmp" || reserved.some(entry => candidate === entry || candidate.startsWith(`${entry}/`)))) {
+    if (
+      [root, realRoot].some(
+        (candidate) =>
+          candidate === "/" ||
+          candidate === "/tmp" ||
+          reserved.some((entry) => candidate === entry || candidate.startsWith(`${entry}/`)),
+      )
+    ) {
       throw new Error("RUN_ROOT: project root overlaps the sandbox runtime");
     }
     const args = [
-      "--unshare-all", "--unshare-user", "--die-with-parent", "--new-session", "--disable-userns",
-      "--cap-drop", "ALL", "--clearenv", "--setenv", "HOME", "/tmp",
-      "--setenv", "PATH", "/usr/bin", "--setenv", "LANG", "C.UTF-8",
-      "--ro-bind", "/usr", "/usr",
+      "--unshare-all",
+      "--unshare-user",
+      "--die-with-parent",
+      "--new-session",
+      "--disable-userns",
+      "--cap-drop",
+      "ALL",
+      "--clearenv",
+      "--setenv",
+      "HOME",
+      "/tmp",
+      "--setenv",
+      "PATH",
+      "/usr/bin",
+      "--setenv",
+      "LANG",
+      "C.UTF-8",
+      "--ro-bind",
+      "/usr",
+      "/usr",
     ];
-    ["/lib", "/lib64"].forEach(entry => {
+    ["/lib", "/lib64"].forEach((entry) => {
       if (fs.existsSync(entry)) args.push("--ro-bind", entry, entry);
     });
     args.push(
-      "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
-      "--bind", root, root, "--chdir", root,
-      "--ro-bind", process.execPath, "/runtime/node",
-      "--ro-bind", path.join(source, "package.json"), "/runtime/package.json",
-      "--ro-bind", path.join(source, "src/tools/evalWorker.js"), "/runtime/tools/evalWorker.js",
-      "--ro-bind", path.join(source, "src/utils/pathValidator.js"), "/runtime/utils/pathValidator.js",
+      "--proc",
+      "/proc",
+      "--dev",
+      "/dev",
+      "--tmpfs",
+      "/tmp",
+      "--bind",
+      root,
+      root,
+      "--chdir",
+      root,
+      "--ro-bind",
+      process.execPath,
+      "/runtime/node",
+      "--ro-bind",
+      path.join(source, "package.json"),
+      "/runtime/package.json",
+      "--ro-bind",
+      path.join(source, "src/tools/evalWorker.js"),
+      "/runtime/tools/evalWorker.js",
+      "--ro-bind",
+      path.join(source, "src/utils/pathValidator.js"),
+      "/runtime/utils/pathValidator.js",
     );
     // Kernel-enforced read-only mounts complement BrowserFS mutation checks.
-    [".git", ".paser-mini", ".codex", ".agents", ".aws"].forEach(name => {
+    [".git", ".paser-mini", ".codex", ".agents", ".aws"].forEach((name) => {
       const entry = path.join(root, name);
       if (fs.existsSync(entry)) {
         const target = fs.realpathSync(entry);
@@ -70,9 +110,19 @@ export default class EvalTools {
       }
     });
     args.push(
-      "/usr/bin/prlimit", "--as=1073741824:1073741824", "--cpu=5:5",
-      "--fsize=16777216:16777216", "--nofile=64:64", "--nproc=256:256", "--core=0:0", "--",
-      "/runtime/node", "--jitless", "--max-old-space-size=64", "--stack-size=512", "/runtime/tools/evalWorker.js",
+      "/usr/bin/prlimit",
+      "--as=1073741824:1073741824",
+      "--cpu=5:5",
+      "--fsize=16777216:16777216",
+      "--nofile=64:64",
+      "--nproc=256:256",
+      "--core=0:0",
+      "--",
+      "/runtime/node",
+      "--jitless",
+      "--max-old-space-size=64",
+      "--stack-size=512",
+      "/runtime/tools/evalWorker.js",
     );
     return args;
   }
@@ -93,7 +143,8 @@ export default class EvalTools {
     const args = this.#arguments();
     return new Promise((resolve, reject) => {
       const child = spawn("/usr/bin/bwrap", args, {
-        env: {}, stdio: ["pipe", "pipe", "pipe"],
+        env: {},
+        stdio: ["pipe", "pipe", "pipe"],
       });
       let failure;
       let stdout = "";
@@ -103,30 +154,38 @@ export default class EvalTools {
        * Stops the namespace supervisor; its death kills the namespace init.
        * @param {Error} error - Reason retained until the pipes close.
        */
-      const stop = error => {
+      const stop = (error) => {
         if (!failure) failure = error;
         child.kill("SIGKILL");
       };
-      const timer = setTimeout(() => stop(new Error(`ASYNC_TIMEOUT: run terminated after ${this.#timeoutMs}ms (script execution timed out)`)), this.#timeoutMs);
-      child.on("error", error => { failure = new Error(`RUN_UNAVAILABLE: ${error.message}`, { cause: error }); });
-      child.stdin.on("error", error => {
+      const timer = setTimeout(
+        () => stop(new Error(`ASYNC_TIMEOUT: run terminated after ${this.#timeoutMs}ms (script execution timed out)`)),
+        this.#timeoutMs,
+      );
+      child.on("error", (error) => {
+        failure = new Error(`RUN_UNAVAILABLE: ${error.message}`, { cause: error });
+      });
+      child.stdin.on("error", (error) => {
         if (!("code" in error) || error.code !== "EPIPE") stop(error);
       });
       child.stdout.setEncoding("utf8");
       child.stderr.setEncoding("utf8");
-      child.stdout.on("data", chunk => {
+      child.stdout.on("data", (chunk) => {
         bytes += Buffer.byteLength(chunk);
         if (bytes > MAX_BYTES) stop(new Error("RUN_OUTPUT: output exceeded 1 MiB; execution terminated"));
         else stdout += chunk.toString();
       });
-      child.stderr.on("data", chunk => {
+      child.stderr.on("data", (chunk) => {
         bytes += Buffer.byteLength(chunk);
         if (bytes > MAX_BYTES) stop(new Error("RUN_OUTPUT: output exceeded 1 MiB; execution terminated"));
         else stderr += chunk.toString();
       });
       child.once("close", (exitCode, signal) => {
         clearTimeout(timer);
-        if (failure) { reject(failure); return; }
+        if (failure) {
+          reject(failure);
+          return;
+        }
         if (exitCode !== 0) {
           reject(new Error(`RUN_FAILED: sandbox exited (${signal || exitCode}): ${stderr.trim()}`));
           return;
@@ -136,7 +195,9 @@ export default class EvalTools {
           if (response.error) throw new Error(response.error);
           if (typeof response.output !== "string") throw new Error("RUN_PROTOCOL: missing result");
           resolve(response.output);
-        } catch (error) { reject(error); }
+        } catch (error) {
+          reject(error);
+        }
       });
       child.stdin.end(JSON.stringify({ code }));
     });

@@ -11,9 +11,9 @@ import { contentBlocks } from "./contentBlocks.js";
  * @returns {string} The normalized role.
  */
 export function normalizeRole(role, userNickname, agentNickname) {
-  if (role === userNickname) return 'user';
-  if (role === agentNickname || role === 'model') return 'assistant';
-  if (role === 'server') return 'user';
+  if (role === userNickname) return "user";
+  if (role === agentNickname || role === "model") return "assistant";
+  if (role === "server") return "user";
   return role;
 }
 
@@ -27,18 +27,21 @@ export function normalizeRole(role, userNickname, agentNickname) {
 export function normalizeContent(content, apiRole, preserveLeadingWhitespace = false) {
   let finalContent = content;
 
-  if (content && typeof content === 'object' && content.mime_type && content.data) {
+  if (content && typeof content === "object" && content.mime_type && content.data) {
     finalContent = [
-      { type: 'text', text: `Image resolution: ${content.resolution || 'unknown'}` },
-      { type: 'image_url', image_url: { url: `data:${content.mime_type};base64,${content.data}` } },
+      { type: "text", text: `Image resolution: ${content.resolution || "unknown"}` },
+      { type: "image_url", image_url: { url: `data:${content.mime_type};base64,${content.data}` } },
     ];
   } else if (Array.isArray(content)) {
-    finalContent = contentBlocks(content).map(block => (block.type === "text" && apiRole === "assistant"
-      ? { ...block, text: block.text.replace(/<thought>[\s\S]*?<\/thought>/gi, "").trim() } : block));
+    finalContent = contentBlocks(content).map((block) =>
+      block.type === "text" && apiRole === "assistant"
+        ? { ...block, text: block.text.replace(/<thought>[\s\S]*?<\/thought>/gi, "").trim() }
+        : block,
+    );
   }
 
-  if (typeof finalContent === 'string' && apiRole === 'assistant') {
-    const cleaned = finalContent.replace(/<thought>[\s\S]*?<\/thought>/gi, '');
+  if (typeof finalContent === "string" && apiRole === "assistant") {
+    const cleaned = finalContent.replace(/<thought>[\s\S]*?<\/thought>/gi, "");
     finalContent = preserveLeadingWhitespace ? cleaned.trimEnd() : cleaned.trim();
   }
 

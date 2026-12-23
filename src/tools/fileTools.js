@@ -235,8 +235,8 @@ class FileTools {
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
     }
-    if (destinationStats && sourceStats.dev === destinationStats.dev &&
-        sourceStats.ino === destinationStats.ino) throw new Error("Cannot concatenate a file into itself");
+    if (destinationStats && sourceStats.dev === destinationStats.dev && sourceStats.ino === destinationStats.ino)
+      throw new Error("Cannot concatenate a file into itself");
     if (sourceStats.size + (destinationStats?.size || 0) > FILE_SIZE_LIMIT) {
       throw new Error("Concatenated file too large");
     }
@@ -268,10 +268,7 @@ class FileTools {
    * @param {string} destination The destination file path.
    */
   async copy(origin, destination) {
-    await fs.copyFile(
-      this.#paths.getSafePath(origin),
-      this.#paths.getSafeMutationPath(destination),
-    );
+    await fs.copyFile(this.#paths.getSafePath(origin), this.#paths.getSafeMutationPath(destination));
   }
 }
 

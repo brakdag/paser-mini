@@ -7,7 +7,18 @@ import ExecutionEngine from "../src/core/executionEngine.js";
 import SmartToolParser from "../src/core/smartParser.js";
 import RepetitionDetector from "../src/core/repetitionDetector.js";
 
-const providers = ["gemini", "nvidia", "cohere", "zai", "groq", "cerebras", "cloudflare", "openrouter", "huggingface", "zenmux"];
+const providers = [
+  "gemini",
+  "nvidia",
+  "cohere",
+  "zai",
+  "groq",
+  "cerebras",
+  "cloudflare",
+  "openrouter",
+  "huggingface",
+  "zenmux",
+];
 
 /**
  * Creates a real adapter with simulated transport and mutable local settings.
@@ -20,8 +31,16 @@ async function fixture(t, provider = "gemini") {
   const settings = { context_window_limit: 0, max_tokens: 64, rpm_limit: 60000000 };
   const information = [];
   const adapter = new Adapter({
-    ui: { displayInfo(message) { information.push(message); } },
-    configManager: { get(key, fallback) { return settings[key] ?? fallback; } },
+    ui: {
+      displayInfo(message) {
+        information.push(message);
+      },
+    },
+    configManager: {
+      get(key, fallback) {
+        return settings[key] ?? fallback;
+      },
+    },
   });
   adapter.updateSystemInstruction("System prompt");
   const payloads = [];
@@ -30,11 +49,14 @@ async function fixture(t, provider = "gemini") {
     candidates: [{ content: { parts: [{ text: "Answer" }] } }],
     message: { content: [{ text: "Answer" }] },
   };
-  t.mock.method(adapter.client, "post", async (_url, payload) => { payloads.push(structuredClone(payload)); return { data }; });
+  t.mock.method(adapter.client, "post", async (_url, payload) => {
+    payloads.push(structuredClone(payload));
+    return { data };
+  });
   return { adapter, settings, payloads, information };
 }
 
-providers.forEach(provider => {
+providers.forEach((provider) => {
   test(`${provider}: truncates oversized current input and continues through transport`, async (t) => {
     const { adapter, settings, payloads, information } = await fixture(t, provider);
     adapter.injectMessage("user", "Earlier question");
@@ -62,14 +84,16 @@ providers.forEach(provider => {
     assert.ok(serialized.includes(current));
     assert.ok(!serialized.includes("OLD_UNIT_"));
     assert.ok(!serialized.includes("contextTurn"));
-    assert.ok(information.some(message => /complete older turns/u.test(message)));
-    assert.equal(adapter.getHistory().filter(message => message.role !== "system").length, 2);
+    assert.ok(information.some((message) => /complete older turns/u.test(message)));
+    assert.equal(adapter.getHistory().filter((message) => message.role !== "system").length, 2);
   });
 
   test(`${provider}: truncates formatting overhead before transport`, async (t) => {
     const { adapter, settings, payloads } = await fixture(t, provider);
     settings.context_window_limit = adapter.getMaxOutputTokens() + 900;
-    t.mock.method(adapter, "formatTextForPayload", (role, text) => role === "system" ? text : "formatting".repeat(3000));
+    t.mock.method(adapter, "formatTextForPayload", (role, text) =>
+      role === "system" ? text : "formatting".repeat(3000),
+    );
     assert.equal(await adapter.sendMessage("Short question"), "Answer");
     assert.equal(payloads.length, 1);
     assert.ok(JSON.stringify(payloads[0]).includes("[Context truncated]"));
@@ -98,10 +122,7 @@ test("truncation preserves structured blocks, pinned instructions and payload sc
 });
 
 test("common normalization measures content, text and all parts and counts system once", () => {
-  const shape = [
-    [{ role: "user", content: "abcdefgh" }],
-    [{ role: "user", text: "abcdefgh" }],
-  ];
+  const shape = [[{ role: "user", content: "abcdefgh" }], [{ role: "user", text: "abcdefgh" }]];
   assert.equal(estimateContextTokens(shape[0], "system", 3.5), estimateContextTokens(shape[1], "system", 3.5));
   const messages = [{ role: "system", content: "system" }, ...shape[0]];
   assert.equal(estimateContextTokens(messages, "system", 3.5), estimateContextTokens(messages, "", 3.5));
@@ -114,7 +135,9 @@ test("common normalization measures content, text and all parts and counts syste
 });
 
 test("media and wire framing carry an explicit estimate, including extra tool schemas", () => {
-  const image = [{ role: "user", parts: [{ text: "Look" }, { inline_data: { mime_type: "image/png", data: "YWJj" } }] }];
+  const image = [
+    { role: "user", parts: [{ text: "Look" }, { inline_data: { mime_type: "image/png", data: "YWJj" } }] },
+  ];
   const text = [{ role: "user", parts: [{ text: "Look" }] }];
   assert.ok(estimateContextTokens(image, "", 3.5) >= estimateContextTokens(text, "", 3.5) + 2048);
   assert.deepEqual(planContext(image, contextSettings(1000, 64, 3.5), ""), image);
@@ -127,7 +150,7 @@ test("impossible local limits preserve instructions and allow a soft minimum", (
   assert.deepEqual(planContext(messages, contextSettings(1000, 64, 3.5), "system".repeat(1000)), messages);
   assert.deepEqual(messages, before);
   assert.equal(contextSettings(100, 64, 3.5).limit, 100);
-  [0, -1, 1.5, Infinity, NaN, "12x", true, null, ""].forEach(value => {
+  [0, -1, 1.5, Infinity, NaN, "12x", true, null, ""].forEach((value) => {
     assert.throws(() => contextSettings(8000, value, 3.5), /CONTEXT_CONFIG/);
   });
   assert.deepEqual(planContext(messages, contextSettings(0, 64, 3.5), "x".repeat(10000)), messages);
@@ -141,7 +164,9 @@ test("an oversized tool result is shortened and the active turn continues", asyn
   t.after(() => adapter.endContextTurn());
   await adapter.sendMessage("Current original question");
   await adapter.sendMessage("Tool result");
-  const current = adapter.getHistory().filter(message => message.contextTurn === adapter.getHistory().at(-1).contextTurn);
+  const current = adapter
+    .getHistory()
+    .filter((message) => message.contextTurn === adapter.getHistory().at(-1).contextTurn);
   assert.equal(current.length, 4);
   const calls = payloads.length;
   assert.equal(await adapter.sendMessage("Huge tool result".repeat(1000)), "Answer");
@@ -150,7 +175,7 @@ test("an oversized tool result is shortened and the active turn continues", asyn
   assert.equal(await adapter.sendMessage("Continue with next tool result"), "Answer");
 });
 
-[{ maxActions: 2 }, { maxRequests: 2 }].forEach(limits => {
+[{ maxActions: 2 }, { maxRequests: 2 }].forEach((limits) => {
   test(`OpenRouter resumes tools after ${JSON.stringify(limits)} with an 80000-token truncated history`, async (t) => {
     const { adapter, settings, payloads, information } = await fixture(t, "openrouter");
     settings.context_window_limit = 80000;
@@ -158,10 +183,16 @@ test("an oversized tool result is shortened and the active turn continues", asyn
     const errors = [];
     const messages = [];
     Object.assign(adapter.ui, {
-      model: { nickname: "agent" }, inputQueue: [],
-      displayError(message) { errors.push(message); },
-      displayChatMessage(_nickname, message) { messages.push(message); },
-      startToolMonitoring() {}, endToolMonitoring() {},
+      model: { nickname: "agent" },
+      inputQueue: [],
+      displayError(message) {
+        errors.push(message);
+      },
+      displayChatMessage(_nickname, message) {
+        messages.push(message);
+      },
+      startToolMonitoring() {},
+      endToolMonitoring() {},
     });
     let calls = 0;
     let resumed = false;
@@ -178,12 +209,19 @@ test("an oversized tool result is shortened and the active turn continues", asyn
       return { data: { choices: [{ message: { content } }] } };
     });
     const parser = new SmartToolParser();
-    const processor = new TurnProcessor(adapter, tools, parser,
-      new ExecutionEngine(tools, parser, adapter.ui), adapter.ui, new RepetitionDetector(), limits);
+    const processor = new TurnProcessor(
+      adapter,
+      tools,
+      parser,
+      new ExecutionEngine(tools, parser, adapter.ui),
+      adapter.ui,
+      new RepetitionDetector(),
+      limits,
+    );
 
     await assert.rejects(processor.process("initial request"), { name: "TurnLimitError" });
     assert.equal(calls, 2);
-    assert.ok(information.some(message => message.includes("target 80000")));
+    assert.ok(information.some((message) => message.includes("target 80000")));
     assert.ok(JSON.stringify(payloads.at(-1)).includes("[Context truncated]"));
     const stoppedTurn = adapter.getHistory().at(-1).contextTurn;
     const previousRequests = payloads.length;
@@ -217,10 +255,13 @@ test("a long active tool turn reports its preserved minimum once without claimin
   }
   await adapter.sendMessage("Latest tool result");
   const { contents, ...extra } = payloads.at(-1);
-  const total = estimateContextTokens(contents, "", adapter.getCharsPerToken(), extra) + adapter.getMaxOutputTokens() + 500;
+  const total =
+    estimateContextTokens(contents, "", adapter.getCharsPerToken(), extra) + adapter.getMaxOutputTokens() + 500;
   assert.ok(total > 30000);
-  assert.ok(information.some(message => message.includes(`~${total} tokens`) && message.includes("above target 30000")));
-  assert.ok(!information.some(message => /shortened|removed 0/u.test(message)));
+  assert.ok(
+    information.some((message) => message.includes(`~${total} tokens`) && message.includes("above target 30000")),
+  );
+  assert.ok(!information.some((message) => /shortened|removed 0/u.test(message)));
   const notices = information.length;
   await adapter.sendMessage("Next tool result");
   assert.equal(information.length, notices);
@@ -239,15 +280,15 @@ test("history and formatted payload trimming share one notice through tool excha
   t.after(() => adapter.endContextTurn());
   await adapter.sendMessage("Huge snapshot ".repeat(2000));
   await adapter.sendMessage("Another snapshot ".repeat(2000));
-  assert.equal(information.filter(message => message.includes("Context estimate:")).length, 1);
-  assert.ok(!information.some(message => /removed 0/u.test(message)));
+  assert.equal(information.filter((message) => message.includes("Context estimate:")).length, 1);
+  assert.ok(!information.some((message) => /removed 0/u.test(message)));
   const payload = structuredClone(payloads.at(-1));
   adapter._validateContextPayload(payload);
   adapter._validateContextPayload(payload);
   assert.equal(information.length, 1);
   settings.context_window_limit = 900;
   await adapter.sendMessage("Changed limit snapshot ".repeat(2000));
-  assert.ok(information.some(message => message.includes("target 900")));
+  assert.ok(information.some((message) => message.includes("target 900")));
 });
 
 test("text already at its preserved minimum is unchanged even above budget", () => {
@@ -262,8 +303,10 @@ test("transport failure still restores history after truncation", async (t) => {
   await adapter.sendMessage("Earlier question".repeat(500));
   settings.context_window_limit = adapter.getMaxOutputTokens() + 900;
   const before = structuredClone(adapter.getHistory());
-  t.mock.method(adapter.client, "post", async () => { throw new Error("Transport failed"); });
-  t.mock.method(adapter.retryHandler, "execute", async operation => operation());
+  t.mock.method(adapter.client, "post", async () => {
+    throw new Error("Transport failed");
+  });
+  t.mock.method(adapter.retryHandler, "execute", async (operation) => operation());
   await assert.rejects(adapter.sendMessage("Huge result".repeat(1000)), /Transport failed/);
   assert.deepEqual(adapter.getHistory(), before);
 });
@@ -293,7 +336,9 @@ test("small budgets are saved without changing history during validation", async
    * @param {string} key - Setting name.
    * @param {number} value - New limit.
    */
-  manager.saveConfig = (key, value) => { saved = [key, value]; };
+  manager.saveConfig = (key, value) => {
+    saved = [key, value];
+  };
   const before = structuredClone(adapter.getHistory());
   manager.setContextWindowLimit(50);
   assert.equal(manager.contextWindowLimit, 50);
@@ -301,7 +346,7 @@ test("small budgets are saved without changing history during validation", async
   assert.deepEqual(adapter.getHistory(), before);
 });
 
-providers.forEach(provider => {
+providers.forEach((provider) => {
   test(`${provider}: tiny budget and large system prompt never block sending`, async (t) => {
     const { adapter, settings, payloads } = await fixture(t, provider);
     const system = "Preserve these instructions. ".repeat(1000).trim();

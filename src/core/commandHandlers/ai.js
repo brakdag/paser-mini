@@ -14,19 +14,27 @@ class AICommands {
   static async handleCustom(chatManager, ui, payload) {
     try {
       const args = parseCommandArguments(payload);
-      if (args.length !== 1) throw new Error('Usage: /custom "endpoint" (set CUSTOM_API_KEY in the environment for authentication)');
+      if (args.length !== 1)
+        throw new Error('Usage: /custom "endpoint" (set CUSTOM_API_KEY in the environment for authentication)');
       const configOverrides = {
-        compatible_base_url: args[0], compatible_api_key_env: null,
+        compatible_base_url: args[0],
+        compatible_api_key_env: null,
       };
       const modelName = chatManager.model.name;
       await chatManager.switchProvider({
-        providerId: "COMPATIBLE", modelName, temp: chatManager.model.temperature, configOverrides,
+        providerId: "COMPATIBLE",
+        modelName,
+        temp: chatManager.model.temperature,
+        configOverrides,
       });
       Object.entries(configOverrides).forEach(([key, value]) => chatManager.saveConfig(key, value));
-      if (chatManager.configManager.get("compatible_api_key") != null) chatManager.saveConfig("compatible_api_key", null);
+      if (chatManager.configManager.get("compatible_api_key") != null)
+        chatManager.saveConfig("compatible_api_key", null);
       chatManager.saveConfig("provider", "COMPATIBLE");
       chatManager.saveConfig("model_name", modelName);
-      ui.displayInfo(`Compatible endpoint configured. Current model: ${modelName}. Use /model "model-id" to change it.`);
+      ui.displayInfo(
+        `Compatible endpoint configured. Current model: ${modelName}. Use /model "model-id" to change it.`,
+      );
     } catch (error) {
       ui.displayError(error.message);
     }
@@ -117,6 +125,5 @@ class AICommands {
     return true;
   }
 }
-
 
 export default AICommands;

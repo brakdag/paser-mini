@@ -10,32 +10,60 @@ import { SystemTools } from "../src/tools/systemTools.js";
  * @returns {Promise<object>} Session fixture.
  */
 async function fixture(options = {}) {
-  const values = { provider: "GEMINI", model_name: "old-model", execute_enabled: true, compatible_base_url: "http://localhost:9999/v1" };
+  const values = {
+    provider: "GEMINI",
+    model_name: "old-model",
+    execute_enabled: true,
+    compatible_base_url: "http://localhost:9999/v1",
+  };
   const saved = [];
   const info = [];
   const errors = [];
   const configManager = {
-    get(key, fallback) { return key in values ? values[key] : fallback; },
-    save(key, value) { values[key] = value; saved.push(key); },
-    setTemporary(key, value) { values[key] = value; },
+    get(key, fallback) {
+      return key in values ? values[key] : fallback;
+    },
+    save(key, value) {
+      values[key] = value;
+      saved.push(key);
+    },
+    setTemporary(key, value) {
+      values[key] = value;
+    },
   };
   const ui = {
     inputQueue: [],
-    setBashEnabled(active) { this.bashEnabled = active; },
+    setBashEnabled(active) {
+      this.bashEnabled = active;
+    },
     setCommandHandler() {},
     startToolMonitoring() {},
     endToolMonitoring() {},
-    setRenderingMode(mode) { this.renderingMode = mode; },
+    setRenderingMode(mode) {
+      this.renderingMode = mode;
+    },
     setIdentities() {},
-    displayInfo(message) { info.push(message); },
-    displayError(message) { errors.push(message); },
+    displayInfo(message) {
+      info.push(message);
+    },
+    displayError(message) {
+      errors.push(message);
+    },
   };
   const contexts = {};
   const system = new SystemTools();
   const holders = {
     systemTools: system,
-    memoryTools: { setMemoryContext(manager) { contexts.memory = manager; } },
-    utilTools: { setIdentityContext(model) { contexts.model = model; } },
+    memoryTools: {
+      setMemoryContext(manager) {
+        contexts.memory = manager;
+      },
+    },
+    utilTools: {
+      setIdentityContext(model) {
+        contexts.model = model;
+      },
+    },
   };
   const providerManager = new ProviderManager();
   const create = providerManager.createAdapter.bind(providerManager);
@@ -44,7 +72,7 @@ async function fixture(options = {}) {
    * @param {object} params - Adapter options.
    * @returns {Promise<object>} Offline adapter.
    */
-  providerManager.createAdapter = async params => {
+  providerManager.createAdapter = async (params) => {
     const adapter = await create(params);
     if (adapter.client) {
       /**
@@ -56,8 +84,15 @@ async function fixture(options = {}) {
     return adapter;
   };
   const manager = await createSession({
-    ui, configManager, providerManager, systemInstruction: "Session prompt", tools: {},
-    async resolveTool(name) { return holders[name]; }, ...options,
+    ui,
+    configManager,
+    providerManager,
+    systemInstruction: "Session prompt",
+    tools: {},
+    async resolveTool(name) {
+      return holders[name];
+    },
+    ...options,
   });
   await manager.initializeSession();
   return { manager, values, saved, info, errors, contexts, system };
@@ -105,7 +140,7 @@ new ProviderManager().getProviders().forEach(({ id, defaultModel }) => {
   });
 });
 
-["creation", "start", "budget"].forEach(stage => {
+["creation", "start", "budget"].forEach((stage) => {
   test(`failed ${stage} preserves the old session and allows a retry`, async (t) => {
     const h = await fixture();
     const { manager } = h;
@@ -115,20 +150,28 @@ new ProviderManager().getProviders().forEach(({ id, defaultModel }) => {
     const model = structuredClone(manager.model);
     const create = manager.providerManager.createAdapter.bind(manager.providerManager);
     const failure = new Error(`Failed ${stage}`);
-    const stub = t.mock.method(manager.providerManager, "createAdapter", async params => {
+    const stub = t.mock.method(manager.providerManager, "createAdapter", async (params) => {
       if (stage === "creation") throw failure;
       const candidate = await create(params);
       if (stage === "start") {
         /** Simulates asynchronous adapter initialization failure. */
-        candidate.startChat = async () => { candidate.model.nickname = "Broken identity"; throw failure; };
+        candidate.startChat = async () => {
+          candidate.model.nickname = "Broken identity";
+          throw failure;
+        };
       }
       if (stage === "budget") {
         /** Rejects a candidate whose context policy cannot be applied. */
-        candidate.checkContextLimit = () => { throw failure; };
+        candidate.checkContextLimit = () => {
+          throw failure;
+        };
       }
       return candidate;
     });
-    await assert.rejects(manager.switchProvider({ providerId: "OPENROUTER", modelName: "new-model", temp: 0.3 }), failure);
+    await assert.rejects(
+      manager.switchProvider({ providerId: "OPENROUTER", modelName: "new-model", temp: 0.3 }),
+      failure,
+    );
     assert.equal(manager.assistant, old);
     assert.equal(manager.turnProcessor.api.assistant, old);
     assert.deepEqual(manager.model, model);
@@ -146,7 +189,12 @@ test("pure session can enable tools and later disable them with matching catalog
   const h = await fixture({ pureMode: true });
   assert.deepEqual(h.contexts, {});
   let calls = 0;
-  const tools = { read() { calls += 1; return "Contents"; } };
+  const tools = {
+    read() {
+      calls += 1;
+      return "Contents";
+    },
+  };
   await h.manager.updateSystemContext("Tools prompt", tools, false);
   assert.equal(h.contexts.memory, h.manager);
   assert.equal(h.manager.engine.tools, tools);
@@ -196,7 +244,10 @@ test("overlapping switches and turns cannot modify a pending reconfiguration", a
   const { manager } = await fixture();
   const create = manager.providerManager.createAdapter.bind(manager.providerManager);
   const { promise: gate, resolve: release } = Promise.withResolvers();
-  t.mock.method(manager.providerManager, "createAdapter", async params => { await gate; return create(params); });
+  t.mock.method(manager.providerManager, "createAdapter", async (params) => {
+    await gate;
+    return create(params);
+  });
   const change = { providerId: "OPENROUTER", modelName: "new", temp: 0.3 };
   const pending = manager.switchProvider(change);
   await assert.rejects(manager.switchProvider(change), /reconfiguration/);
@@ -211,14 +262,18 @@ test("overlapping switches and turns cannot modify a pending reconfiguration", a
 test("failed /models leaves model, config and transport usable", async (t) => {
   const h = await fixture();
   const old = h.manager.assistant;
-  const start = t.mock.method(h.manager.providerManager, "createAdapter", async () => { throw new Error("No connection"); });
+  const start = t.mock.method(h.manager.providerManager, "createAdapter", async () => {
+    throw new Error("No connection");
+  });
   await h.manager.commandHandler.handle("/models failed-model 0.5");
   assert.equal(h.manager.assistant, old);
   assert.equal(h.manager.model.name, "old-model");
   assert.equal(h.values.model_name, "old-model");
   assert.deepEqual(h.saved, []);
   assert.match(h.errors.at(-1), /No connection/);
-  t.mock.method(old.client, "post", async () => ({ data: { candidates: [{ content: { parts: [{ text: "Still usable" }] } }] } }));
+  t.mock.method(old.client, "post", async () => ({
+    data: { candidates: [{ content: { parts: [{ text: "Still usable" }] } }] },
+  }));
   assert.equal(await old.sendMessage("Hello"), "Still usable");
   start.mock.restore();
   await assert.rejects(h.manager.setTemperature(Number.NaN), /finite temperature/);
@@ -226,10 +281,13 @@ test("failed /models leaves model, config and transport usable", async (t) => {
 
 test("failed tool resolution leaves pure session usable and can be retried", async () => {
   let fail = true;
-  const h = await fixture({ pureMode: true, async resolveTool() {
-    if (fail) throw new Error("Cannot load tools");
-    return { setContext() {}, setMemoryContext() {}, setIdentityContext() {} };
-  } });
+  const h = await fixture({
+    pureMode: true,
+    async resolveTool() {
+      if (fail) throw new Error("Cannot load tools");
+      return { setContext() {}, setMemoryContext() {}, setIdentityContext() {} };
+    },
+  });
   await assert.rejects(h.manager.updateSystemContext("Tools", {}, false), /Cannot load tools/);
   assert.equal(h.manager.pureMode, true);
   assert.equal(h.manager.systemInstruction, "Session prompt");
@@ -308,28 +366,28 @@ test("/custom and /model configure authenticated transport, preserve exact IDs a
   assert.deepEqual(h.errors, []);
 });
 
-test("/custom ignores and clears legacy plaintext credentials when CUSTOM_API_KEY is absent", async t => {
+test("/custom ignores and clears legacy plaintext credentials when CUSTOM_API_KEY is absent", async (t) => {
   customKey(t, undefined);
   const h = await fixture();
   h.values.compatible_api_key = "legacy-secret";
-  await h.manager.commandHandler.handle('/connect compatible');
+  await h.manager.commandHandler.handle("/connect compatible");
   assert.equal(h.manager.assistant.client.defaults.headers.Authorization, undefined);
-  await h.manager.commandHandler.handle('/custom http://localhost:9000/v1');
+  await h.manager.commandHandler.handle("/custom http://localhost:9000/v1");
   assert.equal(h.values.compatible_api_key, null);
   assert.equal(h.manager.assistant.client.defaults.headers.Authorization, undefined);
   assert.doesNotMatch(JSON.stringify([h.values, h.info, h.errors]), /legacy-secret/);
   assert.deepEqual(h.errors, []);
 });
 
-test("/custom treats an empty environment key as unauthenticated and rejects multiline keys", async t => {
+test("/custom treats an empty environment key as unauthenticated and rejects multiline keys", async (t) => {
   customKey(t, "");
   const h = await fixture();
-  await h.manager.commandHandler.handle('/custom http://localhost:9000/v1');
+  await h.manager.commandHandler.handle("/custom http://localhost:9000/v1");
   assert.equal(h.manager.assistant.client.defaults.headers.Authorization, undefined);
   const previous = h.manager.assistant;
   const values = structuredClone(h.values);
   process.env.CUSTOM_API_KEY = "secret\nkey";
-  await h.manager.commandHandler.handle('/custom http://localhost:8000/v1');
+  await h.manager.commandHandler.handle("/custom http://localhost:8000/v1");
   assert.equal(h.manager.assistant, previous);
   assert.deepEqual(h.values, values);
   assert.deepEqual(h.errors, ["Compatible API key must be a single-line string"]);
@@ -341,13 +399,22 @@ test("invalid custom or model arguments leave session and saved configuration in
   const values = structuredClone(h.values);
   const saved = [...h.saved];
   const commands = [
-    "/custom", '/custom "http://localhost/v1" "key" extra',
-    '/custom "http://localhost/v1" "secret"', '/custom "http://localhost/v1" ""',
-    '/custom "http://localhost/v1', '/custom "http://localhost/v1"oops',
-    '/custom "not-a-url" "secret"', '/custom "https://user:secret@localhost/v1"',
-    '/custom "http://localhost/v1?token=secret"', '/custom "file:///tmp/secret"',
+    "/custom",
+    '/custom "http://localhost/v1" "key" extra',
+    '/custom "http://localhost/v1" "secret"',
+    '/custom "http://localhost/v1" ""',
+    '/custom "http://localhost/v1',
+    '/custom "http://localhost/v1"oops',
+    '/custom "not-a-url" "secret"',
+    '/custom "https://user:secret@localhost/v1"',
+    '/custom "http://localhost/v1?token=secret"',
+    '/custom "file:///tmp/secret"',
     '/custom "http://localhost/v1" "secret\\nkey"',
-    "/model", '/model ""', '/model "   "', '/model "unterminated', "/model a b",
+    "/model",
+    '/model ""',
+    '/model "   "',
+    '/model "unterminated',
+    "/model a b",
   ];
   for (let index = 0; index < commands.length; index += 1) {
     assert.equal(await h.manager.commandHandler.handle(commands[index]), true);
@@ -364,7 +431,9 @@ test("failed /custom and /model switches preserve the previous configuration", a
   const old = h.manager.assistant;
   const values = structuredClone(h.values);
   const saved = [...h.saved];
-  t.mock.method(h.manager.providerManager, "createAdapter", async () => { throw new Error("Cannot initialize adapter"); });
+  t.mock.method(h.manager.providerManager, "createAdapter", async () => {
+    throw new Error("Cannot initialize adapter");
+  });
   await h.manager.commandHandler.handle('/custom "http://localhost:8000/v1"');
   await h.manager.commandHandler.handle('/model "new-model"');
   assert.equal(h.manager.assistant, old);
@@ -382,7 +451,9 @@ test("custom and exact model changes respect instance mode and model interruptio
   assert.deepEqual(h.saved, []);
   let cancellations = 0;
   /** Records requests to interrupt the active turn. */
-  h.manager.turnProcessor.cancelPendingTurn = () => { cancellations += 1; };
+  h.manager.turnProcessor.cancelPendingTurn = () => {
+    cancellations += 1;
+  };
   assert.equal(h.manager.commandHandler.interruptForModelChange('/model "new"'), true);
   assert.equal(h.manager.commandHandler.interruptForModelChange("/models"), true);
   assert.equal(h.manager.commandHandler.interruptForModelChange("/modelExtra"), false);

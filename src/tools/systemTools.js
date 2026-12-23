@@ -87,22 +87,33 @@ export class SystemTools {
       const safePath = PathValidator.getSafePath(targetPath);
       let args;
       if ((await fs.stat(safePath)).isDirectory()) {
-        const configs = await Promise.all(["tsconfig.json", "jsconfig.json"].map(async (name) => {
-          const candidate = path.join(safePath, name);
-          try {
-            await fs.access(candidate);
-            return PathValidator.getSafePath(candidate);
-          } catch (error) {
-            if (error.code === "ENOENT") return null;
-            throw error;
-          }
-        }));
+        const configs = await Promise.all(
+          ["tsconfig.json", "jsconfig.json"].map(async (name) => {
+            const candidate = path.join(safePath, name);
+            try {
+              await fs.access(candidate);
+              return PathValidator.getSafePath(candidate);
+            } catch (error) {
+              if (error.code === "ENOENT") return null;
+              throw error;
+            }
+          }),
+        );
         const config = configs.find(Boolean);
         if (!config) throw new Error("Directory must contain tsconfig.json or jsconfig.json.");
         args = ["--project", config];
       } else {
-        args = ["--allowJs", "--checkJs", "--skipLibCheck", "--target", "esnext",
-          "--module", "nodenext", "--esModuleInterop", safePath];
+        args = [
+          "--allowJs",
+          "--checkJs",
+          "--skipLibCheck",
+          "--target",
+          "esnext",
+          "--module",
+          "nodenext",
+          "--esModuleInterop",
+          safePath,
+        ];
       }
       const { stdout } = await this.#runTool("typescript", "bin/tsc", ["--noEmit", "--pretty", "false", ...args]);
       return stdout.trim() === "" ? "No type or syntax errors found." : stdout;
@@ -122,9 +133,7 @@ export class SystemTools {
     try {
       const safePath = PathValidator.getSafePath(targetPath);
       const { stdout } = await this.#runTool("eslint", "bin/eslint.js", [safePath, "--no-color"]);
-      return !stdout || stdout.trim() === "[]"
-        ? "No linting issues found."
-        : stdout;
+      return !stdout || stdout.trim() === "[]" ? "No linting issues found." : stdout;
     } catch (e) {
       if (e.code === 1 && !e.killed && !e.signal && e.stdout) return e.stdout;
       throw new Error(`Linting error: ${e.message}`);
@@ -143,7 +152,9 @@ export class SystemTools {
     const outputDir = (typeof options === "object" ? options?.outputDir : null) || outputDirFallback;
 
     if (!targetPath || !outputDir) {
-      throw new Error(`Missing required arguments for generateDocs. targetPath: ${targetPath}, outputDir: ${outputDir}`);
+      throw new Error(
+        `Missing required arguments for generateDocs. targetPath: ${targetPath}, outputDir: ${outputDir}`,
+      );
     }
 
     const safeTargetPath = PathValidator.getSafePath(targetPath);
@@ -179,16 +190,20 @@ export class SystemTools {
         timeout: EXEC_TIMEOUT_MS,
         env: { ...process.env },
       };
-      const { stdout, stderr } = loginShell && process.platform !== "win32"
-        ? await this.#execFilePromise(process.env.SHELL || "/bin/sh", ["-lc", command], options)
-        : await this.#execPromise(command, options);
+      const { stdout, stderr } =
+        loginShell && process.platform !== "win32"
+          ? await this.#execFilePromise(process.env.SHELL || "/bin/sh", ["-lc", command], options)
+          : await this.#execPromise(command, options);
       return [stdout, stderr].filter(Boolean).join("\n") || "Command executed successfully (no output).";
     } catch (e) {
       return {
         isError: true,
         content: [{ type: "text", text: `Bash error: ${e.message}\n${e.stdout || ""}\n${e.stderr || ""}` }],
-        exitCode: e.code ?? null, signal: e.signal ?? null,
-        timedOut: e.killed === true && e.code == null, stdout: e.stdout || "", stderr: e.stderr || "",
+        exitCode: e.code ?? null,
+        signal: e.signal ?? null,
+        timedOut: e.killed === true && e.code == null,
+        stdout: e.stdout || "",
+        stderr: e.stderr || "",
       };
     }
   }

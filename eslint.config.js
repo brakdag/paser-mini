@@ -50,14 +50,17 @@ export default [
       "import-x/no-extraneous-dependencies": "error",
       "jsdoc/require-param-description": "error",
       "jsdoc/require-returns-description": "error",
-      "jsdoc/require-jsdoc": ["error", {
-        "require": {
-          "MethodDefinition": true,
-          "ClassDeclaration": true,
-          "FunctionDeclaration": true,
-          "ArrowFunctionExpression": true
-        }
-      }],
+      "jsdoc/require-jsdoc": [
+        "error",
+        {
+          require: {
+            MethodDefinition: true,
+            ClassDeclaration: true,
+            FunctionDeclaration: true,
+            ArrowFunctionExpression: true,
+          },
+        },
+      ],
     },
   },
   ...limits,

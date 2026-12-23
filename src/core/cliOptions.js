@@ -13,23 +13,11 @@ export default function parseCliOptions(argv = process.argv) {
     .description("Minimalist Autonomous Agent (JS Port)")
     .option("--pipeline", "Read stdin as one document, write the reply and exit")
     .option("-m, --message <message>", "Initial message to send")
-    .option(
-      "-si, --system-instruction <instruction>",
-      "Custom system instructions",
-    )
-    .option(
-      "-isi, --inject-system-instruction <instruction>",
-      "Inject instruction at the start of system prompt",
-    )
-    .option(
-      "-fsi, --file-system-instruction <path>",
-      "Path to file for system instruction injection",
-    )
+    .option("-si, --system-instruction <instruction>", "Custom system instructions")
+    .option("-isi, --inject-system-instruction <instruction>", "Inject instruction at the start of system prompt")
+    .option("-fsi, --file-system-instruction <path>", "Path to file for system instruction injection")
     .option("-nsi, --no-system-instruction", "Pure chat without system instructions, tools or MCP startup")
-    .option(
-      "--github-mode",
-      "Run in GitHub mode: process issues with #ai-assistance",
-    )
+    .option("--github-mode", "Run in GitHub mode: process issues with #ai-assistance")
     .parse(argv);
 
   const options = program.opts();

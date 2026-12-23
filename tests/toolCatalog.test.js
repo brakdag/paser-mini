@@ -11,10 +11,26 @@ import FileTools from "../src/tools/fileTools.js";
 import { SystemTools } from "../src/tools/systemTools.js";
 
 const values = {
-  path: "fixture.txt", filePath: "fixture.bin", filepath: "fixture.txt", file_path: "fixture.json",
-  action: "inspect", offset: 0, length: 8, end: 8, endianness: "BE", outputFile: "out.bin",
-  pattern: "01 02", hexString: "01 02", type: "UInt16", issue_number: 1, crop: [0, 0, 1, 1],
-  limit: 10, tail: 5, headers: "{}", url: "example.test", value: { hello: [1, true] },
+  path: "fixture.txt",
+  filePath: "fixture.bin",
+  filepath: "fixture.txt",
+  file_path: "fixture.json",
+  action: "inspect",
+  offset: 0,
+  length: 8,
+  end: 8,
+  endianness: "BE",
+  outputFile: "out.bin",
+  pattern: "01 02",
+  hexString: "01 02",
+  type: "UInt16",
+  issue_number: 1,
+  crop: [0, 0, 1, 1],
+  limit: 10,
+  tail: 5,
+  headers: "{}",
+  url: "example.test",
+  value: { hello: [1, true] },
 };
 
 /**
@@ -69,7 +85,10 @@ describe("shared tool catalog contracts", () => {
       if (definition.moduleKey) {
         const module = await import(`../src/tools/${definition.moduleKey}.js`);
         const implementations = Object.values(module).filter((value) => typeof value === "function");
-        assert.ok(implementations.some((implementation) => typeof implementation.prototype?.[definition.method] === "function"), name);
+        assert.ok(
+          implementations.some((implementation) => typeof implementation.prototype?.[definition.method] === "function"),
+          name,
+        );
       }
     }
   });
@@ -98,9 +117,9 @@ describe("shared tool catalog contracts", () => {
     const directory = await fs.mkdtemp(path.join(process.cwd(), "tests", "tmp-catalog-"));
     const fileTools = new FileTools();
     const binaryTools = new BinaryTools();
-    const { parser, engine } = pipeline(createTools(async (moduleKey) => (
-      moduleKey === "fileTools" ? fileTools : binaryTools
-    )));
+    const { parser, engine } = pipeline(
+      createTools(async (moduleKey) => (moduleKey === "fileTools" ? fileTools : binaryTools)),
+    );
     try {
       const source = path.join(directory, "source.txt");
       const destination = path.join(directory, "destination.txt");

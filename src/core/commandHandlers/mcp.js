@@ -86,9 +86,7 @@ class McpCommands {
     serverNames.forEach((name, i) => {
       const server = config.mcpServers[name];
       const status = server.enabled === false ? "[OFF]" : "[ON]";
-      const connectionInfo = server.type === "http"
-        ? server.url
-        : `${server.command} ${(server.args || []).join(" ")}`;
+      const connectionInfo = server.type === "http" ? server.url : `${server.command} ${(server.args || []).join(" ")}`;
       ui.displayMessage(`[${i + 1}] ${status} ${name} (${connectionInfo})`);
     });
     ui.displayInfo("-------------------");
@@ -131,7 +129,9 @@ class McpCommands {
       await reloadPrompt(chatManager);
 
       if (desiredState && !mcpManager.clients.has(targetServer)) {
-        ui.displayError(`MCP server '${targetServer}' is enabled but not connected: ${mcpManager.errors.get(targetServer) || "unknown error"}`);
+        ui.displayError(
+          `MCP server '${targetServer}' is enabled but not connected: ${mcpManager.errors.get(targetServer) || "unknown error"}`,
+        );
       } else {
         ui.displayInfo(`MCP server '${targetServer}' is now ${desiredState ? "ENABLED" : "DISABLED"}.`);
       }

@@ -9,8 +9,13 @@ import TOOL_DEFINITIONS from "../src/infrastructure/toolDefinitions.js";
 const cases = [
   { name: "restore", legacy: { filepath: "old.txt" }, canonical: { path: "old.txt" }, call: 'restore("old.txt")' },
   { name: "zip", legacy: { filePath: "a.zip" }, canonical: { path: "a.zip" }, call: 'zip("a.zip")' },
-  { name: "bin", legacy: { action: "inspect", filePath: "a.bin" }, canonical: { action: "inspect", path: "a.bin" }, call: 'bin("inspect","a.bin")' },
-  ...["structure", "node", "arrange", "update"].map(name => ({
+  {
+    name: "bin",
+    legacy: { action: "inspect", filePath: "a.bin" },
+    canonical: { action: "inspect", path: "a.bin" },
+    call: 'bin("inspect","a.bin")',
+  },
+  ...["structure", "node", "arrange", "update"].map((name) => ({
     name,
     legacy: { file_path: "a.json", path: "items", ...(name === "update" ? { value: 7 } : {}) },
     canonical: { filePath: "a.json", nodePath: "items", ...(name === "update" ? { value: 7 } : {}) },
@@ -29,10 +34,15 @@ cases.forEach(({ name, legacy, canonical, call }) => {
     assert.deepEqual(parser.parseCall(call), { data: { name, args: canonical }, error: null });
     const invocations = [];
     const tools = createTools(async () => ({
-      [TOOL_DEFINITIONS[name].method](...args) { invocations.push(args); return "ok"; },
+      [TOOL_DEFINITIONS[name].method](...args) {
+        invocations.push(args);
+        return "ok";
+      },
     }));
     const engine = new ExecutionEngine(tools, parser, {
-      bashEnabled: false, startToolMonitoring() {}, endToolMonitoring() {},
+      bashEnabled: false,
+      startToolMonitoring() {},
+      endToolMonitoring() {},
     });
     assert.equal((await engine.executeToolCall(name, legacy)).success, true);
     assert.equal((await engine.executeToolCall(name, canonical)).success, true);
@@ -60,7 +70,7 @@ test("conflicting destinations and unknown fields are rejected before tool execu
 
 test("generated catalog advertises canonical path names and accurate execution limits", () => {
   const prompt = generateSystemInstruction(["restore", "zip", "bin", "node", "token", "run"]);
-  ["restore(path)", "zip(path)", "bin(action,path,", "node(filePath,nodePath)"].forEach(signature => {
+  ["restore(path)", "zip(path)", "bin(action,path,", "node(filePath,nodePath)"].forEach((signature) => {
     assert.ok(prompt.includes(signature), signature);
   });
   assert.match(prompt, /Estimated token usage/);

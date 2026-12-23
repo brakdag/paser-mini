@@ -51,7 +51,11 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
     this.client = axios.create({
       baseURL,
       timeout: REQUEST_TIMEOUT_MS,
-      headers: { ...(this.apiKey ? { Authorization: `Bearer ${this.apiKey}` } : {}), "Content-Type": "application/json", ...headers },
+      headers: {
+        ...(this.apiKey ? { Authorization: `Bearer ${this.apiKey}` } : {}),
+        "Content-Type": "application/json",
+        ...headers,
+      },
     });
     this.retryHandler = new RetryHandler();
     // Some providers answer HTTP 200 without content while a model is degraded.
@@ -89,7 +93,9 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
     this.lastPayload = payload;
     await this._applyRateLimit(signal);
     return this.retryHandler.execute(() => this.#attempt(payload, signal), {
-      signal, budget, recoverableErrors: this.recoverableErrors,
+      signal,
+      budget,
+      recoverableErrors: this.recoverableErrors,
       /**
        * Reports one retry without logging conversation contents.
        * @param {number} attempt - Attempt number.
@@ -112,7 +118,9 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
    */
   async #attempt(payload, signal) {
     try {
-      const text = this.normalizeResponseText(await requestChatText(this, payload, { signal, finishReasons: this.finishReasons }));
+      const text = this.normalizeResponseText(
+        await requestChatText(this, payload, { signal, finishReasons: this.finishReasons }),
+      );
       if (!text) throw new Error(`Empty response from ${this.label}`);
       this.injectMessage("assistant", text);
       return text;
@@ -131,7 +139,8 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
     return {
       model: this.currentModel,
       messages: this.getHistory().map(({ role, content, timestamp }) => ({
-        role, content: this.formatTextForPayload(role, content, timestamp),
+        role,
+        content: this.formatTextForPayload(role, content, timestamp),
       })),
       temperature: this.temperature,
       max_tokens: this.getMaxOutputTokens(),
@@ -203,7 +212,9 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
       return await this._fetchModels();
     } catch (error) {
       logger.error(`[${this.constructor.name}] Error fetching models: ${error.message}`);
-      this.ui?.displayInfo?.(`Could not fetch ${this.label} models (${error.message}).${this.fallbackModels.length ? " Using fallback list." : ""}`);
+      this.ui?.displayInfo?.(
+        `Could not fetch ${this.label} models (${error.message}).${this.fallbackModels.length ? " Using fallback list." : ""}`,
+      );
       return [...this.fallbackModels];
     }
   }

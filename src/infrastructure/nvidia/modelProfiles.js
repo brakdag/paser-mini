@@ -11,13 +11,18 @@ const DEFAULT_PROFILE = { maxTokens: 4096, charsPerToken: 3.5, extras: {} };
 
 /** @type {ModelProfile} Models documenting enable_thinking; reasoning also consumes output tokens. */
 const THINKING_PROFILE = {
-  maxTokens: 8192, charsPerToken: 3.5, extras: { chat_template_kwargs: { enable_thinking: true } },
+  maxTokens: 8192,
+  charsPerToken: 3.5,
+  extras: { chat_template_kwargs: { enable_thinking: true } },
 };
 
 /** @type {Array<[RegExp, ModelProfile]>} First match wins. */
 const PROFILES = [
   [/^minimaxai\//i, { maxTokens: 8192, charsPerToken: 3, extras: {} }],
-  [/^(z-ai\/glm-|poolside\/laguna-|qwen\/qwen4-|nvidia\/nemotron-3-ultra-|nvidia\/nemotron-3\.5-lightning-)/i, THINKING_PROFILE],
+  [
+    /^(z-ai\/glm-|poolside\/laguna-|qwen\/qwen4-|nvidia\/nemotron-3-ultra-|nvidia\/nemotron-3\.5-lightning-)/i,
+    THINKING_PROFILE,
+  ],
 ];
 
 /**

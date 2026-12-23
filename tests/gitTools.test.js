@@ -70,10 +70,7 @@ index 0000000..f7db191
   });
 
   it("should reject an invalid patch", async () => {
-    await assert.rejects(
-      () => gitTools.applyPatch({ patch: "not a patch at all" }),
-      /Patch application failed/,
-    );
+    await assert.rejects(() => gitTools.applyPatch({ patch: "not a patch at all" }), /Patch application failed/);
   });
 
   it("should refuse a missing patch", async () => {
@@ -110,11 +107,7 @@ index 0000000..f7db191
 
   it("should terminate an unresponsive executable when the timeout expires", async () => {
     const scriptPath = path.join(repoDir, "unresponsive-process.mjs");
-    await fs.writeFile(
-      scriptPath,
-      "process.stdin.resume();\nsetInterval(() => {}, 1000);\n",
-      "utf8",
-    );
+    await fs.writeFile(scriptPath, "process.stdin.resume();\nsetInterval(() => {}, 1000);\n", "utf8");
     const timeoutTools = new GitTools({
       cwd: repoDir,
       timeoutMs: 100,

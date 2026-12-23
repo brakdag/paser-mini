@@ -27,7 +27,11 @@ async function fixture(t) {
   await fs.writeFile(path.join(root, ".codex", "config"), "keep\n");
   await fs.writeFile(path.join(outside, "secret.txt"), "outside\n");
   await execFileAsync("git", ["add", "source.txt", ".codex/config"], { cwd: root });
-  await execFileAsync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "initial"], { cwd: root });
+  await execFileAsync(
+    "git",
+    ["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "initial"],
+    { cwd: root },
+  );
   return { root, outside, tools: new GitTools({ cwd: root }) };
 }
 
@@ -55,8 +59,10 @@ describe("Git paths obey the project policy", () => {
     await fs.symlink(".codex", path.join(root, "alias"), "dir");
     await fs.symlink(outside, path.join(root, "escape"), "dir");
     const cases = [
-      [".codex/config", /protected metadata/], ["alias/config", /protected metadata/],
-      ["../outside/secret.txt", /outside of project root/], ["escape/secret.txt", /outside of project root/],
+      [".codex/config", /protected metadata/],
+      ["alias/config", /protected metadata/],
+      ["../outside/secret.txt", /outside of project root/],
+      ["escape/secret.txt", /outside of project root/],
       [".", /project root/],
     ];
     for (let i = 0; i < cases.length; i += 1) {
@@ -142,10 +148,13 @@ old mode 100644
 new mode 100755
 `);
     await fs.access(path.join(root, "renamed.txt"), constants.X_OK);
-    await assert.rejects(tools.applyPatch(`diff --git a/.codex/config b/.codex/config
+    await assert.rejects(
+      tools.applyPatch(`diff --git a/.codex/config b/.codex/config
 old mode 100644
 new mode 100755
-`), /protected metadata/);
+`),
+      /protected metadata/,
+    );
   });
 
   it("maps repository patch paths to a project started in a subdirectory", async (t) => {
@@ -193,7 +202,10 @@ new mode 100755
       assert.deepEqual(await new GitTools().getTrackedFiles(), [".codex/config", "source.txt"]);
       writeSync(1, "stable-git-root\\n");
     `;
-    const { stdout } = await execFileAsync(process.execPath, ["--input-type=module", "-e", script], { cwd: root, timeout: 5000 });
+    const { stdout } = await execFileAsync(process.execPath, ["--input-type=module", "-e", script], {
+      cwd: root,
+      timeout: 5000,
+    });
     assert.equal(stdout.trim(), "stable-git-root");
   });
 });

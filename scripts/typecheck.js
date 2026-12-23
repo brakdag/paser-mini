@@ -14,7 +14,12 @@ export function collectDiagnostics(root) {
   if (config.error) throw new Error(ts.flattenDiagnosticMessageText(config.error.messageText, "\n"));
   const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, root);
   const program = ts.createProgram(parsed.fileNames, parsed.options);
-  const fatal = [...parsed.errors, ...program.getOptionsDiagnostics(), ...program.getGlobalDiagnostics(), ...program.getSyntacticDiagnostics()];
+  const fatal = [
+    ...parsed.errors,
+    ...program.getOptionsDiagnostics(),
+    ...program.getGlobalDiagnostics(),
+    ...program.getSyntacticDiagnostics(),
+  ];
   if (fatal.length) throw new Error(ts.formatDiagnostics(fatal, ts.createCompilerHost(parsed.options)));
   const diagnostics = program.getSemanticDiagnostics();
   const groups = new Map();
@@ -26,7 +31,9 @@ export function collectDiagnostics(root) {
       throw new Error(`${file}: TS${diagnostic.code}: ${message}`);
     }
     const entry = {
-      file, code: diagnostic.code, message,
+      file,
+      code: diagnostic.code,
+      message,
       source: diagnostic.file.text.slice(diagnostic.start, diagnostic.start + diagnostic.length),
     };
     const key = JSON.stringify(entry);
@@ -34,7 +41,7 @@ export function collectDiagnostics(root) {
     if (existing) existing.count += 1;
     else groups.set(key, { ...entry, count: 1 });
   });
-  return [...groups.keys()].sort().map(key => groups.get(key));
+  return [...groups.keys()].sort().map((key) => groups.get(key));
 }
 
 /**
@@ -44,11 +51,11 @@ export function collectDiagnostics(root) {
  * @returns {{added: object[], removed: object[]}} Changes requiring review.
  */
 export function compareBaseline(actual, expected) {
-  const actualKeys = new Set(actual.map(entry => JSON.stringify(entry)));
-  const expectedKeys = new Set(expected.map(entry => JSON.stringify(entry)));
+  const actualKeys = new Set(actual.map((entry) => JSON.stringify(entry)));
+  const expectedKeys = new Set(expected.map((entry) => JSON.stringify(entry)));
   return {
-    added: actual.filter(entry => !expectedKeys.has(JSON.stringify(entry))),
-    removed: expected.filter(entry => !actualKeys.has(JSON.stringify(entry))),
+    added: actual.filter((entry) => !expectedKeys.has(JSON.stringify(entry))),
+    removed: expected.filter((entry) => !actualKeys.has(JSON.stringify(entry))),
   };
 }
 
@@ -57,7 +64,8 @@ export function compareBaseline(actual, expected) {
  */
 function main() {
   const args = process.argv.slice(2);
-  if (args.length > 1 || args.some(arg => arg !== "--write-baseline")) throw new Error("Usage: node scripts/typecheck.js [--write-baseline]");
+  if (args.length > 1 || args.some((arg) => arg !== "--write-baseline"))
+    throw new Error("Usage: node scripts/typecheck.js [--write-baseline]");
   const root = fileURLToPath(new URL("../", import.meta.url)).replace(/\/$/u, "");
   const baselinePath = path.join(root, "typecheck-baseline.json");
   const diagnostics = collectDiagnostics(root);
@@ -67,14 +75,19 @@ function main() {
     return;
   }
   const baseline = JSON.parse(fs.readFileSync(baselinePath, "utf8"));
-  if (baseline.typescript !== ts.version) throw new Error("TypeScript version changed; review the baseline with the new compiler.");
+  if (baseline.typescript !== ts.version)
+    throw new Error("TypeScript version changed; review the baseline with the new compiler.");
   const { added, removed } = compareBaseline(diagnostics, baseline.diagnostics);
   if (added.length || removed.length) {
-    added.forEach(entry => console.error(`NEW ${entry.file} TS${entry.code} (${entry.count}): ${entry.message}`));
-    removed.forEach(entry => console.error(`RESOLVED/CHANGED ${entry.file} TS${entry.code} (${entry.count}): ${entry.message}`));
+    added.forEach((entry) => console.error(`NEW ${entry.file} TS${entry.code} (${entry.count}): ${entry.message}`));
+    removed.forEach((entry) =>
+      console.error(`RESOLVED/CHANGED ${entry.file} TS${entry.code} (${entry.count}): ${entry.message}`),
+    );
     process.exitCode = 1;
   } else {
-    console.log(`Types: no new diagnostics; ${diagnostics.reduce((sum, entry) => sum + entry.count, 0)} reviewed existing diagnostics. See docs/typechecking.md.`);
+    console.log(
+      `Types: no new diagnostics; ${diagnostics.reduce((sum, entry) => sum + entry.count, 0)} reviewed existing diagnostics. See docs/typechecking.md.`,
+    );
   }
 }
 

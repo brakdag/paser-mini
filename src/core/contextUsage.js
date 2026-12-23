@@ -13,9 +13,13 @@ const DEFAULT_PROTOCOL_OVERHEAD = 500;
  */
 export default function describeContextUsage(assistant, systemInstruction, sessionLimit) {
   const usage = assistant.getContextUsage?.();
-  const count = usage?.input ?? estimateContextTokens(
-    assistant.getHistory?.() ?? [], systemInstruction || "", assistant.getCharsPerToken?.() ?? DEFAULT_CHARS_PER_TOKEN,
-  );
+  const count =
+    usage?.input ??
+    estimateContextTokens(
+      assistant.getHistory?.() ?? [],
+      systemInstruction || "",
+      assistant.getCharsPerToken?.() ?? DEFAULT_CHARS_PER_TOKEN,
+    );
   const limit = usage?.limit ?? sessionLimit;
   if (!limit) return `~${count} input tokens (local limit disabled)`;
   const reserved = (usage?.output ?? DEFAULT_OUTPUT_RESERVE) + (usage?.overhead ?? DEFAULT_PROTOCOL_OVERHEAD);

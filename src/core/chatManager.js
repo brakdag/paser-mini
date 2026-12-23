@@ -14,7 +14,7 @@ import { prepareAssistant, replaceHistory, startWithDeadline } from "./assistant
 
 /**
  * ChatManager orchestrates the interaction between the user, the AI assistant,
- * and the tool execution engine. It manages the conversation lifecycle, 
+ * and the tool execution engine. It manages the conversation lifecycle,
  * configuration, and turn processing.
  */
 class ChatManager {
@@ -31,7 +31,17 @@ class ChatManager {
    * @param {boolean} [params.instanceMode] - Whether this is a sub-instance of the agent.
    * @param {Pick<ConfigManager, "get"|"save"|"setTemporary">|null} [params.configManager] - Optional injected configuration manager.
    */
-  constructor({ assistant, tools, systemInstruction, pureMode = false, ui, user, model, instanceMode = false, configManager = null }) {
+  constructor({
+    assistant,
+    tools,
+    systemInstruction,
+    pureMode = false,
+    ui,
+    user,
+    model,
+    instanceMode = false,
+    configManager = null,
+  }) {
     this.assistant = assistant;
     this.tools = tools;
     this.systemInstruction = systemInstruction;
@@ -55,14 +65,9 @@ class ChatManager {
 
     this.ui.setBashEnabled(this.configManager.get("execute_enabled", false) === true);
     this.currentChannel = "#main";
-    
+
     this.parser = new SmartToolParser();
-    this.engine = new ExecutionEngine(
-      this.tools,
-      this.parser,
-      this.ui,
-      { pureMode: this.pureMode },
-    );
+    this.engine = new ExecutionEngine(this.tools, this.parser, this.ui, { pureMode: this.pureMode });
     this.commandHandler = new CommandHandler(this, this.ui);
     this.ui.setCommandHandler(this.commandHandler);
     this.repetitionDetector = new RepetitionDetector();
@@ -298,12 +303,14 @@ class ChatManager {
    */
   async initializeSession() {
     if (this.stopRequested) throw new Error("Session is closed");
-    if (this._turnInProgress || this._reconfiguring || this._initialization) throw new Error("Session initialization or a turn is in progress");
+    if (this._turnInProgress || this._reconfiguring || this._initialization)
+      throw new Error("Session initialization or a turn is in progress");
     this._initialization = new AbortController();
     try {
       this.assistant.setIdentities(this.user, this.model);
       await startWithDeadline(
-        signal => this.assistant.startChat(this.model.name, this.systemInstruction, this.model.temperature, { signal }),
+        (signal) =>
+          this.assistant.startChat(this.model.name, this.systemInstruction, this.model.temperature, { signal }),
         this._initialization,
       );
     } finally {
@@ -379,7 +386,11 @@ class ChatManager {
       return false;
     }
     const previous = this._lastTurn;
-    if (!previous || previous.assistant !== this.assistant || !isDeepStrictEqual(previous.after, this.assistant.getHistory())) {
+    if (
+      !previous ||
+      previous.assistant !== this.assistant ||
+      !isDeepStrictEqual(previous.after, this.assistant.getHistory())
+    ) {
       this.ui.displayError("No unchanged tracked turn to rewrite. Send a new message first.");
       return false;
     }

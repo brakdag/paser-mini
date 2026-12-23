@@ -24,11 +24,13 @@ function variablesFor(id) {
  * @param {string[]} names - Variables to delete.
  */
 function withoutEnv(t, names) {
-  names.forEach(name => {
+  names.forEach((name) => {
     const previous = process.env[name];
     // Already removed by this test: a second hook would delete the restored value.
     if (previous === undefined) return;
-    t.after(() => { process.env[name] = previous; });
+    t.after(() => {
+      process.env[name] = previous;
+    });
     delete process.env[name];
   });
 }
@@ -41,8 +43,20 @@ function withoutEnv(t, names) {
 function adapterFixture(values = {}) {
   const info = [];
   const errors = [];
-  const ui = { displayInfo(message) { info.push(message); }, displayError(message) { errors.push(message); } };
-  const configManager = { get(key, fallback) { return key in values ? values[key] : fallback; }, save() {} };
+  const ui = {
+    displayInfo(message) {
+      info.push(message);
+    },
+    displayError(message) {
+      errors.push(message);
+    },
+  };
+  const configManager = {
+    get(key, fallback) {
+      return key in values ? values[key] : fallback;
+    },
+    save() {},
+  };
   return { ui, configManager, info, errors };
 }
 
@@ -54,7 +68,7 @@ function adapterFixture(values = {}) {
 function countRequests(adapter) {
   let count = 0;
   const { client } = adapter;
-  ["get", "post", "put", "request"].forEach(method => {
+  ["get", "post", "put", "request"].forEach((method) => {
     if (typeof client?.[method] === "function") {
       /**
        * Records a dispatch attempt and fails it.
@@ -76,7 +90,7 @@ providers.forEach(({ id }) => {
    * Checks one provider with its credentials removed.
    * @param {import("node:test").TestContext} t - Test context.
    */
-  test(`${id}: missing credentials fail locally before any request`, async t => {
+  test(`${id}: missing credentials fail locally before any request`, async (t) => {
     withoutEnv(t, variablesFor(id));
     const fixture = adapterFixture();
     const adapter = await new ProviderManager().createAdapter({ providerId: id, ...fixture });
@@ -84,9 +98,12 @@ providers.forEach(({ id }) => {
     const requests = countRequests(adapter);
     const history = structuredClone(adapter.getHistory());
 
-    const error = await adapter.sendMessage("hello").catch(failure => failure);
+    const error = await adapter.sendMessage("hello").catch((failure) => failure);
     assert.equal(error.name, "MissingCredentialError");
-    assert.equal(error.message, `Missing credentials: ${EXPECTED[id] ?? `${id}_API_KEY`}. Set it in the environment or in .env and restart.`);
+    assert.equal(
+      error.message,
+      `Missing credentials: ${EXPECTED[id] ?? `${id}_API_KEY`}. Set it in the environment or in .env and restart.`,
+    );
     assert.equal(requests(), 0);
     assert.deepEqual(adapter.getHistory(), history);
   });
@@ -95,7 +112,7 @@ providers.forEach(({ id }) => {
    * Checks availability and model listing with credentials removed.
    * @param {import("node:test").TestContext} t - Test context.
    */
-  test(`${id}: availability checks and model listing do not reach the provider`, async t => {
+  test(`${id}: availability checks and model listing do not reach the provider`, async (t) => {
     withoutEnv(t, variablesFor(id));
     const fixture = adapterFixture();
     const adapter = await new ProviderManager().createAdapter({ providerId: id, ...fixture });
@@ -112,7 +129,7 @@ providers.forEach(({ id }) => {
  * Checks the account variable alone.
  * @param {import("node:test").TestContext} t - Test context.
  */
-test("CLOUDFLARE names the account variable when only the account is missing", async t => {
+test("CLOUDFLARE names the account variable when only the account is missing", async (t) => {
   withoutEnv(t, ["CLOUDFLARE_ACCOUNT_ID"]);
   const adapter = await new ProviderManager().createAdapter({ providerId: "CLOUDFLARE", ...adapterFixture() });
   assert.deepEqual(adapter.missingCredentials, ["CLOUDFLARE_ACCOUNT_ID"]);
@@ -120,7 +137,11 @@ test("CLOUDFLARE names the account variable when only the account is missing", a
 });
 
 test("COMPATIBLE without a key sends no Authorization header and still works", async () => {
-  const configValues = { compatible_base_url: "http://localhost:9999/v1", model_name: "local-model", streaming_enabled: false };
+  const configValues = {
+    compatible_base_url: "http://localhost:9999/v1",
+    model_name: "local-model",
+    streaming_enabled: false,
+  };
   const { ui, configManager } = adapterFixture(configValues);
   const adapter = await new ProviderManager().createAdapter({ providerId: "COMPATIBLE", ui, configManager });
   assert.deepEqual(adapter.missingCredentials, []);
@@ -146,22 +167,41 @@ test("COMPATIBLE without a key sends no Authorization header and still works", a
  * Checks that a rejected switch keeps the active assistant.
  * @param {import("node:test").TestContext} t - Test context.
  */
-test("switching to a provider without credentials keeps the previous assistant", async t => {
+test("switching to a provider without credentials keeps the previous assistant", async (t) => {
   withoutEnv(t, variablesFor("GROQ"));
-  const values = { provider: "GEMINI", model_name: "old-model", execute_enabled: true, compatible_base_url: "http://localhost:9999/v1" };
+  const values = {
+    provider: "GEMINI",
+    model_name: "old-model",
+    execute_enabled: true,
+    compatible_base_url: "http://localhost:9999/v1",
+  };
   const info = [];
   const errors = [];
   const configManager = {
-    get(key, fallback) { return key in values ? values[key] : fallback; },
-    save(key, value) { values[key] = value; },
-    setTemporary(key, value) { values[key] = value; },
+    get(key, fallback) {
+      return key in values ? values[key] : fallback;
+    },
+    save(key, value) {
+      values[key] = value;
+    },
+    setTemporary(key, value) {
+      values[key] = value;
+    },
   };
   const ui = {
     inputQueue: [],
-    setBashEnabled() {}, setCommandHandler() {}, startToolMonitoring() {}, endToolMonitoring() {},
-    setRenderingMode() {}, setIdentities() {},
-    displayInfo(message) { info.push(message); },
-    displayError(message) { errors.push(message); },
+    setBashEnabled() {},
+    setCommandHandler() {},
+    startToolMonitoring() {},
+    endToolMonitoring() {},
+    setRenderingMode() {},
+    setIdentities() {},
+    displayInfo(message) {
+      info.push(message);
+    },
+    displayError(message) {
+      errors.push(message);
+    },
   };
   const system = new SystemTools();
   const holders = {
@@ -170,16 +210,22 @@ test("switching to a provider without credentials keeps the previous assistant",
     utilTools: { setIdentityContext() {} },
   };
   const manager = await createSession({
-    ui, configManager, providerManager: new ProviderManager(), systemInstruction: "Session prompt", tools: {},
-    async resolveTool(name) { return holders[name]; },
+    ui,
+    configManager,
+    providerManager: new ProviderManager(),
+    systemInstruction: "Session prompt",
+    tools: {},
+    async resolveTool(name) {
+      return holders[name];
+    },
   });
   await manager.initializeSession();
   const previous = manager.assistant;
 
-  await assert.rejects(
-    manager.switchProvider({ providerId: "GROQ", modelName: "llama-test", temp: 0.2 }),
-    { name: "MissingCredentialError", message: /GROQ_API_KEY/ },
-  );
+  await assert.rejects(manager.switchProvider({ providerId: "GROQ", modelName: "llama-test", temp: 0.2 }), {
+    name: "MissingCredentialError",
+    message: /GROQ_API_KEY/,
+  });
   assert.equal(manager.assistant, previous);
   assert.equal(previous.providerId, "GEMINI");
 });

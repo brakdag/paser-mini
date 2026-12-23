@@ -1,1 +1,2 @@
-const x = 10; export default x;
+const x = 10;
+export default x;

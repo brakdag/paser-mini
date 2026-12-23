@@ -14,9 +14,7 @@ class FavoriteCommands {
 
     if (parts.length === 1) {
       if (favorites.length === 0) {
-        ui.displayInfo(
-          "No favorite models saved. Use /fav+ to add the current one.",
-        );
+        ui.displayInfo("No favorite models saved. Use /fav+ to add the current one.");
         return true;
       }
 
@@ -31,9 +29,7 @@ class FavoriteCommands {
       const temp = chatManager.model.temperature;
       const newFav = { provider, model, temp };
 
-      if (
-        !favorites.some((f) => f.model === model && f.provider === provider)
-      ) {
+      if (!favorites.some((f) => f.model === model && f.provider === provider)) {
         favorites.push(newFav);
         chatManager.configManager.save("favorites", favorites);
         ui.displayInfo(`Added to favorites: ${provider} | ${model}`);
@@ -69,9 +65,7 @@ class FavoriteCommands {
         chatManager.saveConfig("model_name", fav.model);
         chatManager.saveConfig("default_temperature", fav.temp);
 
-        ui.displayInfo(
-          `Loaded favorite ${idx}: ${providerName} | ${fav.model} | Temp: ${fav.temp}`,
-        );
+        ui.displayInfo(`Loaded favorite ${idx}: ${providerName} | ${fav.model} | Temp: ${fav.temp}`);
       } else {
         ui.displayError("Favorite index not found.");
       }
@@ -81,6 +75,5 @@ class FavoriteCommands {
     return true;
   }
 }
-
 
 export default FavoriteCommands;

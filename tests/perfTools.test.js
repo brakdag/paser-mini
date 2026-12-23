@@ -36,9 +36,6 @@ describe("perfTools", () => {
 
   it("should throw on missing path", async () => {
     const perfTools = new PerfTools();
-    await assert.rejects(
-      async () => perfTools.snapshot(),
-      /'path' parameter is required/,
-    );
+    await assert.rejects(async () => perfTools.snapshot(), /'path' parameter is required/);
   });
 });

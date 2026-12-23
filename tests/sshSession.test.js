@@ -20,7 +20,7 @@ function localShell(t) {
   return { session, calls };
 }
 
-test("SSH keeps shell directory, variables and failure status across commands", { timeout: 15000 }, async t => {
+test("SSH keeps shell directory, variables and failure status across commands", { timeout: 15000 }, async (t) => {
   const { session, calls } = localShell(t);
   const connected = await session.connect("user@home", () => {});
   assert.equal(connected.code, 0);
@@ -42,11 +42,11 @@ test("SSH keeps shell directory, variables and failure status across commands", 
   assert.equal((await session.run("printf recovered", () => {})).code, 0);
 });
 
-test("SSH supports interactive prompts and direct terminal replies", { timeout: 15000 }, async t => {
+test("SSH supports interactive prompts and direct terminal replies", { timeout: 15000 }, async (t) => {
   const { session } = localShell(t);
   await session.connect("home", () => {});
   let replied = false;
-  const result = await session.run('printf "Reply: "; read answer; printf "Received %s\\n" "$answer"', text => {
+  const result = await session.run('printf "Reply: "; read answer; printf "Received %s\\n" "$answer"', (text) => {
     if (!replied && text.includes("Reply:")) {
       replied = true;
       session.write("interactive answer\r");
@@ -57,22 +57,25 @@ test("SSH supports interactive prompts and direct terminal replies", { timeout: 
   assert.equal(result.output.match(/interactive answer/g).length, 1, "terminal input must not echo into history");
 });
 
-test("Ctrl+] terminates an active command and disconnect is idempotent", { timeout: 15000 }, async t => {
+test("Ctrl+] terminates an active command and disconnect is idempotent", { timeout: 15000 }, async (t) => {
   const { session } = localShell(t);
   await session.connect("home", () => {});
-  const result = session.run('printf "waiting"; read answer', text => {
+  const result = session.run('printf "waiting"; read answer', (text) => {
     if (text.includes("waiting")) setImmediate(() => session.write("\x1d"));
   });
   assert.match((await result).error, /disconnected by user/);
   assert.equal(session.terminal, null);
   session.disconnect();
-  await assert.rejects(session.run("pwd", () => {}), /No SSH session/);
+  await assert.rejects(
+    session.run("pwd", () => {}),
+    /No SSH session/,
+  );
 });
 
-test("Ctrl+C interrupts the remote command and restores a usable shell", { timeout: 15000 }, async t => {
+test("Ctrl+C interrupts the remote command and restores a usable shell", { timeout: 15000 }, async (t) => {
   const { session } = localShell(t);
   await session.connect("home", () => {});
-  const result = await session.run('printf "waiting"; sleep 30', text => {
+  const result = await session.run('printf "waiting"; sleep 30', (text) => {
     if (text.includes("waiting")) setTimeout(() => session.write("\x03"), 100);
   });
   assert.notEqual(result.code, 0);
@@ -80,7 +83,7 @@ test("Ctrl+C interrupts the remote command and restores a usable shell", { timeo
   assert.match(next.output, /recovered/);
 });
 
-test("SSH reports remote exit and can reconnect", { timeout: 15000 }, async t => {
+test("SSH reports remote exit and can reconnect", { timeout: 15000 }, async (t) => {
   const { session } = localShell(t);
   await session.connect("home", () => {});
   const result = await session.run("printf goodbye; exit 7", () => {});
@@ -88,14 +91,26 @@ test("SSH reports remote exit and can reconnect", { timeout: 15000 }, async t =>
   assert.match(result.error, /exit 7/);
   assert.equal(session.terminal, null);
   assert.equal((await session.connect("other-host", () => {})).code, 0);
-  await assert.rejects(session.connect("third-host", () => {}), /Already connected/);
+  await assert.rejects(
+    session.connect("third-host", () => {}),
+    /Already connected/,
+  );
 });
 
 test("SSH rejects option and shell injection in destinations", async () => {
-  const session = new SshSession({ spawn() { throw new Error("Must not spawn"); } });
-  await Promise.all(["-oProxyCommand=oops", "home;touch /tmp/oops", "home id", "user@host\nls", ""].map(
-    target => assert.rejects(session.connect(target, () => {}), /Usage/),
-  ));
+  const session = new SshSession({
+    spawn() {
+      throw new Error("Must not spawn");
+    },
+  });
+  await Promise.all(
+    ["-oProxyCommand=oops", "home;touch /tmp/oops", "home id", "user@host\nls", ""].map((target) =>
+      assert.rejects(
+        session.connect(target, () => {}),
+        /Usage/,
+      ),
+    ),
+  );
 });
 
 test("SSH parses split completion markers and bounds captured output", async () => {
@@ -106,7 +121,9 @@ test("SSH parses split completion markers and bounds captured output", async () 
    * @param {string} text - Visible terminal output.
    * @returns {void} Output recorded.
    */
-  session.output = text => { visible += text; };
+  session.output = (text) => {
+    visible += text;
+  };
   const result = session.wait("token");
   session.receive("123456789\x1e");
   session.receive("tok");
@@ -126,7 +143,7 @@ test("SSH connection deadline releases a pending handshake", async () => {
   assert.equal(session.pending, null);
 });
 
-test("terminal handoff keeps raw replies out of readline and restores chat input", { timeout: 15000 }, async t => {
+test("terminal handoff keeps raw replies out of readline and restores chat input", { timeout: 15000 }, async (t) => {
   const moduleUrl = new URL("../src/core/TerminalInput.js", import.meta.url).href;
   const program = `
     import { TerminalInput } from ${JSON.stringify(moduleUrl)};
@@ -147,14 +164,26 @@ test("terminal handoff keeps raw replies out of readline and restores chat input
     input.close();
   `;
   const terminal = spawnPty(process.execPath, ["--input-type=module", "-e", program], {
-    name: "xterm", cols: 80, rows: 24, cwd: process.cwd(), env: { ...process.env },
+    name: "xterm",
+    cols: 80,
+    rows: 24,
+    cwd: process.cwd(),
+    env: { ...process.env },
   });
-  t.after(() => { try { terminal.kill(); } catch { /* Already exited. */ } });
+  t.after(() => {
+    try {
+      terminal.kill();
+    } catch {
+      /* Already exited. */
+    }
+  });
   let output = "";
   let replied = false;
   let chatted = false;
-  const closed = new Promise(resolve => { terminal.onExit(resolve); });
-  terminal.onData(data => {
+  const closed = new Promise((resolve) => {
+    terminal.onExit(resolve);
+  });
+  terminal.onData((data) => {
     output += data;
     if (!replied && output.includes("SSH_READY")) {
       replied = true;

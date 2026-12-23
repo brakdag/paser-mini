@@ -93,13 +93,7 @@ class ProviderManager {
    * @returns {Promise<object>} The instantiated adapter instance.
    * @throws {Error} If the providerId is not supported.
    */
-  async createAdapter({
-    providerId,
-    ui,
-    configManager,
-    userNickname = "user",
-    agentNickname = "assistant",
-  }) {
+  async createAdapter({ providerId, ui, configManager, userNickname = "user", agentNickname = "assistant" }) {
     const provider = this.providers[providerId];
     if (!provider) {
       throw new Error(`Unsupported provider: ${providerId}`);

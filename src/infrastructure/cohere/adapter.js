@@ -47,7 +47,7 @@ class CohereAdapter extends BaseAdapter {
       baseURL: BASE_URL,
       timeout: 600000,
       headers: {
-        ...(this.apiKey ? { "Authorization": `Bearer ${this.apiKey}` } : {}),
+        ...(this.apiKey ? { Authorization: `Bearer ${this.apiKey}` } : {}),
         "Content-Type": "application/json",
       },
     });
@@ -63,7 +63,9 @@ class CohereAdapter extends BaseAdapter {
     this.currentModel = modelName || this.currentModel;
     this.systemInstruction = systemInstruction;
     this.temperature = temperature;
-    logger.info(`[CohereAdapter] startChat received systemInstruction. Length: ${systemInstruction?.length || 0} chars`);
+    logger.info(
+      `[CohereAdapter] startChat received systemInstruction. Length: ${systemInstruction?.length || 0} chars`,
+    );
   }
 
   /**
@@ -88,33 +90,41 @@ class CohereAdapter extends BaseAdapter {
     await this._applyRateLimit(signal);
 
     try {
-      return await this.retryHandler.execute(async () => {
-        try {
-          this.lastPayload = payload;
-          logger.info(`[CohereAdapter] Requesting: ${this.client.defaults.baseURL}/chat`);
+      return await this.retryHandler.execute(
+        async () => {
+          try {
+            this.lastPayload = payload;
+            logger.info(`[CohereAdapter] Requesting: ${this.client.defaults.baseURL}/chat`);
 
-          const response = await this.client.post("/chat", payload, { signal });
-          signal?.throwIfAborted();
-          return this._handleResponse(response);
-        } catch (error) {
-          throw this._handleApiError(error, payload);
-        }
-      }, {
-        signal, budget,
-        recoverableErrors: this.recoverableErrors,
-        /**
-         * Handles retry attempts by logging and displaying information.
-         * @param {number} attempt - The current retry attempt number.
-         * @param {Error} error - The error that triggered the retry.
-         * @param {string} formattedDelay - The formatted delay string for display.
-         */
-        onRetry: (attempt, error, formattedDelay) => {
-          logger.warn(`[CohereAdapter] Retrying in ${formattedDelay}... (${attempt}/${this.retryHandler.maxRetries}) due to: ${error.message}`);
-          if (this.ui && this.ui.displayInfo) {
-            this.ui.displayInfo(`Retrying Cohere in ${formattedDelay}... (${attempt}/${this.retryHandler.maxRetries}) | Error: ${error.message}`);
+            const response = await this.client.post("/chat", payload, { signal });
+            signal?.throwIfAborted();
+            return this._handleResponse(response);
+          } catch (error) {
+            throw this._handleApiError(error, payload);
           }
-        }
-      });
+        },
+        {
+          signal,
+          budget,
+          recoverableErrors: this.recoverableErrors,
+          /**
+           * Handles retry attempts by logging and displaying information.
+           * @param {number} attempt - The current retry attempt number.
+           * @param {Error} error - The error that triggered the retry.
+           * @param {string} formattedDelay - The formatted delay string for display.
+           */
+          onRetry: (attempt, error, formattedDelay) => {
+            logger.warn(
+              `[CohereAdapter] Retrying in ${formattedDelay}... (${attempt}/${this.retryHandler.maxRetries}) due to: ${error.message}`,
+            );
+            if (this.ui && this.ui.displayInfo) {
+              this.ui.displayInfo(
+                `Retrying Cohere in ${formattedDelay}... (${attempt}/${this.retryHandler.maxRetries}) | Error: ${error.message}`,
+              );
+            }
+          },
+        },
+      );
     } catch (error) {
       if (this.history.length === historyLengthBefore) {
         this.popLastMessage();
@@ -137,33 +147,36 @@ class CohereAdapter extends BaseAdapter {
         .replace("the uppercase schwa symbol", `the marker ${WIRE_MARKER}`)
         .replaceAll(SCHWA, WIRE_MARKER);
       messages.push({
-        role: 'system',
-        content: cleanInstruction
+        role: "system",
+        content: cleanInstruction,
       });
     }
 
     const mappedHistory = this.history
-      .filter(msg => msg.content && String(msg.content).trim())
-      .map(msg => ({
-        role: msg.role === 'assistant' ? 'assistant' : 'user',
-        content: String(this.formatTextForPayload(msg.role, msg.content, msg.timestamp)).replaceAll(SCHWA, WIRE_MARKER)
+      .filter((msg) => msg.content && String(msg.content).trim())
+      .map((msg) => ({
+        role: msg.role === "assistant" ? "assistant" : "user",
+        content: String(this.formatTextForPayload(msg.role, msg.content, msg.timestamp)).replaceAll(SCHWA, WIRE_MARKER),
       }));
 
-    const { sanitizedHistory } = mappedHistory.reduce((acc, msg) => {
-      if (msg.role === acc.expectedRole) {
-        acc.sanitizedHistory.push(msg);
-        acc.expectedRole = acc.expectedRole === 'user' ? 'assistant' : 'user';
-      } else {
-        const lastMsg = acc.sanitizedHistory[acc.sanitizedHistory.length - 1];
-        if (lastMsg) {
-          lastMsg.content += `\n${msg.content}`;
-        } else {
+    const { sanitizedHistory } = mappedHistory.reduce(
+      (acc, msg) => {
+        if (msg.role === acc.expectedRole) {
           acc.sanitizedHistory.push(msg);
-          acc.expectedRole = 'user';
+          acc.expectedRole = acc.expectedRole === "user" ? "assistant" : "user";
+        } else {
+          const lastMsg = acc.sanitizedHistory[acc.sanitizedHistory.length - 1];
+          if (lastMsg) {
+            lastMsg.content += `\n${msg.content}`;
+          } else {
+            acc.sanitizedHistory.push(msg);
+            acc.expectedRole = "user";
+          }
         }
-      }
-      return acc;
-    }, { sanitizedHistory: [], expectedRole: 'user' });
+        return acc;
+      },
+      { sanitizedHistory: [], expectedRole: "user" },
+    );
 
     const finalMessages = [...messages, ...sanitizedHistory];
 
@@ -185,28 +198,30 @@ class CohereAdapter extends BaseAdapter {
    */
   _handleResponse(response) {
     const message = response.data?.message;
-    let textContent = '';
-    let toolCallText = '';
-    
+    let textContent = "";
+    let toolCallText = "";
+
     if (Array.isArray(message?.content) && message?.content.length > 0) {
-      textContent = message.content.map(part => part.text || '').join('\n');
+      textContent = message.content.map((part) => part.text || "").join("\n");
     }
 
     if (Array.isArray(message?.tool_calls) && message.tool_calls.length > 0) {
-      const toolNames = message.tool_calls.map(call => {
+      const toolNames = message.tool_calls.map((call) => {
         try {
-          const args = typeof call.function.arguments === 'string' ? JSON.parse(call.function.arguments) : call.function.arguments;
+          const args =
+            typeof call.function.arguments === "string" ? JSON.parse(call.function.arguments) : call.function.arguments;
           return `${call.function.name}(${JSON.stringify(args)})`;
         } catch {
-          return `${call.function.name}(${call.function.arguments || ''})`;
+          return `${call.function.name}(${call.function.arguments || ""})`;
         }
       });
-      toolCallText = `[TOOL_EXEC] ${toolNames.join('\n[TOOL_EXEC] ')}`;
+      toolCallText = `[TOOL_EXEC] ${toolNames.join("\n[TOOL_EXEC] ")}`;
     }
 
-    const combined = `${textContent}${textContent && toolCallText ? '\n' : ''}${toolCallText}`;
-    const finalText = this.normalizeResponseText(this.immersionMode && this.renderingMode === "IRC" ? combined.trimEnd() : combined.trim())
-      .replaceAll(WIRE_MARKER, SCHWA);
+    const combined = `${textContent}${textContent && toolCallText ? "\n" : ""}${toolCallText}`;
+    const finalText = this.normalizeResponseText(
+      this.immersionMode && this.renderingMode === "IRC" ? combined.trimEnd() : combined.trim(),
+    ).replaceAll(WIRE_MARKER, SCHWA);
 
     if (finalText) {
       const msgTimestamp = IRCFormatter.getTimestamp();
@@ -225,7 +240,11 @@ class CohereAdapter extends BaseAdapter {
    * @returns {Error} A formatted Error object with name "APIError".
    */
   _handleApiError(error, payload) {
-    if (["AbortError", "UserInterruptException", "TimeoutError"].includes(error.name) || ("code" in error && error.code === "ERR_CANCELED")) return error;
+    if (
+      ["AbortError", "UserInterruptException", "TimeoutError"].includes(error.name) ||
+      ("code" in error && error.code === "ERR_CANCELED")
+    )
+      return error;
     const errorData = error.response?.data;
     const errorMsg = errorData?.message || error.message;
     const apiError = new Error(errorMsg);
@@ -248,17 +267,18 @@ class CohereAdapter extends BaseAdapter {
     const finalContent = normalizeContent(content, apiRole, this.immersionMode && this.renderingMode === "IRC");
     const lastMessage = this.history[this.history.length - 1];
 
-    const safeRole = apiRole === 'assistant' ? 'assistant' : 'user';
+    const safeRole = apiRole === "assistant" ? "assistant" : "user";
     let safeContent = finalContent;
 
-    if (safeRole === 'assistant' && typeof safeContent === 'string') {
-      safeContent = safeContent.split('[TOOL_EXEC]').join('[Executing Action]');
+    if (safeRole === "assistant" && typeof safeContent === "string") {
+      safeContent = safeContent.split("[TOOL_EXEC]").join("[Executing Action]");
     }
 
     if (lastMessage && lastMessage.role === safeRole) {
-      lastMessage.content = typeof lastMessage.content === "string" && typeof safeContent === "string"
-        ? `${lastMessage.content}\n${safeContent}`
-        : [...contentBlocks(lastMessage.content), ...contentBlocks(safeContent)];
+      lastMessage.content =
+        typeof lastMessage.content === "string" && typeof safeContent === "string"
+          ? `${lastMessage.content}\n${safeContent}`
+          : [...contentBlocks(lastMessage.content), ...contentBlocks(safeContent)];
       lastMessage.timestamp = lastMessage.timestamp || timestamp || IRCFormatter.getTimestamp();
     } else {
       this.history.push({
@@ -317,9 +337,15 @@ class CohereAdapter extends BaseAdapter {
    * @returns {Promise<void>} Completion; rejects with the transport error.
    */
   async _probeModel(modelName, options) {
-    await this.client.post("/chat", {
-      model: modelName, messages: [{ role: "user", content: "hi" }], max_tokens: 1,
-    }, options);
+    await this.client.post(
+      "/chat",
+      {
+        model: modelName,
+        messages: [{ role: "user", content: "hi" }],
+        max_tokens: 1,
+      },
+      options,
+    );
   }
 }
 

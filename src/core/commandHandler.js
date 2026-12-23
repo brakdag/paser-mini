@@ -168,50 +168,42 @@ const PREFIX_COMMANDS = {
    * @param {CommandContext} args The context.
    * @returns {Promise<boolean>} Always true.
    */
-  "/s ": ({ cm, ui, payload }) =>
-    SessionCommands.handleSavePayload(cm, ui, payload || "last_request.json"),
+  "/s ": ({ cm, ui, payload }) => SessionCommands.handleSavePayload(cm, ui, payload || "last_request.json"),
   /**
    * @param {CommandContext} args The context.
    * @returns {Promise<boolean>} Always true.
    */
-  "/topic ": ({ cm, ui, payload }) =>
-    InterfaceCommands.handleTopic(cm, ui, payload),
+  "/topic ": ({ cm, ui, payload }) => InterfaceCommands.handleTopic(cm, ui, payload),
   /**
    * @param {CommandContext} args The context.
    * @returns {Promise<boolean>} Always true.
    */
-  "/tool ": ({ cm, ui, payload }) =>
-    SystemCommands.handleTool(cm, ui, payload),
+  "/tool ": ({ cm, ui, payload }) => SystemCommands.handleTool(cm, ui, payload),
   /**
    * @param {CommandContext} args The context.
    * @returns {Promise<boolean>} Always true.
    */
-  "/ping ": ({ cm, ui, payload }) =>
-    SystemCommands.handlePing(cm, ui, payload),
+  "/ping ": ({ cm, ui, payload }) => SystemCommands.handlePing(cm, ui, payload),
   /**
    * @param {CommandContext} args The context.
    * @returns {Promise<boolean>} Always true.
    */
-  "/nick ": ({ cm, ui, payload }) =>
-    InterfaceCommands.handleNick(cm, ui, payload),
+  "/nick ": ({ cm, ui, payload }) => InterfaceCommands.handleNick(cm, ui, payload),
   /**
    * @param {CommandContext} args The context.
    * @returns {Promise<boolean>} Always true.
    */
-  "/me ": ({ cm, ui, payload }) =>
-    InterfaceCommands.handleMe(cm, ui, payload),
+  "/me ": ({ cm, ui, payload }) => InterfaceCommands.handleMe(cm, ui, payload),
   /**
    * @param {CommandContext} args The context.
    * @returns {Promise<boolean>} Always true.
    */
-  "/action ": ({ cm, ui, payload }) =>
-    InterfaceCommands.handleAction(cm, ui, payload),
+  "/action ": ({ cm, ui, payload }) => InterfaceCommands.handleAction(cm, ui, payload),
   /**
    * @param {CommandContext} args The context.
    * @returns {Promise<boolean>} Always true.
    */
-  "/join ": ({ cm, ui, payload }) =>
-    InterfaceCommands.handleJoin(cm, ui, payload),
+  "/join ": ({ cm, ui, payload }) => InterfaceCommands.handleJoin(cm, ui, payload),
   /**
    * @param {CommandContext} args The context.
    * @returns {Promise<boolean>} Always true.
@@ -226,14 +218,12 @@ const PREFIX_COMMANDS = {
    * @param {CommandContext} args The context.
    * @returns {Promise<boolean>} Always true.
    */
-  "/paim ": ({ cm, ui, payload }) =>
-    AICommands.handlePaim(cm, ui, payload),
+  "/paim ": ({ cm, ui, payload }) => AICommands.handlePaim(cm, ui, payload),
   /**
    * @param {CommandContext} args The context.
    * @returns {Promise<boolean>} Always true.
    */
-  "/connect": ({ cm, ui, payload }) =>
-    AICommands.handleConnect(cm, ui, payload),
+  "/connect": ({ cm, ui, payload }) => AICommands.handleConnect(cm, ui, payload),
   /**
    * @param {CommandContext} args The context.
    * @returns {Promise<boolean>} Always true.
@@ -248,26 +238,22 @@ const PREFIX_COMMANDS = {
    * @param {CommandContext} args The context.
    * @returns {Promise<boolean>} Always true.
    */
-  "/models": ({ cm, ui, input }) =>
-    ModelCommands.handleModels(cm, ui, input.split(/\s+/)),
+  "/models": ({ cm, ui, input }) => ModelCommands.handleModels(cm, ui, input.split(/\s+/)),
   /**
    * @param {CommandContext} args The context.
    * @returns {Promise<boolean>} Always true.
    */
-  "/fav": ({ cm, ui, input }) =>
-    FavoriteCommands.handleFav(cm, ui, input.split(/\s+/)),
+  "/fav": ({ cm, ui, input }) => FavoriteCommands.handleFav(cm, ui, input.split(/\s+/)),
   /**
    * @param {CommandContext} args The context.
    * @returns {Promise<boolean>} Always true.
    */
-  "/execute ": ({ cm, ui, payload }) =>
-    SystemCommands.handleExecute(cm, ui, payload),
+  "/execute ": ({ cm, ui, payload }) => SystemCommands.handleExecute(cm, ui, payload),
   /**
    * @param {CommandContext} args The context.
    * @returns {Promise<boolean>} Always true.
    */
-  "/mcp ": ({ cm, ui, payload }) =>
-    McpCommands.handleMcp(cm, ui, payload),
+  "/mcp ": ({ cm, ui, payload }) => McpCommands.handleMcp(cm, ui, payload),
 };
 
 /**
@@ -344,11 +330,11 @@ class CommandHandler {
       return SessionCommands.handleRewrite(this.chatManager, this.ui, input.replace(/^\/\S+\s*/, ""));
     }
 
-    if (COMMAND_MAP[lowerInput])
-      return COMMAND_MAP[lowerInput](this.chatManager, this.ui);
+    if (COMMAND_MAP[lowerInput]) return COMMAND_MAP[lowerInput](this.chatManager, this.ui);
 
-    const prefixKey = Object.keys(PREFIX_COMMANDS).find((key) =>
-      lowerInput.startsWith(key) &&
+    const prefixKey = Object.keys(PREFIX_COMMANDS).find(
+      (key) =>
+        lowerInput.startsWith(key) &&
         (key.endsWith(" ") || input.length === key.length || /\s/.test(input[key.length])),
     );
     if (prefixKey) {
@@ -366,10 +352,17 @@ class CommandHandler {
       try {
         const file = path.join(process.cwd(), ".paser-mini", "config", "shortcuts.json");
         const shortcuts = JSON.parse(await readFile(file, "utf8"));
-        if (!shortcuts || typeof shortcuts !== "object" || Array.isArray(shortcuts)) throw new Error("Expected a JSON object");
+        if (!shortcuts || typeof shortcuts !== "object" || Array.isArray(shortcuts))
+          throw new Error("Expected a JSON object");
         const reserved = new Set([
-          ...Object.keys(COMMAND_MAP), ...Object.keys(PREFIX_COMMANDS).map(key => key.trim()),
-          "/rewrite", "/r", "/fav+", "/s", "/run", "/ssh",
+          ...Object.keys(COMMAND_MAP),
+          ...Object.keys(PREFIX_COMMANDS).map((key) => key.trim()),
+          "/rewrite",
+          "/r",
+          "/fav+",
+          "/s",
+          "/run",
+          "/ssh",
         ]);
         Object.entries(shortcuts).forEach(([name, text]) => {
           if (!/^[a-z][a-z0-9_-]*$/.test(name) || reserved.has(`/${name}`) || typeof text !== "string") {
@@ -393,9 +386,7 @@ class CommandHandler {
       }
     }
     if (input.startsWith("/") || input.startsWith(":")) {
-      this.ui.displayError(
-        "Invalid command. See /help for available commands.",
-      );
+      this.ui.displayError("Invalid command. See /help for available commands.");
       return true;
     }
     return false;

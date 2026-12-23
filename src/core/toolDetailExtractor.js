@@ -4,9 +4,7 @@ const MAX_DETAIL_LENGTH = 50;
 
 const PATH_KEYS = ["path", "filepath", "file_path", "filePath"];
 const TRUNCATED_KEYS = ["command", "message", "user_message"];
-const PASSTHROUGH_KEYS = [
-  "url", "query", "pattern", "scene", "title", "ids", "action", "newNickname", "filter",
-];
+const PASSTHROUGH_KEYS = ["url", "query", "pattern", "scene", "title", "ids", "action", "newNickname", "filter"];
 
 const TOOL_DEFAULTS = {
   push: "insight",
@@ -31,7 +29,7 @@ function getToolDetail(toolName, args = {}) {
     return `${path.basename(args.origin)} -> ${path.basename(args.destination)}`;
   }
   if (args.issue_number) return `#${args.issue_number}`;
-  
+
   if (toolName === "index") {
     return `${args.path || "root"}${args.filter ? ` (${args.filter})` : ""}`;
   }
@@ -42,7 +40,9 @@ function getToolDetail(toolName, args = {}) {
   // 2. Dynamic argument inspection
   const match = Object.entries(args).find(([key, value]) => {
     if (value === undefined || value === null) return false;
-    return PATH_KEYS.includes(key) || TRUNCATED_KEYS.includes(key) || key === "json_string" || PASSTHROUGH_KEYS.includes(key);
+    return (
+      PATH_KEYS.includes(key) || TRUNCATED_KEYS.includes(key) || key === "json_string" || PASSTHROUGH_KEYS.includes(key)
+    );
   });
 
   if (match) {

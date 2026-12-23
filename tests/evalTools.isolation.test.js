@@ -34,14 +34,17 @@ async function fixture(t) {
  * @returns {Promise<string[]>} Live process IDs in that namespace.
  */
 async function processesIn(namespace) {
-  const entries = (await fs.readdir("/proc")).filter(name => /^\d+$/u.test(name));
-  const matches = await Promise.all(entries.map(async name => {
-    try { return await fs.readlink(`/proc/${name}/ns/pid`) === namespace ? name : null; }
-    catch (error) {
-      if (["ENOENT", "EACCES", "EPERM"].includes(error.code)) return null;
-      throw error;
-    }
-  }));
+  const entries = (await fs.readdir("/proc")).filter((name) => /^\d+$/u.test(name));
+  const matches = await Promise.all(
+    entries.map(async (name) => {
+      try {
+        return (await fs.readlink(`/proc/${name}/ns/pid`)) === namespace ? name : null;
+      } catch (error) {
+        if (["ENOENT", "EACCES", "EPERM"].includes(error.code)) return null;
+        throw error;
+      }
+    }),
+  );
   return matches.filter(Boolean);
 }
 
@@ -54,11 +57,13 @@ describe("run OS isolation", () => {
       if (previous === undefined) delete process.env.PASER_RUN_SENTINEL;
       else process.env.PASER_RUN_SENTINEL = previous;
     });
-    const output = JSON.parse(await tools.executeJS(`${escape}
+    const output = JSON.parse(
+      await tools.executeJS(`${escape}
       const hostVisible = fs.existsSync(${JSON.stringify(secret)});
       await Promise.resolve();
       return { pid: p.pid, hostVisible, credential: p.env.PASER_RUN_SENTINEL ?? null };
-    `));
+    `),
+    );
     assert.notEqual(output.result.pid, process.pid);
     assert.equal(output.result.hostVisible, false);
     assert.equal(output.result.credential, null);
@@ -82,23 +87,38 @@ describe("run OS isolation", () => {
   it("cannot connect to a host loopback listener", async (t) => {
     const { tools } = await fixture(t);
     let connections = 0;
-    const server = net.createServer(socket => { connections += 1; socket.destroy(); });
-    await new Promise(resolve => { server.listen(0, "127.0.0.1", () => resolve(undefined)); });
-    t.after(() => new Promise((resolve, reject) => { server.close(error => { if (error) reject(error); else resolve(undefined); }); }));
+    const server = net.createServer((socket) => {
+      connections += 1;
+      socket.destroy();
+    });
+    await new Promise((resolve) => {
+      server.listen(0, "127.0.0.1", () => resolve(undefined));
+    });
+    t.after(
+      () =>
+        new Promise((resolve, reject) => {
+          server.close((error) => {
+            if (error) reject(error);
+            else resolve(undefined);
+          });
+        }),
+    );
     const address = server.address();
     assert.ok(address && typeof address === "object");
-    const result = JSON.parse(await tools.executeJS(`${escape}
+    const result = JSON.parse(
+      await tools.executeJS(`${escape}
       return await new Promise(resolve => {
         const socket = p.getBuiltinModule("node:net").connect(${address.port}, "127.0.0.1");
         socket.on("connect", () => { socket.destroy(); resolve("connected"); });
         socket.on("error", () => resolve("blocked"));
       });
-    `));
+    `),
+    );
     assert.equal(result.result, "blocked");
     assert.equal(connections, 0);
   });
 
-  ["success", "timeout", "error"].forEach(outcome => {
+  ["success", "timeout", "error"].forEach((outcome) => {
     it(`kills timers and detached descendants after ${outcome}`, async (t) => {
       const { root, tools } = await fixture(t);
       const descendant = `const fs=require("node:fs"); fs.writeFileSync("namespace", fs.readlinkSync("/proc/self/ns/pid")); setInterval(()=>fs.appendFileSync("ticks","x"),20);`;
@@ -133,7 +153,9 @@ describe("run OS isolation", () => {
     const { tools } = await fixture(t);
     await tools.executeJS("globalThis.previousCall = 42;");
     assert.equal(JSON.parse(await tools.executeJS("typeof previousCall")).result, "undefined");
-    const results = await Promise.all(["first", "second"].map(value => tools.executeJS(`console.log("${value}"); "${value}";`)));
+    const results = await Promise.all(
+      ["first", "second"].map((value) => tools.executeJS(`console.log("${value}"); "${value}";`)),
+    );
     results.forEach((result, index) => {
       const output = JSON.parse(result);
       assert.equal(output.result, index === 0 ? "first" : "second");
@@ -151,10 +173,12 @@ describe("run OS isolation", () => {
 
   it("enforces hard resource ceilings and preserves Unicode results", async (t) => {
     const { tools } = await fixture(t);
-    const output = JSON.parse(await tools.executeJS(`${escape}
+    const output = JSON.parse(
+      await tools.executeJS(`${escape}
       await Promise.resolve();
       return { limits: fs.readFileSync("/proc/self/limits", "utf8"), text: "🦉".repeat(20000) };
-    `));
+    `),
+    );
     assert.match(output.result.limits, /Max address space\s+1073741824\s+1073741824/u);
     assert.match(output.result.limits, /Max file size\s+16777216\s+16777216/u);
     assert.match(output.result.limits, /Max processes\s+256\s+256/u);
@@ -164,7 +188,10 @@ describe("run OS isolation", () => {
   it("fails closed when sandbox setup fails, without running code on the host", async (t) => {
     const { root, secret, tools } = await fixture(t);
     await fs.rm(root, { recursive: true });
-    await assert.rejects(tools.executeJS(`${escape} fs.writeFileSync(${JSON.stringify(secret)}, "bad");`), /RUN_FAILED|ENOENT/);
+    await assert.rejects(
+      tools.executeJS(`${escape} fs.writeFileSync(${JSON.stringify(secret)}, "bad");`),
+      /RUN_FAILED|ENOENT/,
+    );
     assert.equal(await fs.readFile(secret, "utf8"), "host only");
   });
 });

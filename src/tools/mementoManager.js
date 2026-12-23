@@ -40,7 +40,10 @@ class MementoManager {
     const previous = pendingWrites.get(this.#LOG_FILE) ?? Promise.resolve();
     const operation = previous.then(() => this.#storeMemory(role, scope, value, key));
     // A failed write rejects its caller, but must not poison subsequent writes.
-    const tail = operation.then(() => undefined, () => undefined);
+    const tail = operation.then(
+      () => undefined,
+      () => undefined,
+    );
     pendingWrites.set(this.#LOG_FILE, tail);
     try {
       return await operation;
@@ -63,10 +66,7 @@ class MementoManager {
     await this.#incrementReferencedRanks(value);
 
     const nextId = await this.#nextId();
-    const timestamp = new Date()
-      .toISOString()
-      .replace("T", " ")
-      .substring(0, 19);
+    const timestamp = new Date().toISOString().replace("T", " ").substring(0, 19);
     const category = scope || "general";
     const keyTag = key ? ` [Key: ${key}]` : "";
 

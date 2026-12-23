@@ -252,10 +252,7 @@ class TerminalRenderer {
         }
         if (chunk) lines.push(chunk);
         currentLine = "";
-      } else if (
-        this._visualWidth(currentLine + (currentLine ? " " : "") + word) <=
-        width
-      ) {
+      } else if (this._visualWidth(currentLine + (currentLine ? " " : "") + word) <= width) {
         currentLine += (currentLine ? " " : "") + word;
       } else {
         lines.push(currentLine);
@@ -289,9 +286,7 @@ class TerminalRenderer {
           .map((cell) => cell.trim()),
       );
 
-    const dataRows = rows.filter(
-      (row) => !row.every((cell) => /^[:\s-]*$/.test(cell)),
-    );
+    const dataRows = rows.filter((row) => !row.every((cell) => /^[:\s-]*$/.test(cell)));
 
     if (dataRows.length === 0) return tableText;
 
@@ -300,17 +295,13 @@ class TerminalRenderer {
     const MIN_COL_WIDTH = 5;
     const padding = 1;
     const borderOverhead = numCols + 1;
-    const availableWidth =
-      MAX_TOTAL_WIDTH - borderOverhead - numCols * padding * 2;
+    const availableWidth = MAX_TOTAL_WIDTH - borderOverhead - numCols * padding * 2;
 
     // Calculate natural widths based on content
     const naturalWidths = new Array(numCols).fill(MIN_COL_WIDTH);
     dataRows.forEach((row) => {
       row.forEach((cell, i) => {
-        naturalWidths[i] = Math.max(
-          naturalWidths[i] || 0,
-          this._visualWidth(cell),
-        );
+        naturalWidths[i] = Math.max(naturalWidths[i] || 0, this._visualWidth(cell));
       });
     });
 
@@ -322,9 +313,7 @@ class TerminalRenderer {
     } else {
       // Distribute width proportionally, prioritizing columns with more content
       const totalUnits = naturalWidths.reduce((a, b) => a + b, 0);
-      colWidths = naturalWidths.map((w) =>
-        Math.max(MIN_COL_WIDTH, Math.floor((w / totalUnits) * availableWidth)),
-      );
+      colWidths = naturalWidths.map((w) => Math.max(MIN_COL_WIDTH, Math.floor((w / totalUnits) * availableWidth)));
       // Distribute any remaining space left by rounding
       let remaining = availableWidth - colWidths.reduce((a, b) => a + b, 0);
       let i = 0;
@@ -336,14 +325,10 @@ class TerminalRenderer {
     }
 
     // Pre-wrap all cells
-    const wrappedRows = dataRows.map((row) =>
-      row.map((cell, i) => this._wrapCellText(cell, colWidths[i])),
-    );
+    const wrappedRows = dataRows.map((row) => row.map((cell, i) => this._wrapCellText(cell, colWidths[i])));
 
     // Determine row heights (max lines per row)
-    const rowHeights = wrappedRows.map((row) =>
-      Math.max(...row.map((cells) => cells.length)),
-    );
+    const rowHeights = wrappedRows.map((row) => Math.max(...row.map((cells) => cells.length)));
 
     const topBorder = `┌${colWidths.map((w) => "─".repeat(w + padding * 2)).join("┬")}┐`;
     const midBorder = `├${colWidths.map((w) => "─".repeat(w + padding * 2)).join("┼")}┤`;
@@ -377,24 +362,13 @@ class TerminalRenderer {
     let formatted = this._translateSymbols(text);
 
     // Apply block and inline formatting BEFORE tables so tables can correctly calculate visual widths
-    formatted = formatted.replace(
-      /```([\s\S]*?)```/g,
-      (_, code) => `\n${chalk.blueBright(code.trim())}\n`,
-    );
-    formatted = formatted.replace(/`([^`]+)`/g, (_, code) =>
-      chalk.cyan(` ${code} `),
-    );
-    formatted = formatted.replace(/\*\*(.*?)\*\*/g, (_, content) =>
-      chalk.bold(content),
-    );
-    formatted = formatted.replace(/\*(.*?)\*/g, (_, content) =>
-      chalk.italic(content),
-    );
+    formatted = formatted.replace(/```([\s\S]*?)```/g, (_, code) => `\n${chalk.blueBright(code.trim())}\n`);
+    formatted = formatted.replace(/`([^`]+)`/g, (_, code) => chalk.cyan(` ${code} `));
+    formatted = formatted.replace(/\*\*(.*?)\*\*/g, (_, content) => chalk.bold(content));
+    formatted = formatted.replace(/\*(.*?)\*/g, (_, content) => chalk.italic(content));
 
     const tableRegex = /((?:^\s*\|.*\n?)+)/gm;
-    formatted = formatted.replace(tableRegex, (match) =>
-      this.renderTable(match),
-    );
+    formatted = formatted.replace(tableRegex, (match) => this.renderTable(match));
     return formatted;
   }
 
@@ -406,15 +380,11 @@ class TerminalRenderer {
    * @returns {string} The rendered panel string.
    */
   _renderBoxPanel(title, rows) {
-    const contentWidth = Math.max(
-      this._visualWidth(title),
-      ...rows.map((row) => this._visualWidth(row)),
-    );
+    const contentWidth = Math.max(this._visualWidth(title), ...rows.map((row) => this._visualWidth(row)));
     const totalWidth = contentWidth + 2;
 
     const paddedRows = rows.map(
-      (row) =>
-        `${chalk.blue("│")} ${this._padToWidth(row, contentWidth)} ${chalk.blue("│")}`,
+      (row) => `${chalk.blue("│")} ${this._padToWidth(row, contentWidth)} ${chalk.blue("│")}`,
     );
     const paddedTitle = `${chalk.blue("│")} ${this._padToWidth(chalk.bold(title), contentWidth)} ${chalk.blue("│")}`;
 
@@ -448,7 +418,6 @@ class TerminalRenderer {
     const rows = items.map((item, i) => `${chalk.cyan(`${i}.`)} ${item}`);
     return this._renderBoxPanel(title, rows);
   }
-
 }
 
 export default new TerminalRenderer();

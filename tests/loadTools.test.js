@@ -17,7 +17,8 @@ async function fixture(t, options = {}) {
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   const tools = new LoadTools({ pathValidator: new PathValidator({ root }), ...options });
   return {
-    root, tools,
+    root,
+    tools,
     async write(relative, content = relative) {
       const target = path.join(root, relative);
       await fs.mkdir(path.dirname(target), { recursive: true });
@@ -67,33 +68,46 @@ describe("loadTools", () => {
   it("should throw on invalid IDs", async () => {
     const loadTools = new LoadTools();
     await loadTools.index(relDir);
-    await assert.rejects(
-      async () => loadTools.load("abc"),
-      /No valid IDs provided/,
-    );
+    await assert.rejects(async () => loadTools.load("abc"), /No valid IDs provided/);
   });
 
   it("should throw on load without index", async () => {
     const freshLoadTools = new LoadTools();
-    await assert.rejects(
-      async () => freshLoadTools.load("0"),
-      /No index available/,
-    );
+    await assert.rejects(async () => freshLoadTools.load("0"), /No index available/);
   });
 
   it("honors globs, negations, anchoring, nested rules and excluded parent directories", async (t) => {
     const { tools, write } = await fixture(t);
-    await write(".gitignore", "*.log\n!keep.log\n/root.txt\nblocked/\n!blocked/inside.txt\ncache/*\n!cache/keep/\n**/*.tmp\n\\#literal.txt\n");
+    await write(
+      ".gitignore",
+      "*.log\n!keep.log\n/root.txt\nblocked/\n!blocked/inside.txt\ncache/*\n!cache/keep/\n**/*.tmp\n\\#literal.txt\n",
+    );
     await write("sub/.gitignore", "!nested.log\nprivate.txt\n");
     const paths = [
-      "drop.log", "keep.log", "root.txt", "sub/root.txt", "sub/drop.log", "sub/nested.log",
-      "sub/private.txt", "blocked/inside.txt", "cache/drop.txt", "cache/keep/yes.txt", "sub/a.tmp",
-      "#literal.txt", "visible.txt", "UPPER.LOG",
+      "drop.log",
+      "keep.log",
+      "root.txt",
+      "sub/root.txt",
+      "sub/drop.log",
+      "sub/nested.log",
+      "sub/private.txt",
+      "blocked/inside.txt",
+      "cache/drop.txt",
+      "cache/keep/yes.txt",
+      "sub/a.tmp",
+      "#literal.txt",
+      "visible.txt",
+      "UPPER.LOG",
     ];
     await Promise.all(paths.map((name) => write(name)));
     const result = JSON.parse(await tools.index(".", "txt,log"));
     assert.deepStrictEqual(result.files.map((file) => file.path).sort(), [
-      "UPPER.LOG", "cache/keep/yes.txt", "keep.log", "sub/nested.log", "sub/root.txt", "visible.txt",
+      "UPPER.LOG",
+      "cache/keep/yes.txt",
+      "keep.log",
+      "sub/nested.log",
+      "sub/root.txt",
+      "visible.txt",
     ]);
     assert.strictEqual(result.truncated, false);
     assert.deepStrictEqual(result.diagnostics, []);
@@ -109,7 +123,10 @@ describe("loadTools", () => {
     await Promise.all(directories.map((dir) => write(`${dir}/secret.txt`)));
     await write("ordinary.txt", "public");
     await fs.symlink(path.join(root, ".git"), path.join(root, "alias"), "dir");
-    assert.deepStrictEqual(JSON.parse(await tools.index(".", "txt")).files.map((file) => file.path), ["ordinary.txt"]);
+    assert.deepStrictEqual(
+      JSON.parse(await tools.index(".", "txt")).files.map((file) => file.path),
+      ["ordinary.txt"],
+    );
     assert.strictEqual(JSON.parse(await tools.index("alias")).total, 0);
     assert.strictEqual(JSON.parse(await tools.index(".paser-mini")).total, 0);
   });
@@ -126,7 +143,9 @@ describe("loadTools", () => {
 
   it("caps file counts, index JSON bytes, visited entries and depth with diagnostics", async (t) => {
     const { root, write } = await fixture(t);
-    await Promise.all(Array.from({ length: 30 }, (_, i) => write(`${String(i).padStart(3, "0")}-${"x".repeat(100)}.txt`)));
+    await Promise.all(
+      Array.from({ length: 30 }, (_, i) => write(`${String(i).padStart(3, "0")}-${"x".repeat(100)}.txt`)),
+    );
     const policy = new PathValidator({ root });
     const files = JSON.parse(await new LoadTools({ pathValidator: policy, limits: { maxIndexFiles: 3 } }).index());
     assert.strictEqual(files.total, 3);
@@ -157,7 +176,10 @@ describe("loadTools", () => {
     await context.write("gone.txt");
     await context.write("keep.txt", "preserved");
     const result = JSON.parse(await context.tools.index(".", "txt"));
-    assert.deepStrictEqual(result.files.map((file) => file.path), ["keep.txt"]);
+    assert.deepStrictEqual(
+      result.files.map((file) => file.path),
+      ["keep.txt"],
+    );
     assert.ok(result.diagnostics.some((diagnostic) => diagnostic.path === "gone.txt" && diagnostic.code === "ENOENT"));
     assert.match(await context.tools.load("0"), /preserved/);
   });
@@ -165,7 +187,9 @@ describe("loadTools", () => {
   it("bounds diagnostics when many indexed files fail", async (t) => {
     const fileSystem = {
       ...fs,
-      async lstat() { throw Object.assign(new Error("simulated denial"), { code: "EACCES" }); },
+      async lstat() {
+        throw Object.assign(new Error("simulated denial"), { code: "EACCES" });
+      },
     };
     const { tools, write } = await fixture(t, { fileSystem });
     await Promise.all(Array.from({ length: 65 }, (_, i) => write(`${i}.txt`)));
@@ -187,7 +211,10 @@ describe("loadTools", () => {
     await write("gone-dir/file.txt");
     await write("keep.txt", "preserved");
     const result = JSON.parse(await tools.index(".", "txt"));
-    assert.deepStrictEqual(result.files.map((file) => file.path), ["keep.txt"]);
+    assert.deepStrictEqual(
+      result.files.map((file) => file.path),
+      ["keep.txt"],
+    );
     assert.ok(result.diagnostics.some((diagnostic) => diagnostic.path === "gone-dir" && diagnostic.code === "ENOENT"));
   });
 
@@ -218,7 +245,9 @@ describe("loadTools", () => {
       async open(filePath, flags) {
         const handle = await fs.open(filePath, flags);
         return {
-          stat() { return handle.stat(); },
+          stat() {
+            return handle.stat();
+          },
           async read(...args) {
             const result = await handle.read(...args);
             if (!changed) {
@@ -227,7 +256,10 @@ describe("loadTools", () => {
             }
             return result;
           },
-          async close() { closed = true; await handle.close(); },
+          async close() {
+            closed = true;
+            await handle.close();
+          },
         };
       },
     };
@@ -263,9 +295,16 @@ describe("loadTools", () => {
         const handle = await fs.open(filePath, flags);
         if (path.basename(filePath) !== "broken.txt") return handle;
         return {
-          stat() { return handle.stat(); },
-          async read() { throw Object.assign(new Error("simulated read failure"), { code: "EIO" }); },
-          async close() { closed = true; await handle.close(); },
+          stat() {
+            return handle.stat();
+          },
+          async read() {
+            throw Object.assign(new Error("simulated read failure"), { code: "EIO" });
+          },
+          async close() {
+            closed = true;
+            await handle.close();
+          },
         };
       },
     };
@@ -305,7 +344,10 @@ describe("loadTools", () => {
     await write("sub/hidden.txt", "must not load");
     await write("keep.txt");
     const result = JSON.parse(await tools.index(".", "txt"));
-    assert.deepStrictEqual(result.files.map((file) => file.path), ["keep.txt"]);
+    assert.deepStrictEqual(
+      result.files.map((file) => file.path),
+      ["keep.txt"],
+    );
     assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === "FILE_TOO_LARGE"));
   });
 });

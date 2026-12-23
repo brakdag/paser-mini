@@ -49,12 +49,14 @@ export function describeBlock(block, target) {
 export function providerContent(content, target, images = false) {
   if (typeof content === "string") return content;
   const blocks = contentBlocks(content);
-  const projected = blocks.map(block => {
+  const projected = blocks.map((block) => {
     if (images && block.type === "image" && block.data && block.mimeType) {
       return { type: "image_url", image_url: { url: `data:${block.mimeType};base64,${block.data}` } };
     }
     if (images && block.type === "image_url") return block;
     return { type: "text", text: describeBlock(block, target) };
   });
-  return projected.every(block => block.type === "text") ? projected.map(block => block.text).join("\n") : projected;
+  return projected.every((block) => block.type === "text")
+    ? projected.map((block) => block.text).join("\n")
+    : projected;
 }

@@ -3,10 +3,7 @@ import fsp from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
-import {
-  generateSystemInstruction,
-  AVAILABLE_TOOLS,
-} from "../infrastructure/registry.js";
+import { generateSystemInstruction, AVAILABLE_TOOLS } from "../infrastructure/registry.js";
 import mcpManager from "../infrastructure/McpManager.js";
 import logger from "./logger.js";
 
@@ -85,9 +82,7 @@ export class SystemPromptManager {
     // -----------------------
 
     const defaultPath = ".paser-mini/staff/default.log";
-    const injectionFile =
-      options.fileSystemInstruction ||
-      ((await this._exists(defaultPath)) ? defaultPath : null);
+    const injectionFile = options.fileSystemInstruction || ((await this._exists(defaultPath)) ? defaultPath : null);
 
     const dependencies = [
       path.join(APP_ROOT, "src/infrastructure/toolDefinitions.js"),
@@ -99,13 +94,17 @@ export class SystemPromptManager {
 
     const dependencyPaths = dependencies.map((file) => path.resolve(file));
     const currentMtimes = await this._getMtimes(dependencyPaths);
-    const hashes = await Promise.all(dependencyPaths.map(async (file) => {
-      try {
-        return createHash("sha256").update(await fsp.readFile(file)).digest("hex");
-      } catch {
-        return null;
-      }
-    }));
+    const hashes = await Promise.all(
+      dependencyPaths.map(async (file) => {
+        try {
+          return createHash("sha256")
+            .update(await fsp.readFile(file))
+            .digest("hex");
+        } catch {
+          return null;
+        }
+      }),
+    );
     const catalogKey = JSON.stringify({ names: Object.keys(availableTools).sort(), schemas: mcpSchemas });
     const date = new Date().toDateString();
 
@@ -113,23 +112,21 @@ export class SystemPromptManager {
       try {
         const cacheData = JSON.parse(await fsp.readFile(this.cacheFile, "utf8"));
         const isCacheValid =
-          cacheData.date === date && cacheData.catalogKey === catalogKey &&
+          cacheData.date === date &&
+          cacheData.catalogKey === catalogKey &&
           JSON.stringify(cacheData.hashes) === JSON.stringify(hashes) &&
           JSON.stringify(cacheData.dependencies) === JSON.stringify(dependencyPaths) &&
           dependencyPaths.every((_, i) => cacheData.mtimes[i] === currentMtimes[i]);
 
         const optionsMatch =
           cacheData.options.pureMode === false &&
-          cacheData.options.injectSystemInstruction ===
-            options.injectSystemInstruction &&
+          cacheData.options.injectSystemInstruction === options.injectSystemInstruction &&
           cacheData.options.systemInstruction === options.systemInstruction;
 
         if (isCacheValid && optionsMatch) {
           const filteredTools = Object.fromEntries(
             Object.entries(availableTools).filter(
-              ([name]) =>
-                cacheData.filteredToolNames.includes(name) ||
-                name.startsWith("mcp_"),
+              ([name]) => cacheData.filteredToolNames.includes(name) || name.startsWith("mcp_"),
             ),
           );
 
@@ -159,22 +156,15 @@ export class SystemPromptManager {
         try {
           const availableList = JSON.parse(toolsMatch[1]);
           filteredTools = Object.fromEntries(
-            Object.entries(availableTools).filter(
-              ([name]) =>
-                availableList.includes(name) || name.startsWith("mcp_"),
-            ),
+            Object.entries(availableTools).filter(([name]) => availableList.includes(name) || name.startsWith("mcp_")),
           );
         } catch (e) {
-          logger.warn(
-            `Could not parse TOOLS_AVAILABLE array in ${injectionFile}: ${e.message}`,
-          );
+          logger.warn(`Could not parse TOOLS_AVAILABLE array in ${injectionFile}: ${e.message}`);
         }
       }
     }
 
-    const baseInstr =
-      options.systemInstruction ??
-      generateSystemInstruction(Object.keys(filteredTools), mcpSchemas);
+    const baseInstr = options.systemInstruction ?? generateSystemInstruction(Object.keys(filteredTools), mcpSchemas);
 
     const finalInstruction = injection
       ? `PERSON AND ROLE:\n${injection}\n\nCORE OPERATIONAL PROTOCOLS:\n${baseInstr}\n\n DATE:${new Date().toDateString()}`
@@ -211,9 +201,7 @@ export class SystemPromptManager {
   async rebuildCache() {
     this._forceRebuild = true;
     if (!this._options) {
-      throw new Error(
-        "Cannot rebuild cache: SystemPromptManager was not initialized with options.",
-      );
+      throw new Error("Cannot rebuild cache: SystemPromptManager was not initialized with options.");
     }
     return this.buildPrompt(this._options);
   }

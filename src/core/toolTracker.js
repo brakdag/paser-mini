@@ -27,8 +27,7 @@ class ToolAttemptTracker {
     const key = this._getKey(name, args);
     const count = (this.attempts.get(key) || 0) + 1;
     this.attempts.set(key, count);
-    return count <= this.maxAttempts
-      && (this.outcomes.get(key)?.unchanged || 0) < this.maxUnchangedResults;
+    return count <= this.maxAttempts && (this.outcomes.get(key)?.unchanged || 0) < this.maxUnchangedResults;
   }
 
   /**
@@ -40,7 +39,18 @@ class ToolAttemptTracker {
   recordSuccess(name, args, result) {
     if (this.maxUnchangedResults === Infinity) return;
     const key = this._getKey(name, args);
-    const fingerprint = createHash("sha256").update(inspect(result, { depth: null, sorted: true, getters: false, customInspect: false, maxArrayLength: null, maxStringLength: null })).digest("hex");
+    const fingerprint = createHash("sha256")
+      .update(
+        inspect(result, {
+          depth: null,
+          sorted: true,
+          getters: false,
+          customInspect: false,
+          maxArrayLength: null,
+          maxStringLength: null,
+        }),
+      )
+      .digest("hex");
     const previous = this.outcomes.get(key);
     this.outcomes.set(key, {
       fingerprint,
@@ -91,7 +101,18 @@ class ToolAttemptTracker {
    * @returns {string} The generated key.
    */
   _getKey(name, args) {
-    const fingerprint = createHash("sha256").update(inspect(args, { depth: null, sorted: true, getters: false, customInspect: false, maxArrayLength: null, maxStringLength: null })).digest("hex");
+    const fingerprint = createHash("sha256")
+      .update(
+        inspect(args, {
+          depth: null,
+          sorted: true,
+          getters: false,
+          customInspect: false,
+          maxArrayLength: null,
+          maxStringLength: null,
+        }),
+      )
+      .digest("hex");
     return `${name}:${fingerprint}`;
   }
 }

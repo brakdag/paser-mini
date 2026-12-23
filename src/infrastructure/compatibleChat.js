@@ -7,12 +7,15 @@ import readChatStream from "./chatStream.js";
  * @returns {Error} Public API error.
  */
 export function normalizeApiError(error) {
-  if (["AbortError", "UserInterruptException", "TimeoutError"].includes(error.name) || error.code === "ERR_CANCELED") return error;
+  if (["AbortError", "UserInterruptException", "TimeoutError"].includes(error.name) || error.code === "ERR_CANCELED")
+    return error;
   const data = error.response?.data;
   // NVIDIA reports problem details (RFC 9457) instead of an OpenAI error object.
   const detail = typeof data?.detail === "string" ? data.detail : "";
   return Object.assign(new Error(data?.error?.message || detail || error.message), {
-    name: "APIError", response: error.response, code: error.code,
+    name: "APIError",
+    response: error.response,
+    code: error.code,
   });
 }
 
@@ -54,16 +57,22 @@ export async function readErrorBody(error, signal) {
  * @returns {Promise<string>} Raw reply text, possibly empty.
  */
 export async function requestChatText(adapter, payload, { signal, finishReasons } = {}) {
-  const streaming = adapter.supportsStreaming && adapter.configManager.get("streaming_enabled", true) === true
-    && typeof adapter.ui?.previewResponse === "function" && adapter.ui.streaming !== false;
-  const response = await adapter.client.post("/chat/completions", streaming ? { ...payload, stream: true } : payload,
-    streaming ? { signal, responseType: "stream" } : { signal });
+  const streaming =
+    adapter.supportsStreaming &&
+    adapter.configManager.get("streaming_enabled", true) === true &&
+    typeof adapter.ui?.previewResponse === "function" &&
+    adapter.ui.streaming !== false;
+  const response = await adapter.client.post(
+    "/chat/completions",
+    streaming ? { ...payload, stream: true } : payload,
+    streaming ? { signal, responseType: "stream" } : { signal },
+  );
   signal?.throwIfAborted();
   /**
    * @param {string} text - Transient accumulated response.
    * @returns {void} Updates the temporary terminal preview.
    */
-  const preview = text => adapter.ui.previewResponse(text);
+  const preview = (text) => adapter.ui.previewResponse(text);
   return streaming && response.data?.[Symbol.asyncIterator]
     ? readChatStream(response.data, { signal, preview, finishReasons })
     : response.data?.choices?.[0]?.message?.content || "";

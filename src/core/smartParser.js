@@ -5,8 +5,8 @@ import mcpManager from "../infrastructure/McpManager.js";
 import TOOL_DEFINITIONS from "../infrastructure/toolDefinitions.js";
 import normalizeArgumentNames from "./toolArguments.js";
 
-const OPEN = "\u018f";       // Latin Capital Schwa
-const CLOSE = "\u0259";      // Latin Small Schwa
+const OPEN = "\u018f"; // Latin Capital Schwa
+const CLOSE = "\u0259"; // Latin Small Schwa
 
 /**
  * SmartToolParser - Parses and executes tool calls from delimited text.
@@ -77,8 +77,12 @@ class SmartToolParser {
       }
       if (current.type === "Identifier") return rawContent.slice(node.start, node.end);
     }
-    if (node.type === "UnaryExpression" && ["+", "-"].includes(node.operator) &&
-        node.argument.type === "Literal" && typeof node.argument.value === "number") {
+    if (
+      node.type === "UnaryExpression" &&
+      ["+", "-"].includes(node.operator) &&
+      node.argument.type === "Literal" &&
+      typeof node.argument.value === "number"
+    ) {
       return node.operator === "-" ? -node.argument.value : node.argument.value;
     }
     if (node.type === "TemplateLiteral" && node.expressions.length === 0) {
@@ -89,9 +93,14 @@ class SmartToolParser {
     }
     if (node.type === "ObjectExpression") {
       const entries = node.properties.map((property) => {
-        if (property.type !== "Property" || property.computed || property.method ||
-            property.shorthand || property.kind !== "init" ||
-            !["Identifier", "Literal"].includes(property.key.type)) {
+        if (
+          property.type !== "Property" ||
+          property.computed ||
+          property.method ||
+          property.shorthand ||
+          property.kind !== "init" ||
+          !["Identifier", "Literal"].includes(property.key.type)
+        ) {
           throw new Error("Unsupported object property");
         }
         const key = property.key.type === "Identifier" ? property.key.name : property.key.value;
@@ -119,10 +128,7 @@ class SmartToolParser {
         };
       }
       const stmt = ast.body[0];
-      if (
-        stmt.type !== "ExpressionStatement" ||
-        stmt.expression.type !== "CallExpression"
-      ) {
+      if (stmt.type !== "ExpressionStatement" || stmt.expression.type !== "CallExpression") {
         return { data: null, error: "Not a function call" };
       }
       const callExpr = stmt.expression;
@@ -130,27 +136,24 @@ class SmartToolParser {
         return { data: null, error: "Invalid function name" };
       }
       const { name } = callExpr.callee;
-      const args = callExpr.arguments.map((arg) =>
-        this._evaluateAST(arg, rawContent),
-      );
+      const args = callExpr.arguments.map((arg) => this._evaluateAST(arg, rawContent));
       const toolDef = Object.hasOwn(this.toolMap, name) ? this.toolMap[name] : null;
       const mcpSchemas = mcpManager.getSchemas();
       const mcpSchema = Object.hasOwn(mcpSchemas, name) ? mcpSchemas[name] : null;
-      
+
       if (!toolDef && !mcpSchema) {
         return { data: null, error: `Unknown tool: ${name}` };
       }
-      
+
       const schema = toolDef ? Object.fromEntries(toolDef.parameters.map((key) => [key, true])) : mcpSchema;
       let finalArgs = {};
       if (typeof schema === "object" && schema !== null) {
-        const keySource = mcpSchema ? (mcpSchema.properties || {}) : schema;
+        const keySource = mcpSchema ? mcpSchema.properties || {} : schema;
         const keys = Object.keys(keySource);
         if (args.length > keys.length) {
           return {
             data: null,
-            error:
-              `Parse error: ${name} accepts at most ${keys.length} arguments, got ${args.length}`,
+            error: `Parse error: ${name} accepts at most ${keys.length} arguments, got ${args.length}`,
           };
         }
         args.forEach((val, i) => {
@@ -217,10 +220,7 @@ class SmartToolParser {
   _readToolCall(text, start) {
     const nextOpen = text.indexOf(OPEN, start);
     const nextClose = text.indexOf(CLOSE, start);
-    const limit = Math.min(
-      nextOpen === -1 ? text.length : nextOpen,
-      nextClose === -1 ? text.length : nextClose,
-    );
+    const limit = Math.min(nextOpen === -1 ? text.length : nextOpen, nextClose === -1 ? text.length : nextClose);
     const closed = text[limit] === CLOSE;
     const source = text.slice(start, limit);
     let end = closed ? limit + 1 : limit;

@@ -158,12 +158,7 @@ class TerminalUI {
     const ts = timestamp || IRCFormatter.getTimestamp();
 
     // 1. Colored format for the terminal (with timestamp)
-    const terminalText = IRCFormatter.formatTerminalMessage(
-      nickname,
-      plainText,
-      this.model.nickname,
-      ts,
-    );
+    const terminalText = IRCFormatter.formatTerminalMessage(nickname, plainText, this.model.nickname, ts);
     const renderedText = renderer.formatMarkdown(terminalText);
     process.stdout.write(`${renderedText}\n`);
 
@@ -289,12 +284,7 @@ class TerminalUI {
     process.stdout.write(`${terminalText}\n`);
 
     // 2. Plain message for the log (with timestamp and status)
-    this.writeToLog(
-      this.activePlugin.formatAction(
-        this.model.nickname,
-        `${actionText} ${statusIcon}`,
-      ),
-    );
+    this.writeToLog(this.activePlugin.formatAction(this.model.nickname, `${actionText} ${statusIcon}`));
   }
 
   /**
@@ -384,4 +374,3 @@ class TerminalUI {
 }
 
 export default TerminalUI;
-

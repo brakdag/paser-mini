@@ -138,9 +138,7 @@ class EvalTools {
    */
   #log(type, args) {
     const argsArray = Array.isArray(args) ? args : [args];
-    const msg = argsArray
-      .map((a) => (typeof a === "object" ? this.#safeStringify(a) : a))
-      .join(" ");
+    const msg = argsArray.map((a) => (typeof a === "object" ? this.#safeStringify(a) : a)).join(" ");
     const timestamp = new Date().toISOString().split("T")[1].split(".")[0];
     this.#trace.push(`[${timestamp}] [${type}] ${msg}`);
   }
@@ -173,7 +171,7 @@ class EvalTools {
     this.#trace = [];
     let result;
     try {
-      const wrappedCode = code.includes('await') ? this.#wrapAwait(code) : code;
+      const wrappedCode = code.includes("await") ? this.#wrapAwait(code) : code;
       result = vm.runInContext(wrappedCode, this.#context, { timeout: 1000 });
 
       // The parent terminates the entire PID namespace at the deadline.
@@ -197,11 +195,7 @@ class EvalTools {
    */
   async executeJS(code) {
     const output = await this.#execute(code);
-    return JSON.stringify(
-      { result: output.result, trace: output.trace },
-      null,
-      2,
-    );
+    return JSON.stringify({ result: output.result, trace: output.trace }, null, 2);
   }
 }
 
@@ -218,4 +212,3 @@ try {
 // Explicit exit also stops unawaited timers on successful calls. Bubblewrap's
 // PID namespace reaper then kills descendants, including detached processes.
 process.stdout.write(JSON.stringify(response), () => process.exit(0));
-

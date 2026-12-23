@@ -21,18 +21,12 @@ describe("FileTools Boundary Evaluation", () => {
   test("read should throw on files > 100KB", async () => {
     const filePath = path.join(testDir, "too_large.txt");
     await fs.writeFile(filePath, "A".repeat(LIMIT + 1));
-    await assert.rejects(
-      async () => fileTools.read(filePath),
-      /File too large/,
-    );
+    await assert.rejects(async () => fileTools.read(filePath), /File too large/);
   });
 
   test("write should throw on content > 100KB", async () => {
     const filePath = path.join(testDir, "write_too_large.txt");
-    await assert.rejects(
-      async () => fileTools.write(filePath, "A".repeat(LIMIT + 1)),
-      /Content too large/,
-    );
+    await assert.rejects(async () => fileTools.write(filePath, "A".repeat(LIMIT + 1)), /Content too large/);
   });
 
   test("tail should return the requested lines for large files", async () => {

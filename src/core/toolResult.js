@@ -9,11 +9,21 @@ import { contentBlocks, describeBlock } from "../infrastructure/contentBlocks.js
 export function normalizeToolResult(value, success = true) {
   /** @type {Record<string, unknown>} */
   const object = value && typeof value === "object" ? { ...value } : {};
-  const action = typeof object.content === "string" && typeof object.type === "string" && ["FOUNTAIN_INJECTION", "QR_DISPLAY"].includes(object.type)
-    ? { type: object.type, content: object.content } : null;
+  const action =
+    typeof object.content === "string" &&
+    typeof object.type === "string" &&
+    ["FOUNTAIN_INJECTION", "QR_DISPLAY"].includes(object.type)
+      ? { type: object.type, content: object.content }
+      : null;
   const { content, isError, ...metadata } = object;
   let payload = value;
-  if (value && typeof value === "object" && !Array.isArray(value) && !Array.isArray(content) && !("mime_type" in object)) {
+  if (
+    value &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    !Array.isArray(content) &&
+    !("mime_type" in object)
+  ) {
     payload = JSON.stringify(value);
   }
   if (Array.isArray(content)) payload = content;
@@ -33,7 +43,7 @@ export function normalizeToolResult(value, success = true) {
  * @returns {string} Textual result.
  */
 export function toolResultText(outcome) {
-  return outcome.content.map(block => describeBlock(block, "terminal")).join("\n");
+  return outcome.content.map((block) => describeBlock(block, "terminal")).join("\n");
 }
 
 /**
@@ -42,17 +52,18 @@ export function toolResultText(outcome) {
  * @returns {string|Array<object>} Model input.
  */
 export function toolResultsContent(results) {
-  const blocks = results.flatMap(entry => {
+  const blocks = results.flatMap((entry) => {
     if (typeof entry === "string") return contentBlocks(entry);
     if (!entry.outcome) return contentBlocks(entry.result?.mime_type ? entry.result : entry.response);
     const { outcome } = entry;
     const metadata = Object.keys(outcome.metadata).length
-      ? [{ type: "text", text: `[Tool metadata] ${JSON.stringify(outcome.metadata)}` }] : [];
+      ? [{ type: "text", text: `[Tool metadata] ${JSON.stringify(outcome.metadata)}` }]
+      : [];
     return [
       { type: "text", text: `[${entry.name || "tool"}] ${outcome.isError ? "✗ ERROR" : "✓ OK"}` },
       ...outcome.content,
       ...metadata,
     ];
   });
-  return blocks.every(block => block.type === "text") ? blocks.map(block => block.text).join("\n\n") : blocks;
+  return blocks.every((block) => block.type === "text") ? blocks.map((block) => block.text).join("\n\n") : blocks;
 }

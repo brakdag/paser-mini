@@ -3,7 +3,18 @@ import assert from "node:assert/strict";
 import { AxiosError } from "axios";
 import ApiCommunicator from "../src/core/ApiCommunicator.js";
 
-const providers = ["gemini", "nvidia", "cohere", "zai", "groq", "cerebras", "cloudflare", "openrouter", "huggingface", "zenmux"];
+const providers = [
+  "gemini",
+  "nvidia",
+  "cohere",
+  "zai",
+  "groq",
+  "cerebras",
+  "cloudflare",
+  "openrouter",
+  "huggingface",
+  "zenmux",
+];
 const data = {
   choices: [{ message: { content: "Answer" } }],
   candidates: [{ content: { parts: [{ text: "Answer" }] } }],
@@ -21,7 +32,11 @@ async function fixture(provider, transport) {
   const settings = { rpm_limit: 60000000 };
   const adapter = new Adapter({
     ui: { displayInfo() {}, displayError() {} },
-    configManager: { get(key, fallback) { return settings[key] ?? fallback; } },
+    configManager: {
+      get(key, fallback) {
+        return settings[key] ?? fallback;
+      },
+    },
   });
   adapter.injectMessage("user", "Earlier context");
   adapter.injectMessage("assistant", "Earlier answer");
@@ -49,7 +64,7 @@ async function fixture(provider, transport) {
    * @param {object} config - Wire request.
    * @returns {Promise<object>} Simulated Axios response.
    */
-  client.defaults.adapter = async config => {
+  client.defaults.adapter = async (config) => {
     dispatches.push(config);
     const result = await transport(config, dispatches.length);
     return { data: result, status: 200, statusText: "OK", headers: {}, config };
@@ -66,16 +81,23 @@ async function fixture(provider, transport) {
  * @returns {AxiosError} Transport failure.
  */
 function failure(config, status, headers = {}) {
-  const response = typeof status === "number"
-    ? { status, statusText: "Unavailable", data: {}, headers, config }
-    : undefined;
-  return new AxiosError("Simulated failure", typeof status === "string" ? status : undefined, config, undefined, response);
+  const response =
+    typeof status === "number" ? { status, statusText: "Unavailable", data: {}, headers, config } : undefined;
+  return new AxiosError(
+    "Simulated failure",
+    typeof status === "string" ? status : undefined,
+    config,
+    undefined,
+    response,
+  );
 }
 
-providers.forEach(provider => {
-  [429, 503, "ECONNRESET", 401].forEach(status => {
+providers.forEach((provider) => {
+  [429, 503, "ECONNRESET", 401].forEach((status) => {
     test(`${provider}: ${status} has one bounded set of wire attempts`, { timeout: 1500 }, async () => {
-      const h = await fixture(provider, async config => { throw failure(config, status); });
+      const h = await fixture(provider, async (config) => {
+        throw failure(config, status);
+      });
       h.adapter.retryHandler.maxRetries = 3;
       await assert.rejects(h.api.send("Current question"));
       assert.equal(h.dispatches.length, status === 401 ? 1 : 3);
@@ -94,16 +116,22 @@ providers.forEach(provider => {
     assert.deepEqual(h.waits, [7000]);
     assert.equal(h.dispatches.length, 2);
     assert.equal(h.adapter.getHistory().length, h.before.length + 2);
-    assert.ok(h.dispatches.every(config => config.signal instanceof AbortSignal));
+    assert.ok(h.dispatches.every((config) => config.signal instanceof AbortSignal));
   });
 
   test(`${provider}: cancellation reaches an active transport and preserves context`, { timeout: 1500 }, async () => {
     let started;
-    const ready = new Promise(resolve => { started = resolve; });
-    const h = await fixture(provider, config => new Promise((resolve, reject) => {
-      config.signal.addEventListener("abort", () => reject(config.signal.reason), { once: true });
-      started();
-    }));
+    const ready = new Promise((resolve) => {
+      started = resolve;
+    });
+    const h = await fixture(
+      provider,
+      (config) =>
+        new Promise((resolve, reject) => {
+          config.signal.addEventListener("abort", () => reject(config.signal.reason), { once: true });
+          started();
+        }),
+    );
     const rejected = assert.rejects(h.api.send("Cancel me"), { name: "UserInterruptException" });
     await ready;
     h.api.cancelPendingRequest();
@@ -115,7 +143,9 @@ providers.forEach(provider => {
 
   test(`${provider}: cancellation discards even a transport that responds late`, { timeout: 1500 }, async () => {
     let started;
-    const ready = new Promise(resolve => { started = resolve; });
+    const ready = new Promise((resolve) => {
+      started = resolve;
+    });
     const deferred = Promise.withResolvers();
     const response = deferred.promise;
     const h = await fixture(provider, async () => data);
@@ -144,7 +174,9 @@ providers.forEach(provider => {
   });
 
   test(`${provider}: cancellation stops backoff and rate-limit waits`, { timeout: 1500 }, async () => {
-    const h = await fixture(provider, async config => { throw failure(config, 503); });
+    const h = await fixture(provider, async (config) => {
+      throw failure(config, 503);
+    });
     /**
      * @param {number} _ms - Scheduled delay.
      * @param {AbortSignal} signal - Request cancellation.
@@ -168,10 +200,14 @@ providers.forEach(provider => {
 
   test(`${provider}: deadline includes rate waits and aborts the active wire request`, { timeout: 1500 }, async (t) => {
     const ready = Promise.withResolvers();
-    const h = await fixture(provider, config => new Promise((resolve, reject) => {
-      config.signal.addEventListener("abort", () => reject(config.signal.reason), { once: true });
-      ready.resolve(undefined);
-    }));
+    const h = await fixture(
+      provider,
+      (config) =>
+        new Promise((resolve, reject) => {
+          config.signal.addEventListener("abort", () => reject(config.signal.reason), { once: true });
+          ready.resolve(undefined);
+        }),
+    );
     t.mock.timers.enable({ apis: ["setTimeout"] });
     h.adapter.retryHandler.maxElapsedMs = 100;
     const expiredTransport = assert.rejects(h.api.send("Timeout transport"), { name: "TimeoutError" });

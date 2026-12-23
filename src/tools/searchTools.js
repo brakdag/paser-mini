@@ -248,4 +248,3 @@ export default class SearchTools {
     return results;
   }
 }
-

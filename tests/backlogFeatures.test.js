@@ -20,8 +20,20 @@ import CommandHandler from "../src/core/commandHandler.js";
  * @returns {CompatibleAdapter} Offline configurable adapter.
  */
 function adapter(values = {}, ui = {}) {
-  const config = { compatible_base_url: "http://localhost:9999/prefix/v1", model_name: "fixture", rpm_limit: 60000000, ...values };
-  const result = new CompatibleAdapter({ ui, configManager: { get(key, fallback) { return key in config ? config[key] : fallback; } } });
+  const config = {
+    compatible_base_url: "http://localhost:9999/prefix/v1",
+    model_name: "fixture",
+    rpm_limit: 60000000,
+    ...values,
+  };
+  const result = new CompatibleAdapter({
+    ui,
+    configManager: {
+      get(key, fallback) {
+        return key in config ? config[key] : fallback;
+      },
+    },
+  });
   result.retryHandler.maxRetries = 1;
   result.startChat(config.model_name, "POLICY");
   return result;
@@ -31,12 +43,12 @@ function adapter(values = {}, ui = {}) {
  * @param {string} content - Text delta.
  * @returns {string} SSE event.
  */
-const delta = content => `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`;
+const delta = (content) => `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`;
 
 test("F01 reads stdin as one literal Unicode document and rejects empty input", async () => {
   const source = "/quit\nmañana 🦊\n";
   const bytes = Buffer.from(source);
-  const chunks = Array.from(bytes, value => Buffer.from([value]));
+  const chunks = Array.from(bytes, (value) => Buffer.from([value]));
   assert.equal(await readPipelineInput(Readable.from(chunks), "Summarize"), `Summarize\n\n${source}`);
   assert.equal(await readPipelineInput(Readable.from([bytes])), source);
   await assert.rejects(readPipelineInput(Readable.from([" \n"])), /empty/);
@@ -47,8 +59,12 @@ test("F01 pipeline separates diagnostics and publishes only a completed response
   const diagnostic = new PassThrough();
   let stdout = "";
   let stderr = "";
-  output.on("data", chunk => { stdout += chunk; });
-  diagnostic.on("data", chunk => { stderr += chunk; });
+  output.on("data", (chunk) => {
+    stdout += chunk;
+  });
+  diagnostic.on("data", (chunk) => {
+    stderr += chunk;
+  });
   const ui = new PipelineUI({ output, diagnostic });
   ui.displayInfo("info");
   ui.displayError("error");
@@ -63,29 +79,53 @@ test("F01 pipeline separates diagnostics and publishes only a completed response
 });
 
 test("F01 a closed output pipe rejects publication", async () => {
-  const output = new Writable({ write(_chunk, _encoding, callback) { callback(Object.assign(new Error("closed"), { code: "EPIPE" })); } });
+  const output = new Writable({
+    write(_chunk, _encoding, callback) {
+      callback(Object.assign(new Error("closed"), { code: "EPIPE" }));
+    },
+  });
   const ui = new PipelineUI({ output, diagnostic: new PassThrough() });
   await assert.rejects(ui.publish(), { code: "EPIPE" });
   ui.close();
 });
 
 /** @type {Array<[string, string, boolean]>} */
-const endpoints = [["http://localhost:9999/v1", "local", false], ["https://fixture.invalid/prefix/v1/", "remote", true]];
+const endpoints = [
+  ["http://localhost:9999/v1", "local", false],
+  ["https://fixture.invalid/prefix/v1/", "remote", true],
+];
 endpoints.forEach(([url, model, authenticated]) => {
-  test(`F02 configurable URL/model/auth: ${model}`, async t => {
+  test(`F02 configurable URL/model/auth: ${model}`, async (t) => {
     const oldKey = process.env.PASER_FIXTURE_KEY;
     process.env.PASER_FIXTURE_KEY = "fixture-secret";
-    t.after(() => { if (oldKey === undefined) delete process.env.PASER_FIXTURE_KEY; else process.env.PASER_FIXTURE_KEY = oldKey; });
-    const a = adapter({ compatible_base_url: url, model_name: model, ...(authenticated ? { compatible_api_key_env: "PASER_FIXTURE_KEY" } : {}) });
+    t.after(() => {
+      if (oldKey === undefined) delete process.env.PASER_FIXTURE_KEY;
+      else process.env.PASER_FIXTURE_KEY = oldKey;
+    });
+    const a = adapter({
+      compatible_base_url: url,
+      model_name: model,
+      ...(authenticated ? { compatible_api_key_env: "PASER_FIXTURE_KEY" } : {}),
+    });
     const requests = [];
     /**
      * Provides an offline transport response.
      * @param {import("axios").InternalAxiosRequestConfig} config - Axios request configuration.
      * @returns {Promise<import("axios").AxiosResponse>} Simulated operation result.
      */
-    a.client.defaults.adapter = async config => {
-      requests.push({ url: a.client.getUri(config), payload: JSON.parse(config.data), auth: config.headers.Authorization });
-      return { status: 200, statusText: "OK", config, headers: {}, data: { choices: [{ message: { content: "answer" } }] } };
+    a.client.defaults.adapter = async (config) => {
+      requests.push({
+        url: a.client.getUri(config),
+        payload: JSON.parse(config.data),
+        auth: config.headers.Authorization,
+      });
+      return {
+        status: 200,
+        statusText: "OK",
+        config,
+        headers: {},
+        data: { choices: [{ message: { content: "answer" } }] },
+      };
     };
     assert.equal(await a.sendMessage("question"), "answer");
     assert.equal(requests[0].url, `${url.replace(/\/$/, "")}/chat/completions`);
@@ -97,9 +137,12 @@ endpoints.forEach(([url, model, authenticated]) => {
 });
 
 [
-  { compatible_base_url: "bad" }, { compatible_base_url: "file:///tmp/a" },
-  { compatible_base_url: "https://user:secret@example.org/v1" }, { model_name: "" },
-  { compatible_api_key_env: "bad name" }, { compatible_api_key_env: "PASER_NONEXISTENT_FIXTURE_CREDENTIAL" },
+  { compatible_base_url: "bad" },
+  { compatible_base_url: "file:///tmp/a" },
+  { compatible_base_url: "https://user:secret@example.org/v1" },
+  { model_name: "" },
+  { compatible_api_key_env: "bad name" },
+  { compatible_api_key_env: "PASER_NONEXISTENT_FIXTURE_CREDENTIAL" },
 ].forEach((values) => {
   test(`F02 invalid endpoint configuration rejects: ${Object.keys(values)[0]} ${Object.values(values)[0]}`, () => {
     assert.throws(() => adapter(values), /compatible|COMPATIBLE|credential/);
@@ -108,54 +151,87 @@ endpoints.forEach(([url, model, authenticated]) => {
 
 test("F03 fragmented Unicode and schwa are previewed before completion and stored exactly once", async () => {
   const previews = [];
-  const a = adapter({}, { previewResponse(text) { previews.push(text); } });
+  const a = adapter(
+    {},
+    {
+      previewResponse(text) {
+        previews.push(text);
+      },
+    },
+  );
   const body = new PassThrough();
-  Object.assign(a.client, { /**
-                             * Provides an offline transport response.
-                             * @param {string} _url - Unused request route.
-                             * @param {object} payload - Captured request payload.
-                             * @param {object} options - Request cancellation options.
-                             * @returns {Promise<object>} Simulated operation result.
-                             */
-  post: async (_url, payload, options) => {
-    assert.equal(payload.stream, true);
-    assert.equal(options.responseType, "stream");
-    return { data: body };
-  } });
+  Object.assign(a.client, {
+    /**
+     * Provides an offline transport response.
+     * @param {string} _url - Unused request route.
+     * @param {object} payload - Captured request payload.
+     * @param {object} options - Request cancellation options.
+     * @returns {Promise<object>} Simulated operation result.
+     */
+    post: async (_url, payload, options) => {
+      assert.equal(payload.stream, true);
+      assert.equal(options.responseType, "stream");
+      return { data: body };
+    },
+  });
   const pending = a.sendMessage("question");
-  await new Promise(resolve => { setImmediate(resolve); });
-  const text = "mañana 🦊 Əread(\"a\")";
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+  const text = 'mañana 🦊 Əread("a")';
   const first = Buffer.from(delta(text));
   // All bytes are individual chunks, including Unicode and the tool marker.
-  Array.from(first).forEach(value => body.write(Buffer.from([value])));
-  await new Promise(resolve => { setImmediate(resolve); });
+  Array.from(first).forEach((value) => body.write(Buffer.from([value])));
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
   assert.ok(previews.includes(text));
-  assert.equal(a.getHistory().filter(entry => entry.role === "assistant").length, 0);
+  assert.equal(a.getHistory().filter((entry) => entry.role === "assistant").length, 0);
   body.end("data: [DONE]\n\n");
   assert.equal(await pending, text);
   assert.equal(previews.at(-1), "");
-  assert.deepEqual(a.getHistory().filter(entry => entry.role === "assistant").map(entry => entry.content), [text]);
+  assert.deepEqual(
+    a
+      .getHistory()
+      .filter((entry) => entry.role === "assistant")
+      .map((entry) => entry.content),
+    [text],
+  );
 });
 
 ["truncated", "error", "length", "native-tools", "cancel"].forEach((ending) => {
   test(`F03 ${ending} rolls back history and clears the partial preview`, async () => {
     const previews = [];
-    const a = adapter({}, { previewResponse(text) { previews.push(text); } });
+    const a = adapter(
+      {},
+      {
+        previewResponse(text) {
+          previews.push(text);
+        },
+      },
+    );
     const body = new PassThrough();
-    Object.assign(a.client, { /**
-                               * Provides an offline transport response.
-                               * @returns {Promise<object>} Simulated operation result.
-                               */
-    post: async () => ({ data: body }) });
+    Object.assign(a.client, {
+      /**
+       * Provides an offline transport response.
+       * @returns {Promise<object>} Simulated operation result.
+       */
+      post: async () => ({ data: body }),
+    });
     const before = structuredClone(a.getHistory());
     const controller = new AbortController();
     const pending = a.sendMessage("question", "user", { signal: controller.signal });
-    await new Promise(resolve => { setImmediate(resolve); });
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
     body.write(delta("partial"));
-    await new Promise(resolve => { setImmediate(resolve); });
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
     if (ending === "error") body.destroy(new Error("stream broke"));
     else if (ending === "length") body.end('data: {"choices":[{"finish_reason":"length"}]}\n\ndata: [DONE]\n\n');
-    else if (ending === "native-tools") body.end('data: {"choices":[{"delta":{"tool_calls":[{}]}}]}\n\ndata: [DONE]\n\n');
+    else if (ending === "native-tools")
+      body.end('data: {"choices":[{"delta":{"tool_calls":[{}]}}]}\n\ndata: [DONE]\n\n');
     else {
       if (ending === "cancel") controller.abort();
       if (ending !== "cancel") body.end();
@@ -167,34 +243,75 @@ test("F03 fragmented Unicode and schwa are previewed before completion and store
 });
 
 test("F03 SSE handles comments and CRLF event boundaries", async () => {
-  const stream = Readable.from([": heartbeat\r\n\r\n", delta("hello").replaceAll("\n", "\r\n"), "data: [DONE]\r\n\r\n"]);
+  const stream = Readable.from([
+    ": heartbeat\r\n\r\n",
+    delta("hello").replaceAll("\n", "\r\n"),
+    "data: [DONE]\r\n\r\n",
+  ]);
   assert.equal(await readChatStream(stream), "hello");
 });
 
 test("F03 tools wait for the complete streamed response and execute once", async () => {
   const ui = {
-    inputQueue: [], setIdentities(user, model) { this.model = model; }, setRenderingMode() {}, setBashEnabled() {}, setCommandHandler() {},
-    previewResponse() {}, displayChatMessage() {}, displayError() {}, startToolMonitoring() {}, endToolMonitoring() {},
+    inputQueue: [],
+    setIdentities(user, model) {
+      this.model = model;
+    },
+    setRenderingMode() {},
+    setBashEnabled() {},
+    setCommandHandler() {},
+    previewResponse() {},
+    displayChatMessage() {},
+    displayError() {},
+    startToolMonitoring() {},
+    endToolMonitoring() {},
   };
   const a = adapter({}, ui);
   const body = new PassThrough();
   let requests = 0;
   let calls = 0;
-  Object.assign(a.client, { /**
-                             * Provides an offline transport response.
-                             * @returns {Promise<object>} Simulated operation result.
-                             */
-  post: async () => { requests += 1; return { data: requests === 1 ? body : Readable.from([delta("done"), "data: [DONE]\n\n"]) }; } });
-  const manager = new ChatManager({ assistant: a, ui, configManager: { get(_key, fallback) { return fallback; }, save() {}, setTemporary() {} },
-    tools: { /**
-              * Counts one completed tool invocation.
-              * @returns {Promise<string>} Simulated operation result.
-              */
-    read: async () => { calls += 1; return "file"; } }, systemInstruction: "POLICY", user: { nickname: "human" }, model: { name: "fixture", nickname: "bot", temperature: 0.7 } });
+  Object.assign(a.client, {
+    /**
+     * Provides an offline transport response.
+     * @returns {Promise<object>} Simulated operation result.
+     */
+    post: async () => {
+      requests += 1;
+      return { data: requests === 1 ? body : Readable.from([delta("done"), "data: [DONE]\n\n"]) };
+    },
+  });
+  const manager = new ChatManager({
+    assistant: a,
+    ui,
+    configManager: {
+      get(_key, fallback) {
+        return fallback;
+      },
+      save() {},
+      setTemporary() {},
+    },
+    tools: {
+      /**
+       * Counts one completed tool invocation.
+       * @returns {Promise<string>} Simulated operation result.
+       */
+      read: async () => {
+        calls += 1;
+        return "file";
+      },
+    },
+    systemInstruction: "POLICY",
+    user: { nickname: "human" },
+    model: { name: "fixture", nickname: "bot", temperature: 0.7 },
+  });
   const running = manager.runOnce("question");
-  await new Promise(resolve => { setImmediate(resolve); });
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
   body.write(delta('Əread("fix'));
-  await new Promise(resolve => { setImmediate(resolve); });
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
   assert.equal(calls, 0);
   body.end(`${delta('ture")')}data: [DONE]\n\n`);
   await running;
@@ -211,20 +328,31 @@ async function shortcutsFixture(t) {
   const previous = process.cwd();
   process.chdir(directory);
   await fs.mkdir(".paser-mini/config", { recursive: true });
-  t.after(async () => { process.chdir(previous); await fs.rm(directory, { recursive: true, force: true }); });
+  t.after(async () => {
+    process.chdir(previous);
+    await fs.rm(directory, { recursive: true, force: true });
+  });
   const sent = [];
   const errors = [];
-  const manager = { /**
-                     * Records the expanded message without command dispatch.
-                     * @param {string} text - Expanded user message.
-                     * @returns {Promise<void>} Simulated operation result.
-                     */
-  processTurn: async text => { sent.push(text); } };
-  const handler = new CommandHandler(/** @type {ChatManager} */ (/** @type {unknown} */ (manager)), { displayError(text) { errors.push(text); } });
+  const manager = {
+    /**
+     * Records the expanded message without command dispatch.
+     * @param {string} text - Expanded user message.
+     * @returns {Promise<void>} Simulated operation result.
+     */
+    processTurn: async (text) => {
+      sent.push(text);
+    },
+  };
+  const handler = new CommandHandler(/** @type {ChatManager} */ (/** @type {unknown} */ (manager)), {
+    displayError(text) {
+      errors.push(text);
+    },
+  });
   return { handler, sent, errors, file: ".paser-mini/config/shortcuts.json" };
 }
 
-test("F04 expands a single literal instruction, preserves whitespace and never dispatches commands recursively", async t => {
+test("F04 expands a single literal instruction, preserves whitespace and never dispatches commands recursively", async (t) => {
   const h = await shortcutsFixture(t);
   await fs.writeFile(h.file, JSON.stringify({ corregir: "Corregí español 🦊", salir: "/quit" }));
   assert.equal(await h.handler.handle("/corregir"), true);
@@ -236,8 +364,16 @@ test("F04 expands a single literal instruction, preserves whitespace and never d
   assert.match(h.errors[0], /Invalid command/);
 });
 
-["{broken", "[]", '{"help":"override"}', '{"custom":5}', '{"models":"override"}', '{"custom":"override"}', '{"model":"override"}'].forEach((content) => {
-  test(`F04 invalid shortcut file reports a clear diagnostic: ${content}`, async t => {
+[
+  "{broken",
+  "[]",
+  '{"help":"override"}',
+  '{"custom":5}',
+  '{"models":"override"}',
+  '{"custom":"override"}',
+  '{"model":"override"}',
+].forEach((content) => {
+  test(`F04 invalid shortcut file reports a clear diagnostic: ${content}`, async (t) => {
     const h = await shortcutsFixture(t);
     await fs.writeFile(h.file, content);
     await h.handler.handle("/unknown");
@@ -246,7 +382,7 @@ test("F04 expands a single literal instruction, preserves whitespace and never d
   });
 });
 
-test("F04 no shortcuts file preserves ordinary messages and diagnoses unknown commands", async t => {
+test("F04 no shortcuts file preserves ordinary messages and diagnoses unknown commands", async (t) => {
   const h = await shortcutsFixture(t);
   assert.equal(await h.handler.handle("ordinary message"), false);
   assert.equal(await h.handler.handle("/unknown"), true);
@@ -261,13 +397,21 @@ async function pipelineFixture(t) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "paser-pipeline-"));
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
   await fs.mkdir(path.join(directory, ".paser-mini/config"), { recursive: true });
-  await fs.writeFile(path.join(directory, ".paser-mini/config/config.json"), JSON.stringify({
-    provider: "COMPATIBLE", model_name: "fixture", compatible_base_url: "http://localhost:9999/prefix/v1", rpm_limit: 60000000,
-  }));
+  await fs.writeFile(
+    path.join(directory, ".paser-mini/config/config.json"),
+    JSON.stringify({
+      provider: "COMPATIBLE",
+      model_name: "fixture",
+      compatible_base_url: "http://localhost:9999/prefix/v1",
+      rpm_limit: 60000000,
+    }),
+  );
   const preload = path.join(directory, "offline.mjs");
   const axiosUrl = new URL("../node_modules/axios/index.js", import.meta.url).href;
   const processorUrl = new URL("../src/core/turnProcessor.js", import.meta.url).href;
-  await fs.writeFile(preload, `
+  await fs.writeFile(
+    preload,
+    `
     import axios from ${JSON.stringify(axiosUrl)};
     import TurnProcessor from ${JSON.stringify(processorUrl)};
     let clock = 0;
@@ -291,9 +435,19 @@ async function pipelineFixture(t) {
       });
       return {status:200,statusText:'OK',headers:{},config,data:{choices:[{message:{content:request.messages.at(-1).content}}]}};
     };
-  `);
+  `,
+  );
   return {
-    directory, args: ["--import", preload, new URL("../src/main.js", import.meta.url).pathname, "--pipeline", "--no-system-instruction", "--message", "Summarize"],
+    directory,
+    args: [
+      "--import",
+      preload,
+      new URL("../src/main.js", import.meta.url).pathname,
+      "--pipeline",
+      "--no-system-instruction",
+      "--message",
+      "Summarize",
+    ],
     env: { PATH: process.env.PATH, HOME: directory, PASER_MINI_LOG_LEVEL: "off" },
   };
 }
@@ -308,14 +462,21 @@ async function runPipeline(h, input, extraEnv = {}) {
   const child = spawn(process.execPath, h.args, { cwd: h.directory, env: { ...h.env, ...extraEnv }, stdio: "pipe" });
   let stdout = "";
   let stderr = "";
-  child.stdout.on("data", chunk => { stdout += chunk; });
-  child.stderr.on("data", chunk => { stderr += chunk; });
+  child.stdout.on("data", (chunk) => {
+    stdout += chunk;
+  });
+  child.stderr.on("data", (chunk) => {
+    stderr += chunk;
+  });
   child.stdin.end(input);
-  const code = await new Promise((resolve, reject) => { child.once("error", reject); child.once("close", resolve); });
+  const code = await new Promise((resolve, reject) => {
+    child.once("error", reject);
+    child.once("close", resolve);
+  });
   return { stdout, stderr, code };
 }
 
-test("F01 real CLI handles multiline redirected input and returns only its reply", async t => {
+test("F01 real CLI handles multiline redirected input and returns only its reply", async (t) => {
   const h = await pipelineFixture(t);
   const result = await runPipeline(h, "/exit\nmañana 🦊\n");
   assert.equal(result.code, 0, result.stderr);
@@ -324,9 +485,13 @@ test("F01 real CLI handles multiline redirected input and returns only its reply
 });
 
 ["empty", "transport"].forEach((failure) => {
-  test(`F01 real CLI ${failure} fails with clean stdout`, async t => {
+  test(`F01 real CLI ${failure} fails with clean stdout`, async (t) => {
     const h = await pipelineFixture(t);
-    const result = await runPipeline(h, failure === "empty" ? "" : "document", failure === "transport" ? { FIXTURE_FAILURE: "1" } : {});
+    const result = await runPipeline(
+      h,
+      failure === "empty" ? "" : "document",
+      failure === "transport" ? { FIXTURE_FAILURE: "1" } : {},
+    );
     assert.notEqual(result.code, 0);
     assert.equal(result.stdout, "");
     assert.match(result.stderr, failure === "empty" ? /stdin is empty/ : /offline fixture failure/);
@@ -335,7 +500,14 @@ test("F01 real CLI handles multiline redirected input and returns only its reply
 
 test("F03 retry discards failed fragments before storing the successful reply", async () => {
   const previews = [];
-  const a = adapter({}, { previewResponse(text) { previews.push(text); } });
+  const a = adapter(
+    {},
+    {
+      previewResponse(text) {
+        previews.push(text);
+      },
+    },
+  );
   a.retryHandler.maxRetries = 2;
   a.retryHandler.maxDelay = 0;
   let attempts = 0;
@@ -345,33 +517,51 @@ test("F03 retry discards failed fragments before storing the successful reply", 
       attempts += 1;
       if (attempts === 2) return { data: Readable.from([delta("fresh"), "data: [DONE]\n\n"]) };
       const body = new PassThrough();
-      setImmediate(() => { body.write(delta("stale")); setImmediate(() => body.destroy(Object.assign(new Error("reset"), { code: "ECONNRESET" }))); });
+      setImmediate(() => {
+        body.write(delta("stale"));
+        setImmediate(() => body.destroy(Object.assign(new Error("reset"), { code: "ECONNRESET" })));
+      });
       return { data: body };
     },
   });
   assert.equal(await a.sendMessage("question"), "fresh");
   assert.deepEqual(previews, ["stale", "", "fresh", ""]);
-  assert.deepEqual(a.getHistory().map(entry => entry.content), ["POLICY", "question", "fresh"]);
+  assert.deepEqual(
+    a.getHistory().map((entry) => entry.content),
+    ["POLICY", "question", "fresh"],
+  );
 });
 
-[false, true].forEach(pendingInput => {
-  test(`F01 real CLI signal interrupts ${pendingInput ? "stdin" : "generation"} with a nonzero exit`, async t => {
+[false, true].forEach((pendingInput) => {
+  test(`F01 real CLI signal interrupts ${pendingInput ? "stdin" : "generation"} with a nonzero exit`, async (t) => {
     const h = await pipelineFixture(t);
     const child = spawn(process.execPath, h.args, {
-      cwd: h.directory, env: { ...h.env, ...(pendingInput ? { FIXTURE_WAIT_INPUT: "1" } : { FIXTURE_PENDING: "1" }) }, stdio: "pipe",
+      cwd: h.directory,
+      env: { ...h.env, ...(pendingInput ? { FIXTURE_WAIT_INPUT: "1" } : { FIXTURE_PENDING: "1" }) },
+      stdio: "pipe",
     });
-    t.after(() => { if (child.exitCode === null) child.kill("SIGKILL"); });
+    t.after(() => {
+      if (child.exitCode === null) child.kill("SIGKILL");
+    });
     let stdout = "";
     let stderr = "";
     let signaled = false;
-    child.stdout.on("data", chunk => { stdout += chunk; });
-    child.stderr.on("data", chunk => {
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on("data", (chunk) => {
       stderr += chunk;
-      if (!signaled && stderr.includes("FIXTURE_READY")) { signaled = true; child.kill("SIGINT"); }
+      if (!signaled && stderr.includes("FIXTURE_READY")) {
+        signaled = true;
+        child.kill("SIGINT");
+      }
     });
     if (!pendingInput) child.stdin.end("document");
     const timer = setTimeout(() => child.kill("SIGKILL"), 15000);
-    const code = await new Promise((resolve, reject) => { child.once("error", reject); child.once("close", resolve); });
+    const code = await new Promise((resolve, reject) => {
+      child.once("error", reject);
+      child.once("close", resolve);
+    });
     clearTimeout(timer);
     assert.equal(code, 130, stderr);
     assert.equal(stdout, "");
@@ -380,7 +570,7 @@ test("F03 retry discards failed fragments before storing the successful reply", 
   });
 });
 
-test("F01 real CLI scheduling limits leave stdout empty and fail", async t => {
+test("F01 real CLI scheduling limits leave stdout empty and fail", async (t) => {
   const h = await pipelineFixture(t);
   const result = await runPipeline(h, "document", { FIXTURE_LIMIT: "1" });
   assert.notEqual(result.code, 0);
@@ -388,7 +578,7 @@ test("F01 real CLI scheduling limits leave stdout empty and fail", async t => {
   assert.match(result.stderr, /Turn time limit/);
 });
 
-test("F01 real CLI reads a redirected file through EOF", async t => {
+test("F01 real CLI reads a redirected file through EOF", async (t) => {
   const h = await pipelineFixture(t);
   const file = path.join(h.directory, "notes.txt");
   await fs.writeFile(file, "first\nsecond 🦊\n");
@@ -397,9 +587,16 @@ test("F01 real CLI reads a redirected file through EOF", async t => {
     const child = spawn(process.execPath, h.args, { cwd: h.directory, env: h.env, stdio: [input.fd, "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
-    child.stdout.on("data", chunk => { stdout += chunk; });
-    child.stderr.on("data", chunk => { stderr += chunk; });
-    const code = await new Promise((resolve, reject) => { child.once("error", reject); child.once("close", resolve); });
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk;
+    });
+    const code = await new Promise((resolve, reject) => {
+      child.once("error", reject);
+      child.once("close", resolve);
+    });
     assert.equal(code, 0, stderr);
     assert.equal(stdout, "Summarize\n\nfirst\nsecond 🦊\n\n");
     assert.equal(stderr, "");
@@ -413,9 +610,11 @@ test("F03 complete oversized SSE events fail before their text is accepted", asy
   await assert.rejects(readChatStream(stream), /event too large/);
 });
 
-test("F04 terminal input preserves shortcut payload whitespace when delivered directly or queued", async t => {
+test("F04 terminal input preserves shortcut payload whitespace when delivered directly or queued", async (t) => {
   const { createInterface } = readline;
-  t.mock.method(readline, "createInterface", () => createInterface({ input: new PassThrough(), output: new PassThrough(), terminal: false }));
+  t.mock.method(readline, "createInterface", () =>
+    createInterface({ input: new PassThrough(), output: new PassThrough(), terminal: false }),
+  );
   const input = new TerminalInput();
   t.after(() => input.close());
   input.init();

@@ -8,33 +8,42 @@ import { promisify } from "node:util";
 
 const run = promisify(execFile);
 
-["26", "25", "24"].forEach(major => {
+["26", "25", "24"].forEach((major) => {
   test(`installer checks Node ${major} and uses locked dependencies with a portable launcher`, async (t) => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "paser-install-"));
     t.after(() => fs.rm(root, { recursive: true, force: true }));
     const project = path.join(root, "project with spaces");
     const home = path.join(root, "home");
     const fakeBin = path.join(root, "fake-bin");
-    await Promise.all([project, home, fakeBin].map(dir => fs.mkdir(dir)));
+    await Promise.all([project, home, fakeBin].map((dir) => fs.mkdir(dir)));
     await fs.copyFile(new URL("../install.sh", import.meta.url), path.join(project, "install.sh"));
     await fs.writeFile(path.join(project, "package.json"), "{}");
     const calls = path.join(root, "calls.txt");
-    await fs.writeFile(path.join(fakeBin, "npm"), '#!/bin/sh\nprintf "npm:%s\\n" "$*" >> "$PASER_TEST_CALLS"\n', { mode: 0o700 });
-    await fs.writeFile(path.join(fakeBin, "node"), `#!/bin/sh
+    await fs.writeFile(path.join(fakeBin, "npm"), '#!/bin/sh\nprintf "npm:%s\\n" "$*" >> "$PASER_TEST_CALLS"\n', {
+      mode: 0o700,
+    });
+    await fs.writeFile(
+      path.join(fakeBin, "node"),
+      `#!/bin/sh
 if [ "$1" = "-p" ]; then
   printf '%s\\n' "$PASER_TEST_MAJOR"
 else
   printf 'cwd:%s\\n' "$PWD" >> "$PASER_TEST_CALLS"
   printf 'arg:%s\\n' "$@" >> "$PASER_TEST_CALLS"
 fi
-`, { mode: 0o700 });
+`,
+      { mode: 0o700 },
+    );
     const env = {
-      PATH: `${fakeBin}:${process.env.PATH}`, HOME: home,
-      PASER_TEST_CALLS: calls, PASER_TEST_MAJOR: major,
+      PATH: `${fakeBin}:${process.env.PATH}`,
+      HOME: home,
+      PASER_TEST_CALLS: calls,
+      PASER_TEST_MAJOR: major,
     };
     if (major !== "26") {
       await assert.rejects(run("bash", ["install.sh"], { cwd: project, env }), {
-        code: 1, stdout: /Node 26.x is required/,
+        code: 1,
+        stdout: /Node 26.x is required/,
       });
       await assert.rejects(fs.access(calls));
       return;

@@ -21,8 +21,13 @@ export function normalizeBudgetMessage(message) {
 function mediaCount(value) {
   if (!value || typeof value !== "object") return 0;
   if (Array.isArray(value)) return value.reduce((sum, item) => sum + mediaCount(item), 0);
-  if ("inline_data" in value || "inlineData" in value || "image_url" in value ||
-      ("type" in value && ["image", "audio", "video", "document", "input_audio"].includes(String(value.type)))) return 1;
+  if (
+    "inline_data" in value ||
+    "inlineData" in value ||
+    "image_url" in value ||
+    ("type" in value && ["image", "audio", "video", "document", "input_audio"].includes(String(value.type)))
+  )
+    return 1;
   return Object.values(value).reduce((sum, item) => sum + mediaCount(item), 0);
 }
 
@@ -36,7 +41,9 @@ function mediaCount(value) {
  */
 export function estimateContextTokens(messages, systemInstruction, charsPerToken, extra = {}) {
   const normalized = messages.map(normalizeBudgetMessage);
-  const system = normalized.some(message => message.role === "system" && message.content === systemInstruction) ? "" : systemInstruction || "";
+  const system = normalized.some((message) => message.role === "system" && message.content === systemInstruction)
+    ? ""
+    : systemInstruction || "";
   const content = { messages: normalized, ...(system ? { system } : {}), ...extra };
   return Math.ceil(JSON.stringify(content).length / charsPerToken) + mediaCount(content) * 2048;
 }
@@ -51,10 +58,20 @@ export function estimateContextTokens(messages, systemInstruction, charsPerToken
 export function contextSettings(limit, output, charsPerToken) {
   const parsedLimit = Number(limit);
   const parsedOutput = Number(output);
-  if ([limit, output].some(value => typeof value !== "number" && !(typeof value === "string" && /^\d+$/u.test(value.trim()))) ||
-      !Number.isSafeInteger(parsedLimit) || parsedLimit < 0 || !Number.isSafeInteger(parsedOutput) || parsedOutput < 1 ||
-      !Number.isFinite(charsPerToken) || charsPerToken <= 0) {
-    throw new Error("CONTEXT_CONFIG: expected a nonnegative integer limit, positive integer output reserve and positive token ratio");
+  if (
+    [limit, output].some(
+      (value) => typeof value !== "number" && !(typeof value === "string" && /^\d+$/u.test(value.trim())),
+    ) ||
+    !Number.isSafeInteger(parsedLimit) ||
+    parsedLimit < 0 ||
+    !Number.isSafeInteger(parsedOutput) ||
+    parsedOutput < 1 ||
+    !Number.isFinite(charsPerToken) ||
+    charsPerToken <= 0
+  ) {
+    throw new Error(
+      "CONTEXT_CONFIG: expected a nonnegative integer limit, positive integer output reserve and positive token ratio",
+    );
   }
   return { limit: parsedLimit, output: parsedOutput, charsPerToken };
 }
@@ -74,12 +91,13 @@ function shortenText(value, fraction) {
     return value.slice(0, head) + marker + value.slice(-(length - marker.length - head));
   }
   if (Array.isArray(value)) {
-    const items = value.map(item => shortenText(item, fraction));
+    const items = value.map((item) => shortenText(item, fraction));
     return items.some((item, index) => item !== value[index]) ? items : value;
   }
   if (!value || typeof value !== "object") return value;
   // Never slice base64, URLs, tool arguments, identifiers or provider metadata.
-  const entries = Object.entries(value).map(([key, item]) => [key,
+  const entries = Object.entries(value).map(([key, item]) => [
+    key,
     ["text", "content", "parts", "resource"].includes(key) ? shortenText(item, fraction) : item,
   ]);
   return entries.some(([key, item]) => item !== value[key]) ? Object.fromEntries(entries) : value;
@@ -105,19 +123,22 @@ export function planContext(messages, settings, systemInstruction, extra = {}) {
    * @param {object} message - History entry.
    * @returns {boolean} Whether this entry is pinned.
    */
-  const pinned = message => ["system", "developer"].includes(message.role);
+  const pinned = (message) => ["system", "developer"].includes(message.role);
   /**
    * Estimates total request usage including reserves.
    * @param {object[]} entries - Retained messages.
    * @returns {number} Estimated total tokens.
    */
-  const cost = entries => estimateContextTokens(entries, systemInstruction, settings.charsPerToken, extra) + settings.output + 500;
-  const units = [...new Set(messages.filter(message => !pinned(message)).map(message => message.contextTurn || "legacy"))];
+  const cost = (entries) =>
+    estimateContextTokens(entries, systemInstruction, settings.charsPerToken, extra) + settings.output + 500;
+  const units = [
+    ...new Set(messages.filter((message) => !pinned(message)).map((message) => message.contextTurn || "legacy")),
+  ];
   let retained = messages.slice();
   let index = 0;
   while (cost(retained) > settings.limit && index < units.length - 1) {
     const removed = units[index];
-    retained = retained.filter(message => pinned(message) || (message.contextTurn || "legacy") !== removed);
+    retained = retained.filter((message) => pinned(message) || (message.contextTurn || "legacy") !== removed);
     index += 1;
   }
   if (cost(retained) <= settings.limit) return retained;
@@ -126,14 +147,15 @@ export function planContext(messages, settings, systemInstruction, extra = {}) {
    * @param {number} fraction - Fraction of text to retain.
    * @returns {object[]} Shortened history.
    */
-  const shortened = fraction => retained.map(message => {
-    if (pinned(message)) return message;
-    const copy = { ...message };
-    ["content", "parts", "text", "sourceContent"].forEach(key => {
-      if (key in copy) copy[key] = shortenText(copy[key], fraction);
+  const shortened = (fraction) =>
+    retained.map((message) => {
+      if (pinned(message)) return message;
+      const copy = { ...message };
+      ["content", "parts", "text", "sourceContent"].forEach((key) => {
+        if (key in copy) copy[key] = shortenText(copy[key], fraction);
+      });
+      return Object.keys(copy).some((key) => copy[key] !== message[key]) ? copy : message;
     });
-    return Object.keys(copy).some(key => copy[key] !== message[key]) ? copy : message;
-  });
   let result = shortened(0);
   const target = Math.max(settings.limit, cost(result));
   let low = 0;

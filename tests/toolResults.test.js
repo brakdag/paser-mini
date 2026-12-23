@@ -13,12 +13,27 @@ import { normalizeToolResult, toolResultsContent } from "../src/core/toolResult.
 import { normalizeContent } from "../src/infrastructure/historyNormalizer.js";
 
 const image = { type: "image", mimeType: "image/png", data: "YWJj" };
-const resource = { type: "resource", resource: { uri: "fixture:///readme", mimeType: "text/plain", text: "resource body" } };
-const binary = { type: "resource", resource: { uri: "fixture:///file", mimeType: "application/octet-stream", blob: "ZGVm" } };
+const resource = {
+  type: "resource",
+  resource: { uri: "fixture:///readme", mimeType: "text/plain", text: "resource body" },
+};
+const binary = {
+  type: "resource",
+  resource: { uri: "fixture:///file", mimeType: "application/octet-stream", blob: "ZGVm" },
+};
 const unknown = { type: "future", payload: { ordered: [1, 2] } };
 const audio = { type: "audio", mimeType: "audio/wav", data: "YXVkaW8=" };
 const link = { type: "resource_link", uri: "fixture:///linked", name: "linked", mimeType: "text/plain" };
-const rich = [{ type: "text", text: "first" }, image, resource, binary, unknown, audio, link, { type: "text", text: "last" }];
+const rich = [
+  { type: "text", text: "first" },
+  image,
+  resource,
+  binary,
+  unknown,
+  audio,
+  link,
+  { type: "text", text: "last" },
+];
 
 /**
  * Records production engine output without terminal effects.
@@ -26,21 +41,43 @@ const rich = [{ type: "text", text: "first" }, image, resource, binary, unknown,
  */
 function recordingUI() {
   return {
-    model: { nickname: "agent" }, inputQueue: [], monitored: [], displayed: [],
+    model: { nickname: "agent" },
+    inputQueue: [],
+    monitored: [],
+    displayed: [],
     startToolMonitoring() {},
-    endToolMonitoring(name, success) { this.monitored.push({ name, success }); },
-    displayChatMessage(name, message) { this.displayed.push({ name, message }); },
-    displayRawMessage(message) { this.displayed.push(message); },
-    displayError(message) { throw new Error(message); },
+    endToolMonitoring(name, success) {
+      this.monitored.push({ name, success });
+    },
+    displayChatMessage(name, message) {
+      this.displayed.push({ name, message });
+    },
+    displayRawMessage(message) {
+      this.displayed.push(message);
+    },
+    displayError(message) {
+      throw new Error(message);
+    },
   };
 }
 
 test("normalization preserves mixed blocks, annotations, metadata and assistant thought filtering", () => {
   const input = ["before", image, resource, unknown, "<thought>private</thought>after"];
   const normalized = normalizeContent(input, "assistant");
-  assert.deepEqual(normalized, [{ type: "text", text: "before" }, image, resource, unknown, { type: "text", text: "after" }]);
+  assert.deepEqual(normalized, [
+    { type: "text", text: "before" },
+    image,
+    resource,
+    unknown,
+    { type: "text", text: "after" },
+  ]);
   assert.equal(input[4], "<thought>private</thought>after");
-  const outcome = normalizeToolResult({ content: rich, isError: true, structuredContent: { answer: 42 }, _meta: { trace: "abc" } });
+  const outcome = normalizeToolResult({
+    content: rich,
+    isError: true,
+    structuredContent: { answer: 42 },
+    _meta: { trace: "abc" },
+  });
   assert.equal(outcome.isError, true);
   assert.deepEqual(outcome.content, rich);
   assert.deepEqual(outcome.metadata, { structuredContent: { answer: 42 }, _meta: { trace: "abc" } });
@@ -60,10 +97,14 @@ test("two MCP tools retain block order and remote errors through the real turn a
   t.mock.method(Client.prototype, "connect", async () => {});
   t.mock.method(Client.prototype, "close", async () => {});
   t.mock.method(Client.prototype, "listTools", async () => ({
-    tools: ["first", "second"].map(name => ({ name, inputSchema: { type: "object", properties: {} } })),
+    tools: ["first", "second"].map((name) => ({ name, inputSchema: { type: "object", properties: {} } })),
   }));
   t.mock.method(Client.prototype, "callTool", async ({ name }) => (name === "first" ? first : second));
-  const manager = new McpManager({ createStdioTransport() { return { stderr: new PassThrough() }; } });
+  const manager = new McpManager({
+    createStdioTransport() {
+      return { stderr: new PassThrough() };
+    },
+  });
   t.after(() => manager.shutdown());
   await manager.connectServer("fixture", { command: "fake" });
   assert.deepEqual(await manager.getTools().mcp_fixture_second({}), second);
@@ -76,29 +117,39 @@ test("two MCP tools retain block order and remote errors through the real turn a
   const assistant = {
     async sendMessage(message) {
       sent.push(message);
-      return sent.length === 1 ? 'Əmcp_fixture_first() Əmcp_fixture_second()' : "done";
+      return sent.length === 1 ? "Əmcp_fixture_first() Əmcp_fixture_second()" : "done";
     },
   };
   const turn = new TurnProcessor(assistant, tools, parser, engine, ui, new RepetitionDetector());
   await turn.process("go");
   assert.equal(sent.length, 2);
-  assert.deepEqual(ui.monitored.map(entry => entry.success), [true, false]);
+  assert.deepEqual(
+    ui.monitored.map((entry) => entry.success),
+    [true, false],
+  );
   assert.deepEqual(ui.displayed, [{ name: "agent", message: "done" }]);
   assert.deepEqual(sent[1], [
-    { type: "text", text: "[mcp_fixture_first] ✓ OK" }, ...first.content,
-    { type: "text", text: "[mcp_fixture_second] ✗ ERROR" }, ...rich,
+    { type: "text", text: "[mcp_fixture_first] ✓ OK" },
+    ...first.content,
+    { type: "text", text: "[mcp_fixture_second] ✗ ERROR" },
+    ...rich,
     { type: "text", text: '[Tool metadata] {"structuredContent":{"reason":"remote failure"}}' },
   ]);
 });
 
-["success", "remote error", "exception"].forEach(status => {
+["success", "remote error", "exception"].forEach((status) => {
   test(`terminal shows only the tool call and status for ${status}, preserving the result for the model`, async (t) => {
     const ui = new TerminalUI();
     const output = [];
     const logged = [];
     t.after(() => ui.close());
-    t.mock.method(process.stdout, "write", text => { output.push(String(text)); return true; });
-    t.mock.method(ui, "writeToLog", text => { logged.push(text); });
+    t.mock.method(process.stdout, "write", (text) => {
+      output.push(String(text));
+      return true;
+    });
+    t.mock.method(ui, "writeToLog", (text) => {
+      logged.push(text);
+    });
     const parser = new SmartToolParser();
     const tools = {
       async search() {
@@ -122,14 +173,17 @@ test("two MCP tools retain block order and remote errors through the real turn a
     assert.match(output[1], /done/);
     assert.equal(logged.length, 2);
     assert.match(logged[0], new RegExp(`search \\(busqueda\\) ${icon}`));
-    assert.doesNotMatch([...output, ...logged].join("\n"), /first|resource body|YWJj|ZGVm|structuredContent|private failure body|Ə|ə/);
+    assert.doesNotMatch(
+      [...output, ...logged].join("\n"),
+      /first|resource body|YWJj|ZGVm|structuredContent|private failure body|Ə|ə/,
+    );
     assert.match(JSON.stringify(sent[1]), status === "exception" ? /private failure body/ : /resource body.*answer/s);
     assert.equal(ui.activeSpinners.size, 0);
   });
 });
 
-["FOUNTAIN_INJECTION", "QR_DISPLAY"].forEach(type => {
-  [false, true].forEach(isError => {
+["FOUNTAIN_INJECTION", "QR_DISPLAY"].forEach((type) => {
+  [false, true].forEach((isError) => {
     test(`${type} dispatches local control only on success (${isError})`, async () => {
       const ui = recordingUI();
       const parser = new SmartToolParser();
@@ -139,8 +193,17 @@ test("two MCP tools retain block order and remote errors through the real turn a
       };
       const engine = new ExecutionEngine(tools, parser, ui);
       const injected = [];
-      const result = await ToolExecutor.execute([{ data: { name: "special", args: {} } }], engine, ui,
-        { injectMessage(role, content) { injected.push({ role, content }); } }, parser);
+      const result = await ToolExecutor.execute(
+        [{ data: { name: "special", args: {} } }],
+        engine,
+        ui,
+        {
+          injectMessage(role, content) {
+            injected.push({ role, content });
+          },
+        },
+        parser,
+      );
       assert.equal(result.executionErrorCount, isError ? 1 : 0);
       assert.equal(result.terminate, type === "FOUNTAIN_INJECTION" && !isError);
       assert.equal(ui.displayed.length, isError ? 0 : 1);
@@ -149,11 +212,29 @@ test("two MCP tools retain block order and remote errors through the real turn a
   });
 });
 
-const providers = ["gemini", "nvidia", "cohere", "zai", "groq", "cerebras", "cloudflare", "openrouter", "huggingface", "zenmux"];
-providers.forEach(provider => {
+const providers = [
+  "gemini",
+  "nvidia",
+  "cohere",
+  "zai",
+  "groq",
+  "cerebras",
+  "cloudflare",
+  "openrouter",
+  "huggingface",
+  "zenmux",
+];
+providers.forEach((provider) => {
   test(`${provider}: wire payload preserves text order and explicitly handles unsupported content`, async () => {
     const { default: Adapter } = await import(`../src/infrastructure/${provider}/adapter.js`);
-    const adapter = new Adapter({ ui: {}, configManager: { get(key, fallback) { return key === "rpm_limit" ? 60000000 : fallback; } } });
+    const adapter = new Adapter({
+      ui: {},
+      configManager: {
+        get(key, fallback) {
+          return key === "rpm_limit" ? 60000000 : fallback;
+        },
+      },
+    });
     const { client } = adapter;
     let payload = {};
     /**
@@ -161,13 +242,19 @@ providers.forEach(provider => {
      * @param {object} config - Axios request configuration.
      * @returns {Promise<object>} Simulated HTTP response.
      */
-    client.defaults.adapter = async config => {
+    client.defaults.adapter = async (config) => {
       payload = JSON.parse(config.data);
-      return { status: 200, statusText: "OK", headers: {}, config, data: {
-        choices: [{ message: { content: "Answer" } }],
-        candidates: [{ content: { parts: [{ text: "Answer" }] } }],
-        message: { content: [{ text: "Answer" }] },
-      } };
+      return {
+        status: 200,
+        statusText: "OK",
+        headers: {},
+        config,
+        data: {
+          choices: [{ message: { content: "Answer" } }],
+          candidates: [{ content: { parts: [{ text: "Answer" }] } }],
+          message: { content: [{ text: "Answer" }] },
+        },
+      };
     };
     adapter.setImmersionMode(true);
     await adapter.sendMessage(rich);
@@ -180,7 +267,10 @@ providers.forEach(provider => {
     if (provider === "gemini") {
       assert.deepEqual(payload.contents[0].parts[1], { inline_data: { mime_type: "image/png", data: "YWJj" } });
     } else if (provider === "openrouter") {
-      assert.deepEqual(payload.messages[0].content[1], { type: "image_url", image_url: { url: "data:image/png;base64,YWJj" } });
+      assert.deepEqual(payload.messages[0].content[1], {
+        type: "image_url",
+        image_url: { url: "data:image/png;base64,YWJj" },
+      });
     } else {
       assert.match(serialized, /Unsupported content: image/);
       assert.doesNotMatch(serialized, /YWJj/);
@@ -197,7 +287,9 @@ test("remote isError counts toward turn error limits and never records success",
   const ui = recordingUI();
   const errors = [];
   /** @param {string} message - Turn termination explanation. */
-  ui.displayError = message => { errors.push(message); };
+  ui.displayError = (message) => {
+    errors.push(message);
+  };
   const parser = new SmartToolParser();
   const tools = {
     /** @returns {Promise<object>} Remote failure returned without throwing. */
@@ -207,7 +299,10 @@ test("remote isError counts toward turn error limits and never records success",
   const successes = t.mock.method(engine.toolTracker, "recordSuccess");
   let requests = 0;
   const assistant = {
-    async sendMessage() { requests += 1; return 'Əread("file") Əread("file") Əread("file")'; },
+    async sendMessage() {
+      requests += 1;
+      return 'Əread("file") Əread("file") Əread("file")';
+    },
   };
   const turn = new TurnProcessor(assistant, tools, parser, engine, ui, new RepetitionDetector(), { maxErrors: 2 });
   await assert.rejects(turn.process("go"), /consecutive error limit/);
@@ -228,9 +323,17 @@ test("Fountain preserves earlier rich tool results and remote metadata cannot tr
   };
   const engine = new ExecutionEngine(tools, parser, ui);
   const injected = [];
-  const result = await ToolExecutor.execute([
-    { data: { name: "remote", args: {} } }, { data: { name: "scene", args: { scene: "scene", action: "action" } } },
-  ], engine, ui, { injectMessage(role, content) { injected.push({ role, content }); } }, parser);
+  const result = await ToolExecutor.execute(
+    [{ data: { name: "remote", args: {} } }, { data: { name: "scene", args: { scene: "scene", action: "action" } } }],
+    engine,
+    ui,
+    {
+      injectMessage(role, content) {
+        injected.push({ role, content });
+      },
+    },
+    parser,
+  );
   assert.equal(result.terminate, true);
   assert.deepEqual(ui.displayed, [{ name: "system", message: "scene" }]);
   assert.deepEqual(injected[0].content.slice(1, 1 + rich.length), rich);

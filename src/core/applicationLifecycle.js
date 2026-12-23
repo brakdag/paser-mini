@@ -58,8 +58,10 @@ export default class ApplicationLifecycle {
         }
       };
       await bounded(async () => {
-        const results = await Promise.allSettled(this.resources.map(dispose => Promise.resolve().then(dispose)));
-        results.forEach(result => { if (result.status === "rejected") errors.push(result.reason); });
+        const results = await Promise.allSettled(this.resources.map((dispose) => Promise.resolve().then(dispose)));
+        results.forEach((result) => {
+          if (result.status === "rejected") errors.push(result.reason);
+        });
       }, this.timeoutMs * 0.8);
       await bounded(async () => this.flush(), deadline - Date.now());
       if (errors.length) throw new AggregateError(errors, "Application cleanup failed");
@@ -92,12 +94,16 @@ export async function runProcess(work, lifecycle) {
    * Stops on a termination signal.
    * @returns {void}
    */
-  const signal = () => { exitCode = 130; console.error("Paser Mini interrupted"); stop(); };
+  const signal = () => {
+    exitCode = 130;
+    console.error("Paser Mini interrupted");
+    stop();
+  };
   /**
    * @param {unknown} error - Unhandled failure.
    * @returns {void}
    */
-  const fatal = error => stop(error || new Error("Unhandled failure"));
+  const fatal = (error) => stop(error || new Error("Unhandled failure"));
   process.on("SIGINT", signal);
   process.on("SIGTERM", signal);
   process.on("uncaughtException", fatal);

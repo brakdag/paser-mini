@@ -23,18 +23,36 @@ function harness(reply, limits = {}) {
   const messages = [];
   const monitoring = [];
   const ui = {
-    model: { nickname: "agent" }, inputQueue: [], bashEnabled: true,
-    displayError(message) { errors.push(message); },
-    displayChatMessage(nick, message) { messages.push({ nick, message }); },
-    displayRawMessage(message) { messages.push(message); },
-    startToolMonitoring() { monitoring.push("start"); },
-    endToolMonitoring(_name, success) { monitoring.push(success ? "success" : "failure"); },
+    model: { nickname: "agent" },
+    inputQueue: [],
+    bashEnabled: true,
+    displayError(message) {
+      errors.push(message);
+    },
+    displayChatMessage(nick, message) {
+      messages.push({ nick, message });
+    },
+    displayRawMessage(message) {
+      messages.push(message);
+    },
+    startToolMonitoring() {
+      monitoring.push("start");
+    },
+    endToolMonitoring(_name, success) {
+      monitoring.push(success ? "success" : "failure");
+    },
   };
   const tools = {
-    async read(...args) { calls.push(args); return "unchanged"; },
+    async read(...args) {
+      calls.push(args);
+      return "unchanged";
+    },
   };
   const assistant = {
-    async sendMessage(message) { requests.push(message); return reply; },
+    async sendMessage(message) {
+      requests.push(message);
+      return reply;
+    },
     injectMessage() {},
   };
   const parser = new SmartToolParser();
@@ -48,7 +66,11 @@ function harness(reply, limits = {}) {
 
 test("default turns exceed former request, action, repetition and time limits until the model finishes", async (t) => {
   let time = 0;
-  const h = harness('Əread("a")', { now() { return time; } });
+  const h = harness('Əread("a")', {
+    now() {
+      return time;
+    },
+  });
   h.processor.repetitionDetector = new RepetitionDetector();
   t.mock.method(h.tools, "read", async (...args) => {
     h.calls.push(args);
@@ -74,7 +96,10 @@ test("default turns exceed former request, action, repetition and time limits un
 test("default turns return repeated tool and argument errors to the model until it finishes", async (t) => {
   const h = harness("");
   h.processor.repetitionDetector = new RepetitionDetector();
-  t.mock.method(h.tools, "read", async (...args) => { h.calls.push(args); throw new Error("tool failed"); });
+  t.mock.method(h.tools, "read", async (...args) => {
+    h.calls.push(args);
+    throw new Error("tool failed");
+  });
   t.mock.method(h.processor.assistant, "sendMessage", async (message) => {
     h.requests.push(message);
     return h.requests.length === 1 ? Array(12).fill('Əread("a") Əread()').join(" ") : "finished";
@@ -96,9 +121,9 @@ test("scheduling budgets are unlimited by default and finite overrides remain va
   assert.equal(control.maxRequests, Infinity);
   assert.equal(control.maxErrors, Infinity);
   assert.equal(control.deadline, Infinity);
-  ["maxActions", "maxRequests", "maxErrors", "maxDurationMs"].forEach(key => {
+  ["maxActions", "maxRequests", "maxErrors", "maxDurationMs"].forEach((key) => {
     assert.doesNotThrow(() => new TurnControl({}, { [key]: Infinity }));
-    [0, -1, -Infinity, NaN, 1.5, "2"].forEach(value => {
+    [0, -1, -Infinity, NaN, 1.5, "2"].forEach((value) => {
       assert.throws(() => new TurnControl({}, { [key]: value }), RangeError);
     });
   });
@@ -125,7 +150,10 @@ test("changed output permits progress but cannot bypass the action budget within
    * @param {...unknown} args Recorded invocation arguments.
    * @returns {Promise<string>} The simulated tool result.
    */
-  h.tools.read = async (...args) => { h.calls.push(args); return `revision ${h.calls.length}`; };
+  h.tools.read = async (...args) => {
+    h.calls.push(args);
+    return `revision ${h.calls.length}`;
+  };
   await assert.rejects(h.processor.process("go"), TurnLimitError);
   assert.equal(h.calls.length, 3);
   assert.equal(h.requests.length, 1);
@@ -140,7 +168,12 @@ test("changed output permits progress but cannot bypass the action budget within
       actions: { maxActions: 2 },
       requests: { maxRequests: 2 },
       errors: { maxErrors: 2 },
-      duration: { maxDurationMs: 10, now() { return time; } },
+      duration: {
+        maxDurationMs: 10,
+        now() {
+          return time;
+        },
+      },
       attempts: {},
       "unchanged results": {},
     };
@@ -189,14 +222,17 @@ test("changed output permits progress but cannot bypass the action budget within
 
 [false, true].forEach((parserFailure) => {
   test(`${parserFailure ? "argument" : "execution"} failures terminate within a batch at the consecutive error limit`, async () => {
-    const call = parserFailure ? 'Əread()' : 'Əread("a")';
+    const call = parserFailure ? "Əread()" : 'Əread("a")';
     const h = harness(Array(8).fill(call).join(" "), { maxErrors: 3 });
     /**
      * Simulates a tool result or failure at the tested boundary.
      * @param {...unknown} args Recorded invocation arguments.
      * @returns {Promise<string>} The simulated tool result.
      */
-    h.tools.read = async (...args) => { h.calls.push(args); throw new Error("tool broke"); };
+    h.tools.read = async (...args) => {
+      h.calls.push(args);
+      throw new Error("tool broke");
+    };
     await assert.rejects(h.processor.process("go"), TurnLimitError);
     assert.equal(h.calls.length, parserFailure ? 0 : 3);
     assert.equal(h.requests.length, 1);
@@ -209,7 +245,11 @@ test("executor preserves execution status separately from argument errors in ord
   const h = harness("");
   let step = 0;
   /** @returns {Promise<string>} Fails once, then succeeds. */
-  h.tools.read = async () => { step += 1; if (step === 1) throw new Error("broken"); return "ok"; };
+  h.tools.read = async () => {
+    step += 1;
+    if (step === 1) throw new Error("broken");
+    return "ok";
+  };
   const calls = h.parser.extractToolCalls('Əread("a") Əread() Əread("b")');
   const result = await ToolExecutor.execute(calls, h.engine, h.ui, {}, h.parser);
   assert.equal(result.errorCount, 1);
@@ -250,13 +290,22 @@ test("repeated prose recovery exhausts the model exchange budget", async () => {
 
 test("deadline after a tool prevents the next tool and model request", async () => {
   let time = 0;
-  const h = harness('Əread("a") Əread("b")', { now() { return time; }, maxDurationMs: 10 });
+  const h = harness('Əread("a") Əread("b")', {
+    now() {
+      return time;
+    },
+    maxDurationMs: 10,
+  });
   /**
    * Simulates a tool result or failure at the tested boundary.
    * @param {...unknown} args Recorded invocation arguments.
    * @returns {Promise<string>} The simulated tool result.
    */
-  h.tools.read = async (...args) => { h.calls.push(args); time = 10; return "ok"; };
+  h.tools.read = async (...args) => {
+    h.calls.push(args);
+    time = 10;
+    return "ok";
+  };
   await assert.rejects(h.processor.process("go"), TurnLimitError);
   assert.equal(h.calls.length, 1);
   assert.equal(h.requests.length, 1);
@@ -265,17 +314,27 @@ test("deadline after a tool prevents the next tool and model request", async () 
 });
 
 test("deadline after an initial response prevents tools and final rendering, including pure mode", async () => {
-  await Promise.all([false, true].map(async (pure) => {
-    let time = 0;
-    const h = harness("unused", { now() { return time; }, maxDurationMs: 10 });
-    h.engine.strictPureMode = pure;
-    /** @returns {Promise<string>} Delivers a tool request after the deadline. */
-    h.processor.api.assistant.sendMessage = async () => { time = 10; return 'Əread("a")'; };
-    await assert.rejects(h.processor.process("go"), TurnLimitError);
-    assert.equal(h.calls.length, 0);
-    assert.deepEqual(h.messages, []);
-    assert.match(h.errors[0], /time limit/);
-  }));
+  await Promise.all(
+    [false, true].map(async (pure) => {
+      let time = 0;
+      const h = harness("unused", {
+        now() {
+          return time;
+        },
+        maxDurationMs: 10,
+      });
+      h.engine.strictPureMode = pure;
+      /** @returns {Promise<string>} Delivers a tool request after the deadline. */
+      h.processor.api.assistant.sendMessage = async () => {
+        time = 10;
+        return 'Əread("a")';
+      };
+      await assert.rejects(h.processor.process("go"), TurnLimitError);
+      assert.equal(h.calls.length, 0);
+      assert.deepEqual(h.messages, []);
+      assert.match(h.errors[0], /time limit/);
+    }),
+  );
 });
 
 [false, true].forEach((queuedInput) => {
@@ -306,19 +365,29 @@ test("deadline after an initial response prevents tools and final rendering, inc
     const h = harness('Əread("a") Əread("b")', { maxErrors: 1 });
     if (failurePoint === "start") {
       /** Throws at the selected boundary. */
-      h.ui.startToolMonitoring = () => { h.monitoring.push("start"); throw new Error("UI failed"); };
+      h.ui.startToolMonitoring = () => {
+        h.monitoring.push("start");
+        throw new Error("UI failed");
+      };
     }
     if (failurePoint === "end") {
       /** Throws at the selected boundary. */
-      h.ui.endToolMonitoring = () => { h.monitoring.push("end"); throw new Error("UI failed"); };
+      h.ui.endToolMonitoring = () => {
+        h.monitoring.push("end");
+        throw new Error("UI failed");
+      };
     }
     if (failurePoint === "format") {
       /** Throws at the selected boundary. */
-      h.parser.formatToolResponse = () => { throw new Error("format failed"); };
+      h.parser.formatToolResponse = () => {
+        throw new Error("format failed");
+      };
     }
     if (failurePoint === "tool") {
       /** Throws at the selected boundary. */
-      h.tools.read = async () => { throw new UserInterruptException(); };
+      h.tools.read = async () => {
+        throw new UserInterruptException();
+      };
     }
     if (failurePoint === "start") await assert.rejects(h.processor.process("go"), TurnLimitError);
     else await assert.rejects(h.processor.process("go"), /failed|interrupted/i);
@@ -340,7 +409,6 @@ test("argument key order cannot bypass unchanged-result detection", async () => 
   assert.equal(h.calls.length, 2);
 });
 
-
 test("the per-call total cap also stops calls whose output keeps changing", async () => {
   const h = harness('Əread("a")');
   h.engine.toolTracker.maxAttempts = 2;
@@ -355,7 +423,10 @@ test("the per-call total cap also stops calls whose output keeps changing", asyn
 test("consecutive tool errors accumulate across model exchanges", async () => {
   const h = harness('Əread("a")', { maxErrors: 2 });
   /** @returns {Promise<never>} Always rejects this action. */
-  h.tools.read = async () => { h.calls.push([]); throw new Error("broken"); };
+  h.tools.read = async () => {
+    h.calls.push([]);
+    throw new Error("broken");
+  };
   await assert.rejects(h.processor.process("go"), TurnLimitError);
   assert.equal(h.calls.length, 2);
   assert.equal(h.requests.length, 2);
@@ -375,28 +446,37 @@ test("safety recovery uses the same model budget as the initial exchange", async
   assert.match(h.errors.at(-1), /model request limit/);
 });
 
-[Object.assign(new Error("aborted"), { name: "AbortError" }),
-  Object.assign(new Error("cancelled"), { code: "ERR_CANCELED" })].forEach((error) => {
+[
+  Object.assign(new Error("aborted"), { name: "AbortError" }),
+  Object.assign(new Error("cancelled"), { code: "ERR_CANCELED" }),
+].forEach((error) => {
   test(`tool cancellation ${error.name} propagates and closes monitoring`, async () => {
     const h = harness('Əread("a") Əread("b")');
     /** @returns {Promise<never>} Interrupts the first action. */
-    h.tools.read = async () => { h.calls.push([]); throw error; };
-    await assert.rejects(h.processor.process("go"), failure => failure === error);
+    h.tools.read = async () => {
+      h.calls.push([]);
+      throw error;
+    };
+    await assert.rejects(h.processor.process("go"), (failure) => failure === error);
     assert.equal(h.calls.length, 1);
     assert.equal(h.requests.length, 1);
     assert.deepEqual(h.monitoring, ["start", "failure"]);
   });
 });
 
-
 [false, true].forEach((stopFails) => {
   test(`terminal monitoring releases its entry after ${stopFails ? "spinner" : "rendering"} failure`, (t) => {
     const ui = new TerminalUI();
     let stopped = 0;
     ui.activeSpinners.set("read", {
-      stop() { stopped += 1; if (stopFails) throw new Error("spinner failed"); },
+      stop() {
+        stopped += 1;
+        if (stopFails) throw new Error("spinner failed");
+      },
     });
-    t.mock.method(ui, "displayToolStatus", () => { throw new Error("rendering failed"); });
+    t.mock.method(ui, "displayToolStatus", () => {
+      throw new Error("rendering failed");
+    });
     assert.throws(() => ui.endToolMonitoring("read", true, "file"), /failed/);
     assert.equal(stopped, 1);
     assert.equal(ui.activeSpinners.size, 0);

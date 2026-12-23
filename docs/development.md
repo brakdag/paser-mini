@@ -8,7 +8,7 @@ audio, ImageMagick and network services are replaced by local fakes in tests.
 The `run` tests require Linux, Bubblewrap, util-linux and enabled unprivileged
 user namespaces. See the [run execution policy](local-tools.md#run-execution-policy) for dependencies and limits.
 
-`npm run check` runs lint, the reviewed JS type baseline and the complete test
+`npm run check` runs the format check, lint, the reviewed JS type baseline and the complete test
 suite. They can also be run separately as `npm run lint`, `npm run typecheck` and
 `npm test`. CI runs the same checks on Node 26 and builds `node-pty` with
 `npm rebuild node-pty` after `npm ci --ignore-scripts`. `eslint.config.js` is the
@@ -23,6 +23,10 @@ one process, so tests must restore any global state they change.
 `npm run coverage` runs the same suite and fails when fewer lines of `src` are covered
 than the minimum in `scripts/coverage.js`; CI uses it instead of `npm test`. Code that
 runs in other processes, such as `evalWorker.js`, is not measured.
+
+Prettier formats the JavaScript: run `npm run format` before committing;
+`npm run format:check` is part of `npm run check` and CI. To hide bulk formatting
+commits from blame, run `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 
 ESLint limits the complexity, length, depth and parameters of each function, and rejects
 import cycles. `eslint.limits.js` lists the files that already exceeded a limit, with

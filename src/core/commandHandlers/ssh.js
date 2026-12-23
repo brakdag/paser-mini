@@ -49,7 +49,9 @@ class SshCommands {
     const { target } = session;
     session.disconnect();
     ui.displayInfo(`SSH disconnected${target ? `: ${target}` : ""}. ! executes locally.`);
-    chatManager.assistant.injectMessage("user", [{ type: "text", text: `User disconnected SSH session: ${target || "none"}.` }]);
+    chatManager.assistant.injectMessage("user", [
+      { type: "text", text: `User disconnected SSH session: ${target || "none"}.` },
+    ]);
   }
 
   /**
@@ -64,12 +66,16 @@ class SshCommands {
     try {
       if (!ui.withTerminal) throw new Error("/ssh requires an interactive terminal.");
       ui.displayInfo(`SSH ${target} — Ctrl+] disconnects and returns to chat.`);
-      const result = await ui.withTerminal(session, output => session.connect(target, output));
+      const result = await ui.withTerminal(session, (output) => session.connect(target, output));
       if (result.error || result.code !== 0) throw new Error(result.error || "SSH connection failed.");
       ui.displayInfo(`SSH connected: ${session.target}. Use /ssh run <command>; ! executes locally.`);
       // Authentication conversation and keystrokes never enter model history.
-      chatManager.assistant.injectMessage("user", [{ type: "text",
-        text: `User connected a persistent SSH shell to ${session.target}. Remote commands use /ssh run; ! remains local.` }]);
+      chatManager.assistant.injectMessage("user", [
+        {
+          type: "text",
+          text: `User connected a persistent SSH shell to ${session.target}. Remote commands use /ssh run; ! remains local.`,
+        },
+      ]);
     } catch (error) {
       ui.displayError(`SSH: ${error.message}`);
     }
@@ -89,20 +95,21 @@ class SshCommands {
       if (!ui.withTerminal) throw new Error("/ssh requires an interactive terminal.");
       ui.displayInfo(`SSH ${session.target || "disconnected"} — Ctrl+] disconnects and returns to chat.`);
       ui.displayChatMessage(chatManager.user.nickname, `/ssh run ${command}`);
-      result = await ui.withTerminal(session, output => session.run(command, output));
+      result = await ui.withTerminal(session, (output) => session.run(command, output));
     } catch (error) {
       ui.displayError(`SSH: ${error.message}`);
       return;
     }
 
-    const text = `Remote SSH host: ${result.target}\nCommand: ${command}\nExit code: ${result.code ?? "unknown"}\n` +
+    const text =
+      `Remote SSH host: ${result.target}\nCommand: ${command}\nExit code: ${result.code ?? "unknown"}\n` +
       `${result.error}\n${result.output}${result.truncated ? "\n[Output truncated to 1M characters]" : ""}`;
     // Save before requesting guidance, so provider failures do not lose the remote result.
     chatManager.assistant.injectMessage("user", [{ type: "text", text }]);
     await chatManager.processTurn(
       "Explain the result of my remote /ssh run command and guide me through the next step. " +
-      "I type the commands myself; suggest /ssh run commands and wait for me. " +
-      "! <command> executes on my local PC. Do not execute more commands unless I explicitly ask you to.",
+        "I type the commands myself; suggest /ssh run commands and wait for me. " +
+        "! <command> executes on my local PC. Do not execute more commands unless I explicitly ask you to.",
     );
   }
 }

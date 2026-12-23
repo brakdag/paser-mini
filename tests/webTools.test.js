@@ -64,7 +64,10 @@ describe("webTools.fetchRaw", () => {
     const http = fakeHttp({ headers: { "content-type": "text/plain" }, data: "content" });
     await new WebTools({ httpClient: http, configManager: legacy }).fetchRaw("https://example.test/legacy");
     assert.equal(http.calls[0].options.headers["X-Source"], "legacy");
-    await fs.writeFile(path.join(globalDir, "config.json"), JSON.stringify({ fetch_headers: { "X-Source": "global" } }));
+    await fs.writeFile(
+      path.join(globalDir, "config.json"),
+      JSON.stringify({ fetch_headers: { "X-Source": "global" } }),
+    );
     const global = new ConfigManager({ globalDir, localDir });
     await new WebTools({ httpClient: http, configManager: global }).fetchRaw("https://example.test/global");
     assert.equal(http.calls[1].options.headers["X-Source"], "global");
@@ -108,8 +111,14 @@ describe("webTools.fetchRaw", () => {
     assert.equal(sent["X-Local"], "local");
     assert.equal(sent["X-Replace"], "call");
     assert.equal(sent["X-Call"], "one");
-    assert.equal(await tools.fetchRaw("https://example.test", undefined, { "X-Call": "one", "X-Replace": "call" }), "body-1");
-    assert.equal(await tools.fetchRaw("https://example.test", undefined, { "X-Call": "two", "X-Replace": "call" }), "body-2");
+    assert.equal(
+      await tools.fetchRaw("https://example.test", undefined, { "X-Call": "one", "X-Replace": "call" }),
+      "body-1",
+    );
+    assert.equal(
+      await tools.fetchRaw("https://example.test", undefined, { "X-Call": "two", "X-Replace": "call" }),
+      "body-2",
+    );
     assert.equal(http.calls.length, 2);
   });
 
@@ -174,7 +183,9 @@ describe("webTools.fetchRaw", () => {
   });
 
   it("passes the configured timeout to HTTP and propagates timeout failures", async () => {
-    const http = fakeHttp(async () => { throw new Error("timeout of 37ms exceeded"); });
+    const http = fakeHttp(async () => {
+      throw new Error("timeout of 37ms exceeded");
+    });
     const tools = new WebTools({
       httpClient: http,
       configManager: fakeConfigManager(),
@@ -227,7 +238,7 @@ describe("webTools.fetchRaw", () => {
      */
     const executor = async (command, args) => {
       assert.equal(command, "elinks");
-      assert.equal((await fs.readFile(args[2], "utf8")), "<html><body>fixture</body></html>");
+      assert.equal(await fs.readFile(args[2], "utf8"), "<html><body>fixture</body></html>");
       return { stdout: "fixture text" };
     };
     const tools = new WebTools({ httpClient: http, configManager: fakeConfigManager(), executor, tempDir });
@@ -251,7 +262,10 @@ describe("webTools.fetchRaw", () => {
     };
     const tools = new WebTools({ httpClient: http, configManager: fakeConfigManager(), executor, tempDir });
 
-    await assert.rejects(tools.renderWeb("https://example.test/file.pdf"), /PDF conversion failed: fixture conversion failure/);
+    await assert.rejects(
+      tools.renderWeb("https://example.test/file.pdf"),
+      /PDF conversion failed: fixture conversion failure/,
+    );
     assert.deepEqual(await fs.readdir(tempDir), []);
   });
 });

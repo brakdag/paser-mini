@@ -59,8 +59,14 @@ class Logger {
    * @returns {void}
    */
   log(level, message, data = null) {
-    if (this.closed || this.technicalFailed || !this.logLevel
-      || !LEVELS[level.toLowerCase()] || LEVELS[level.toLowerCase()] > this.logLevel) return;
+    if (
+      this.closed ||
+      this.technicalFailed ||
+      !this.logLevel ||
+      !LEVELS[level.toLowerCase()] ||
+      LEVELS[level.toLowerCase()] > this.logLevel
+    )
+      return;
     this.start();
     const timestamp = new Date().toISOString();
     try {
@@ -100,9 +106,14 @@ class Logger {
       }
       const marker = "… [truncated]\n";
       const buffer = Buffer.from(entry);
-      const bounded = buffer.length > MAX_ENTRY_BYTES
-        ? Buffer.from(new TextDecoder().decode(buffer.subarray(0, MAX_ENTRY_BYTES - Buffer.byteLength(marker)), { stream: true }) + marker)
-        : buffer;
+      const bounded =
+        buffer.length > MAX_ENTRY_BYTES
+          ? Buffer.from(
+              new TextDecoder().decode(buffer.subarray(0, MAX_ENTRY_BYTES - Buffer.byteLength(marker)), {
+                stream: true,
+              }) + marker,
+            )
+          : buffer;
       // Discard oversized legacy archives before rotating the active file.
       [2, 1].forEach((index) => {
         const archive = `${this.logFile}.${index}`;
@@ -219,7 +230,10 @@ class Logger {
     this.closed = true;
     this.shutdownPromise = new Promise((resolve, reject) => {
       const stream = this.sessionStream;
-      if (!stream) { resolve(); return; }
+      if (!stream) {
+        resolve();
+        return;
+      }
       if (stream.destroyed) {
         if (stream.errored) reject(stream.errored);
         else resolve();
@@ -227,9 +241,15 @@ class Logger {
       }
       const callbacks = {};
       /** @param {Error} error - Write failure. */
-      const failed = (error) => { stream.off("finish", callbacks.finished); reject(error); };
+      const failed = (error) => {
+        stream.off("finish", callbacks.finished);
+        reject(error);
+      };
       /** Resolves after the final buffered write. */
-      const finished = () => { stream.off("error", failed); resolve(); };
+      const finished = () => {
+        stream.off("error", failed);
+        resolve();
+      };
       callbacks.finished = finished;
       stream.once("error", failed);
       stream.once("finish", finished);

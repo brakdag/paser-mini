@@ -31,7 +31,10 @@ describe("astTools", () => {
     const astTools = new AstTools();
     const result = JSON.parse(await astTools.analyze(testFile, "Identifier"));
     assert.strictEqual(result.strategy, "ast_slow_path");
-    assert.deepStrictEqual(result.results, [{ type: "Identifier", name: "x" }, { type: "Identifier", name: "foo" }]);
+    assert.deepStrictEqual(result.results, [
+      { type: "Identifier", name: "x" },
+      { type: "Identifier", name: "foo" },
+    ]);
     assert.strictEqual(result.count, 2);
   });
 
@@ -55,7 +58,10 @@ describe("astTools", () => {
     const file = path.join(testDir, "literals.js");
     await fs.writeFile(file, 'const values = [true, false, null, 3, "text", /a+/gi, 123n];');
     const result = JSON.parse(await new AstTools().analyze(file, "Literal"));
-    assert.deepStrictEqual(result.results.map(r => r.value), [true, false, null, 3, "text", { pattern: "a+", flags: "gi" }, "123"]);
+    assert.deepStrictEqual(
+      result.results.map((r) => r.value),
+      [true, false, null, 3, "text", { pattern: "a+", flags: "gi" }, "123"],
+    );
     assert.strictEqual(result.count, 7);
   });
 
@@ -63,15 +69,20 @@ describe("astTools", () => {
     const file = path.join(testDir, "identifiers.js");
     await fs.writeFile(file, 'const obj = {default: "fakeName"}; obj.default; // anotherFakeName');
     const result = JSON.parse(await new AstTools().analyze(file, "Identifier"));
-    assert.deepStrictEqual(result.results.map(r => r.name), ["obj", "default", "obj", "default"]);
+    assert.deepStrictEqual(
+      result.results.map((r) => r.name),
+      ["obj", "default", "obj", "default"],
+    );
   });
 
   it("rejects incomplete syntax for every query even after the result limit is met", async () => {
     const file = path.join(testDir, "invalid.js");
     await fs.writeFile(file, "const first = true; const incomplete =");
-    await Promise.all(["Identifier", "Literal", "VariableDeclaration"].map(async (query) => {
-      await assert.rejects(new AstTools().analyze(file, query, 1), SyntaxError);
-    }));
+    await Promise.all(
+      ["Identifier", "Literal", "VariableDeclaration"].map(async (query) => {
+        await assert.rejects(new AstTools().analyze(file, query, 1), SyntaxError);
+      }),
+    );
   });
 
   it("enforces the result limit and returns an empty result for unknown node types", async () => {
@@ -81,8 +92,10 @@ describe("astTools", () => {
     assert.strictEqual(result.limit, 1);
     assert.deepStrictEqual(result.results, [{ type: "Identifier", name: "x" }]);
     assert.deepStrictEqual(JSON.parse(await tools.analyze(testFile, "UnknownNode")).results, []);
-    await Promise.all([0, -1, 1.5, NaN, Infinity, 10001].map(async (limit) => {
-      await assert.rejects(tools.analyze(testFile, "Identifier", limit), /Limit must be/);
-    }));
+    await Promise.all(
+      [0, -1, 1.5, NaN, Infinity, 10001].map(async (limit) => {
+        await assert.rejects(tools.analyze(testFile, "Identifier", limit), /Limit must be/);
+      }),
+    );
   });
 });

@@ -23,9 +23,7 @@ export class AstTools {
         else simplified.value = typeof node.value === "bigint" ? node.value.toString() : node.value;
         break;
       case "CallExpression":
-        simplified.callee =
-          node.callee.name ||
-          (node.callee.property ? node.callee.property.name : "complex");
+        simplified.callee = node.callee.name || (node.callee.property ? node.callee.property.name : "complex");
         break;
       case "VariableDeclarator":
         simplified.id = node.id.name;

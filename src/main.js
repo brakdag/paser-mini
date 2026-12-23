@@ -38,7 +38,10 @@ export default async function main(lifecycle) {
      * Cancels the active issue and waits for final GitHub publications.
      * @returns {Promise<void>} The runner has stopped.
      */
-    const closeGitHub = async () => { orchestrator.close(); await githubRun; };
+    const closeGitHub = async () => {
+      orchestrator.close();
+      await githubRun;
+    };
     lifecycle.own(closeGitHub);
     githubRun = orchestrator.run();
     await githubRun;
@@ -48,9 +51,16 @@ export default async function main(lifecycle) {
   const ui = options.pipeline ? new PipelineUI() : new TerminalUI();
   lifecycle.own(() => ui.close());
   const chatManager = await createSession({
-    ui, configManager, systemInstruction, tools: filteredTools, pureMode,
+    ui,
+    configManager,
+    systemInstruction,
+    tools: filteredTools,
+    pureMode,
   });
-  if (lifecycle.closing) { chatManager.requestExit(); return; }
+  if (lifecycle.closing) {
+    chatManager.requestExit();
+    return;
+  }
   let running;
   /**
    * Cancels the turn before waiting for its final publications.
@@ -58,7 +68,9 @@ export default async function main(lifecycle) {
    */
   const closeSession = async () => {
     chatManager.requestExit();
-    try { await running; } catch (error) {
+    try {
+      await running;
+    } catch (error) {
       if (error.name !== "UserInterruptException" && error.message !== "Session startup cancelled") throw error;
     }
   };
@@ -78,7 +90,11 @@ export default async function main(lifecycle) {
 }
 
 // Importing the entry point is inert; process termination belongs to the executable.
-if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (
+  process.argv[1] &&
+  existsSync(process.argv[1]) &&
+  realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   /** @returns {Promise<void>} Buffered session events have been written. */
   const flush = () => logger.shutdownStreams();
   const lifecycle = new ApplicationLifecycle({ flush });

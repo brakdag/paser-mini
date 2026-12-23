@@ -7,13 +7,36 @@ test("B04 an API error in the initial message keeps the session available", asyn
   const errors = [];
   const messages = [];
   const inputs = ["next", null];
-  const configManager = { get(key, fallback) { return key === "rpm_limit" ? 60000000 : fallback; }, save() {}, setTemporary() {} };
+  const configManager = {
+    get(key, fallback) {
+      return key === "rpm_limit" ? 60000000 : fallback;
+    },
+    save() {},
+    setTemporary() {},
+  };
   const ui = {
-    inputQueue: [], setBashEnabled() {}, setCommandHandler() {}, setRenderingMode() {},
-    setIdentities(_user, model) { this.model = model; },
-    displayChatMessage(_nick, text) { messages.push(text); },
-    displayError(text) { errors.push(text); }, displayInfo() {}, initInput() {}, close() {},
-    requestInput() { return inputs.shift(); }, getLogOpenedString() { return "log"; },
+    inputQueue: [],
+    setBashEnabled() {},
+    setCommandHandler() {},
+    setRenderingMode() {},
+    setIdentities(_user, model) {
+      this.model = model;
+    },
+    displayChatMessage(_nick, text) {
+      messages.push(text);
+    },
+    displayError(text) {
+      errors.push(text);
+    },
+    displayInfo() {},
+    initInput() {},
+    close() {},
+    requestInput() {
+      return inputs.shift();
+    },
+    getLogOpenedString() {
+      return "log";
+    },
   };
   const assistant = new GeminiAdapter({ ui, configManager });
   assistant.retryHandler.maxRetries = 1;
@@ -25,8 +48,13 @@ test("B04 an API error in the initial message keeps the session available", asyn
     return { data: { candidates: [{ content: { parts: [{ text: "recovered" }] } }] } };
   };
   const manager = new ChatManager({
-    assistant, ui, configManager, tools: {}, systemInstruction: "Test",
-    user: { nickname: "user" }, model: { nickname: "bot", name: "fixture", temperature: 0.7 },
+    assistant,
+    ui,
+    configManager,
+    tools: {},
+    systemInstruction: "Test",
+    user: { nickname: "user" },
+    model: { nickname: "bot", name: "fixture", temperature: 0.7 },
   });
   await manager.run("initial");
   assert.equal(requests, 2);

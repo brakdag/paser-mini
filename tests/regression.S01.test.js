@@ -6,10 +6,22 @@ import SmartToolParser from "../src/core/smartParser.js";
 test("S01 tools able to run code stay blocked until /execute is enabled", async () => {
   const calls = [];
   const ui = { bashEnabled: false, startToolMonitoring() {}, endToolMonitoring() {} };
-  const tools = Object.fromEntries(["execute", "eslint", "inspect", "read"].map(name => [name, async () => { calls.push(name); return "ok"; }]));
+  const tools = Object.fromEntries(
+    ["execute", "eslint", "inspect", "read"].map((name) => [
+      name,
+      async () => {
+        calls.push(name);
+        return "ok";
+      },
+    ]),
+  );
   const engine = new ExecutionEngine(tools, new SmartToolParser(), ui);
   /** @type {Array<[string, object]>} */
-  const requests = [["execute", { command: "id" }], ["eslint", { path: "a.js" }], ["inspect", { path: "a.js" }]];
+  const requests = [
+    ["execute", { command: "id" }],
+    ["eslint", { path: "a.js" }],
+    ["inspect", { path: "a.js" }],
+  ];
   for (let i = 0; i < requests.length; i += 1) {
     const blocked = await engine.executeToolCall(...requests[i]);
     assert.equal(blocked.success, false);

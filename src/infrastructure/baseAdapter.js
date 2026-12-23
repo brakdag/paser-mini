@@ -41,9 +41,7 @@ export default class BaseAdapter {
    */
   constructor({ ui, configManager, userNickname = "user", agentNickname = "assistant" }) {
     if (this.constructor === BaseAdapter) {
-      throw new Error(
-        "BaseAdapter is an abstract class and cannot be instantiated directly.",
-      );
+      throw new Error("BaseAdapter is an abstract class and cannot be instantiated directly.");
     }
     this.ui = ui;
     this.configManager = configManager;
@@ -106,9 +104,7 @@ export default class BaseAdapter {
 
     if (elapsed < minInterval) {
       const waitTime = minInterval - elapsed;
-      logger.debug(
-        `[${this.constructor.name}] Rate Limit: Waiting ${waitTime / 1000}s to maintain ${rpmLimit} RPM`,
-      );
+      logger.debug(`[${this.constructor.name}] Rate Limit: Waiting ${waitTime / 1000}s to maintain ${rpmLimit} RPM`);
       await delay(waitTime, undefined, { signal });
     }
     this.lastRequestTime = Date.now();
@@ -124,8 +120,9 @@ export default class BaseAdapter {
   formatTextForPayload(role, text, timestamp = null) {
     let projected = providerContent(text, this.constructor.name, this.supportsImageParts);
     if (Array.isArray(projected)) {
-      return projected.map(block => (block.type === "text"
-        ? { ...block, text: this.formatTextForPayload(role, block.text, timestamp) } : block));
+      return projected.map((block) =>
+        block.type === "text" ? { ...block, text: this.formatTextForPayload(role, block.text, timestamp) } : block,
+      );
     }
     if (role === "assistant" || role === "model" || role === this.model.nickname) {
       projected = this.normalizeResponseText(projected);
@@ -237,7 +234,7 @@ export default class BaseAdapter {
    */
   _tagContextEntries() {
     if (!this.#pendingEntries || !this.#contextTurn) return;
-    this.getHistory().forEach(message => {
+    this.getHistory().forEach((message) => {
       if (!this.#pendingEntries.has(message) && !["system", "developer"].includes(message.role)) {
         Object.assign(message, { contextTurn: this.#contextTurn });
       }
@@ -249,7 +246,11 @@ export default class BaseAdapter {
    * @returns {{limit: number, output: number, charsPerToken: number}} Policy.
    */
   _contextSettings() {
-    return contextSettings(this.configManager.get("context_window_limit", 0), this.getMaxOutputTokens(), this.getCharsPerToken());
+    return contextSettings(
+      this.configManager.get("context_window_limit", 0),
+      this.getMaxOutputTokens(),
+      this.getCharsPerToken(),
+    );
   }
 
   /**
@@ -271,8 +272,14 @@ export default class BaseAdapter {
     if (retained.some((message, index) => message !== history[index]) || retained.length !== history.length) {
       const removed = history.length - retained.length;
       history.splice(0, history.length, ...retained);
-      const action = removed > 0 ? `removed ${removed} messages in complete older turns and shortened remaining text if needed` : "shortened active-turn text";
-      this._reportContext(`trim:${settings.limit}:${settings.output}`, `Context estimate: ${action} (target ${settings.limit} tokens; further trims in this turn are silent).`);
+      const action =
+        removed > 0
+          ? `removed ${removed} messages in complete older turns and shortened remaining text if needed`
+          : "shortened active-turn text";
+      this._reportContext(
+        `trim:${settings.limit}:${settings.output}`,
+        `Context estimate: ${action} (target ${settings.limit} tokens; further trims in this turn are silent).`,
+      );
     }
   }
 
@@ -301,14 +308,19 @@ export default class BaseAdapter {
     const retained = planContext(original, settings, "", extra);
     Object.assign(payload, { [key]: retained });
     if (retained.some((message, index) => message !== original[index]) || retained.length !== original.length) {
-      this._reportContext(`trim:${settings.limit}:${settings.output}`, `Context estimate: shortened formatted request text (target ${settings.limit} tokens; further trims in this turn are silent).`);
+      this._reportContext(
+        `trim:${settings.limit}:${settings.output}`,
+        `Context estimate: shortened formatted request text (target ${settings.limit} tokens; further trims in this turn are silent).`,
+      );
     }
     const total = estimateContextTokens(retained, "", settings.charsPerToken, extra) + settings.output + 500;
     if (total > settings.limit) {
-      this._reportContext(`minimum:${settings.limit}:${settings.output}`,
+      this._reportContext(
+        `minimum:${settings.limit}:${settings.output}`,
         `Context estimate: minimum preserved request is ~${total} tokens including response/protocol reserve, above target ${settings.limit}. ` +
-        "Instructions, media, schemas, message structure and up to 128 characters per text block are preserved; the agent continues. " +
-        "Further minimum notices in this turn are silent.");
+          "Instructions, media, schemas, message structure and up to 128 characters per text block are preserved; the agent continues. " +
+          "Further minimum notices in this turn are silent.",
+      );
     }
   }
 
@@ -320,7 +332,9 @@ export default class BaseAdapter {
     const settings = this._contextSettings();
     return {
       input: estimateContextTokens(this.getHistory(), this.systemInstruction, settings.charsPerToken),
-      output: settings.output, overhead: 500, limit: settings.limit,
+      output: settings.output,
+      overhead: 500,
+      limit: settings.limit,
     };
   }
 
@@ -434,7 +448,9 @@ export default class BaseAdapter {
     } catch (error) {
       const status = error.response?.status;
       const available = !UNAVAILABLE_STATUSES.has(status);
-      logger.warn(`[${this.constructor.name}] ${modelName} is ${available ? "assumed available" : "unavailable"} (HTTP ${status || "none"}): ${error.message}`);
+      logger.warn(
+        `[${this.constructor.name}] ${modelName} is ${available ? "assumed available" : "unavailable"} (HTTP ${status || "none"}): ${error.message}`,
+      );
       return available;
     }
   }
@@ -446,8 +462,14 @@ export default class BaseAdapter {
    * @returns {Promise<void>} Completion; rejects with the transport error.
    */
   async _probeModel(modelName, options) {
-    await this.client.post("/chat/completions", {
-      model: modelName, messages: [{ role: "user", content: "hi" }], max_tokens: 1,
-    }, options);
+    await this.client.post(
+      "/chat/completions",
+      {
+        model: modelName,
+        messages: [{ role: "user", content: "hi" }],
+        max_tokens: 1,
+      },
+      options,
+    );
   }
 }

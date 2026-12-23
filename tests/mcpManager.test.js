@@ -29,7 +29,9 @@ test("stdio MCP receives resolved environment overrides without changing the par
   assert.equal(received.command, "fixture-command");
   assert.deepEqual(received.args, ["--fixture"]);
   assert.deepEqual(received.env, {
-    PATH: "/fixture/bin", MCP_VALUE: `prefix-${originalPath}`, MCP_EMPTY: "",
+    PATH: "/fixture/bin",
+    MCP_VALUE: `prefix-${originalPath}`,
+    MCP_EMPTY: "",
   });
   assert.equal(config.env.MCP_VALUE, `prefix-\${PATH}`);
   assert.equal(process.env.PATH, originalPath);
@@ -61,7 +63,9 @@ function fixtureManager() {
      * Creates a transport stub without spawning processes.
      * @returns {object} Simulated transport with a diagnostic stream.
      */
-    createStdioTransport() { return { stderr: new PassThrough() }; },
+    createStdioTransport() {
+      return { stderr: new PassThrough() };
+    },
   });
 }
 
@@ -99,7 +103,9 @@ test("failed discovery closes the unpublished client and permits a successful re
 
 test("failed handshake closes the client and does not block reconnection", async (t) => {
   mockServer(t);
-  t.mock.method(Client.prototype, "connect", async () => { throw new Error("connect failed"); });
+  t.mock.method(Client.prototype, "connect", async () => {
+    throw new Error("connect failed");
+  });
   const manager = fixtureManager();
   await manager.connectServer("fixture", { command: "fake" });
   assert.equal(manager.clients.size, 0);
@@ -119,7 +125,10 @@ test("server and tool normalization collisions never overwrite active tools", as
   assert.equal(manager.clients.size, 1);
   assert.equal(manager.getTools().mcp_a_b_echo, original);
   t.mock.method(Client.prototype, "listTools", async () => ({
-    tools: [{ name: "x-y", inputSchema: {} }, { name: "x.y", inputSchema: {} }],
+    tools: [
+      { name: "x-y", inputSchema: {} },
+      { name: "x.y", inputSchema: {} },
+    ],
   }));
   await manager.connectServer("other", { command: "fake" });
   assert.equal(manager.clients.size, 1);
@@ -150,7 +159,9 @@ test("shutdown clears catalog even on close errors and remains idempotent", asyn
   const manager = fixtureManager();
   await manager.connectServer("fixture", { command: "fake" });
   const copied = manager.getTools().mcp_fixture_echo;
-  t.mock.method(Client.prototype, "close", async () => { throw new Error("close failed"); });
+  t.mock.method(Client.prototype, "close", async () => {
+    throw new Error("close failed");
+  });
   await manager.shutdown();
   await manager.shutdown();
   assert.equal(manager.clients.size, 0);
@@ -181,7 +192,9 @@ test("unexpected close removes tools and a stale close cannot retire a replaceme
 test("disconnect queued during discovery prevents late publication and duplicate connections", async (t) => {
   mockServer(t);
   let release;
-  const discovery = new Promise((resolve) => { release = resolve; });
+  const discovery = new Promise((resolve) => {
+    release = resolve;
+  });
   t.mock.method(Client.prototype, "listTools", () => discovery);
   const manager = fixtureManager();
   const first = manager.connectServer("fixture", { command: "fake" });
@@ -207,16 +220,22 @@ test("close during discovery cannot publish a dead connection", async (t) => {
   assert.deepEqual(manager.getTools(), {});
 });
 
-
 test("configuration reload reconciles changed, disabled, removed and missing servers", async (t) => {
   mockServer(t);
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "paser-mcp-lifecycle-"));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
   const manager = fixtureManager();
   manager.configPath = path.join(dir, "mcp.json");
-  await fs.writeFile(manager.configPath, JSON.stringify({ mcpServers: {
-    first: { command: "fake" }, second: { command: "fake" }, third: { command: "fake" },
-  } }));
+  await fs.writeFile(
+    manager.configPath,
+    JSON.stringify({
+      mcpServers: {
+        first: { command: "fake" },
+        second: { command: "fake" },
+        third: { command: "fake" },
+      },
+    }),
+  );
   await manager.initialize();
   t.mock.method(mcpManager, "initialize", () => manager.initialize());
   t.mock.method(mcpManager, "getTools", () => manager.getTools());
@@ -231,9 +250,15 @@ test("configuration reload reconciles changed, disabled, removed and missing ser
   const previous = manager.clients.get("first");
   await manager.initialize();
   assert.equal(Client.prototype.connect.mock.callCount(), 3);
-  await fs.writeFile(manager.configPath, JSON.stringify({ mcpServers: {
-    first: { command: "changed" }, second: { command: "fake", enabled: false },
-  } }));
+  await fs.writeFile(
+    manager.configPath,
+    JSON.stringify({
+      mcpServers: {
+        first: { command: "changed" },
+        second: { command: "fake", enabled: false },
+      },
+    }),
+  );
   await manager.initialize();
   assert.equal(manager.clients.size, 1);
   assert.notEqual(manager.clients.get("first"), previous);
@@ -249,7 +274,6 @@ test("configuration reload reconciles changed, disabled, removed and missing ser
   assert.deepEqual(manager.getTools(), {});
 });
 
-
 test("normalized tool identifiers still invoke the original remote tool name", async (t) => {
   mockServer(t, ["echo.value"]);
   const manager = fixtureManager();
@@ -259,8 +283,8 @@ test("normalized tool identifiers still invoke the original remote tool name", a
   await manager.shutdown();
 });
 
-["handshake", "discovery"].forEach(phase => {
-  test(`shutdown closes an unpublished MCP ${phase} without waiting in the lifecycle queue`, async t => {
+["handshake", "discovery"].forEach((phase) => {
+  test(`shutdown closes an unpublished MCP ${phase} without waiting in the lifecycle queue`, async (t) => {
     mockServer(t);
     const entered = Promise.withResolvers();
     const pending = Promise.withResolvers();
@@ -288,7 +312,7 @@ test("normalized tool identifiers still invoke the original remote tool name", a
 });
 
 ["none", "collision", "error", "repeat", "endless", "close"].forEach((failure) => {
-  test(`A05 paginated discovery is atomic: ${failure}`, async t => {
+  test(`A05 paginated discovery is atomic: ${failure}`, async (t) => {
     mockServer(t);
     const close = t.mock.method(Client.prototype, "close", async () => {});
     const cursors = [];
@@ -303,7 +327,12 @@ test("normalized tool identifiers still invoke the original remote tool name", a
       if (failure === "repeat") nextCursor = "two";
       if (failure === "endless") nextCursor = String(pages);
       return {
-        tools: [{ name: failure === "collision" ? "first" : `last${pages}`, inputSchema: { type: "object", properties: { value: { type: "string" } } } }],
+        tools: [
+          {
+            name: failure === "collision" ? "first" : `last${pages}`,
+            inputSchema: { type: "object", properties: { value: { type: "string" } } },
+          },
+        ],
         ...(nextCursor ? { nextCursor } : {}),
       };
     });
@@ -311,7 +340,13 @@ test("normalized tool identifiers still invoke the original remote tool name", a
     await manager.connectServer("fixture", { command: "fake" });
     if (failure === "none") {
       assert.deepEqual(cursors, [null, "two"]);
-      assert.equal(await manager.getTools().mcp_fixture_last2({}).then(result => result.content[0].text), "last2");
+      assert.equal(
+        await manager
+          .getTools()
+          .mcp_fixture_last2({})
+          .then((result) => result.content[0].text),
+        "last2",
+      );
       assert.deepEqual(manager.getSchemas().mcp_fixture_last2.properties, { value: { type: "string" } });
     } else {
       assert.equal(manager.clients.size, 0);

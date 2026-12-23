@@ -10,13 +10,17 @@ const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
  * @param {string} text - Text to split.
  * @returns {string[]} User-perceived characters.
  */
-const graphemes = text => Array.from(segmenter.segment(text), ({ segment }) => segment);
+const graphemes = (text) => Array.from(segmenter.segment(text), ({ segment }) => segment);
 
 /**
  * @param {string} text - Untrusted model text.
  * @returns {string} Text without terminal control characters other than newlines.
  */
-const sanitize = text => text.replace(/\r\n?/g, "\n").replace(/\t/g, "  ").replace(/(?!\n)\p{Cc}/gu, " ");
+const sanitize = (text) =>
+  text
+    .replace(/\r\n?/g, "\n")
+    .replace(/\t/g, "  ")
+    .replace(/(?!\n)\p{Cc}/gu, " ");
 
 /**
  * Append-only transient view of a growing response. Written text never moves:
@@ -64,7 +68,9 @@ export default class ResponsePreview {
       this.rowWidths = [0];
     }
     const tokens = sanitize(ready).match(/\n| +|[^\n ]+/g) || [];
-    tokens.forEach(token => { output += this._append(token); });
+    tokens.forEach((token) => {
+      output += this._append(token);
+    });
     this.stream.write(output);
   }
 
@@ -103,7 +109,7 @@ export default class ResponsePreview {
     }
     if (token.startsWith(" ")) return this._newRow();
     let output = used > 0 && width <= limit ? this._newRow() : "";
-    graphemes(token).forEach(char => {
+    graphemes(token).forEach((char) => {
       const charWidth = stringWidth(char);
       if (this.rowWidths.at(-1) > 0 && this.rowWidths.at(-1) + charWidth > limit) output += this._newRow();
       this.rowWidths[this.rowWidths.length - 1] += charWidth;

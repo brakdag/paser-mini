@@ -56,8 +56,12 @@ export default class NvidiaAdapter extends OpenAICompatibleAdapter {
    */
   normalizeResponseText(text) {
     if (typeof text !== "string") return super.normalizeResponseText(text);
-    const cleaned = text.replace(/^\s*<think>[\s\S]*?<\/think>/i, "").replace(/<(thought|reasoning)>[\s\S]*?<\/\1>/gi, "");
+    const cleaned = text
+      .replace(/^\s*<think>[\s\S]*?<\/think>/i, "")
+      .replace(/<(thought|reasoning)>[\s\S]*?<\/\1>/gi, "");
     // Immersed IRC replies keep their leading code indentation.
-    return super.normalizeResponseText(this.immersionMode && this.renderingMode === "IRC" ? cleaned.trimEnd() : cleaned.trim());
+    return super.normalizeResponseText(
+      this.immersionMode && this.renderingMode === "IRC" ? cleaned.trimEnd() : cleaned.trim(),
+    );
   }
 }

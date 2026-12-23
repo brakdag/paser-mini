@@ -8,7 +8,11 @@ import OpenAICompatibleAdapter from "../openAICompatibleAdapter.js";
 function endpoint(configManager) {
   const base = configManager.get("compatible_base_url");
   let url;
-  try { url = new URL(base); } catch { throw new Error("compatible_base_url must be an HTTP(S) URL"); }
+  try {
+    url = new URL(base);
+  } catch {
+    throw new Error("compatible_base_url must be an HTTP(S) URL");
+  }
   if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
     throw new Error("compatible_base_url must be HTTP(S), without credentials, query or fragment");
   }

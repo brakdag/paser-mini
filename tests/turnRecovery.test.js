@@ -4,11 +4,7 @@ import TurnProcessor from "../src/core/turnProcessor.js";
 import SmartToolParser from "../src/core/smartParser.js";
 import RepetitionDetector from "../src/core/repetitionDetector.js";
 import GeminiAdapter from "../src/infrastructure/gemini/adapter.js";
-import {
-  GeminiSafetyError,
-  GeminiEmptyResponseError,
-  UserInterruptException,
-} from "../src/core/exceptions.js";
+import { GeminiSafetyError, GeminiEmptyResponseError, UserInterruptException } from "../src/core/exceptions.js";
 
 const TOOL_CALL = 'Əread("fixture.txt")';
 
@@ -24,13 +20,21 @@ function harness(t, post) {
   const calls = [];
   const ui = {
     model: { nickname: "agent" },
-    displayError(message) { errors.push(message); },
-    displayChatMessage(nick, message) { messages.push({ nick, message }); },
+    displayError(message) {
+      errors.push(message);
+    },
+    displayChatMessage(nick, message) {
+      messages.push({ nick, message });
+    },
     displayInfo() {},
   };
   const adapter = new GeminiAdapter({
     ui,
-    configManager: { get(key, fallback) { return key === "rpm_limit" ? 60000000 : fallback; } },
+    configManager: {
+      get(key, fallback) {
+        return key === "rpm_limit" ? 60000000 : fallback;
+      },
+    },
   });
   adapter.injectMessage("user", "Earlier question");
   adapter.injectMessage("model", "Earlier answer");
@@ -45,9 +49,7 @@ function harness(t, post) {
       return { response: "Tool result", result: null };
     },
   };
-  const processor = new TurnProcessor(
-    adapter, {}, new SmartToolParser(), engine, ui, new RepetitionDetector(),
-  );
+  const processor = new TurnProcessor(adapter, {}, new SmartToolParser(), engine, ui, new RepetitionDetector());
   return { adapter, processor, transport, pop, errors, messages, calls };
 }
 
@@ -95,12 +97,18 @@ const invalidResponses = [
       await h.processor.process("Current question");
 
       const expectedPrefix = afterTools
-        ? [...before, { role: "user", parts: [{ text: "Current question" }] }, { role: "model", parts: [{ text: TOOL_CALL }] }]
+        ? [
+            ...before,
+            { role: "user", parts: [{ text: "Current question" }] },
+            { role: "model", parts: [{ text: TOOL_CALL }] },
+          ]
         : before;
       const history = h.adapter.getHistory();
       assert.deepEqual(history.slice(0, before.length), before);
-      assert.deepEqual(history.slice(0, expectedPrefix.length).map(({ role, parts }) => ({ role, parts })),
-        expectedPrefix.map(({ role, parts }) => ({ role, parts })));
+      assert.deepEqual(
+        history.slice(0, expectedPrefix.length).map(({ role, parts }) => ({ role, parts })),
+        expectedPrefix.map(({ role, parts }) => ({ role, parts })),
+      );
       assert.equal(history.length, expectedPrefix.length + 2);
       assert.match(history.at(-2).parts[0].text, /Model Error.*[Pp]lease rephrase/);
       assert.equal(history.at(-1).parts[0].text, "Recovered answer");
@@ -164,28 +172,34 @@ const invalidResponses = [
     assert.equal(h.pop.mock.callCount(), 0);
   });
 
-  test(`${phase}: a failed recovery is propagated without recursively retrying recovery`, { timeout: 2000 }, async (t) => {
-    let step = 0;
-    const h = harness(t, async () => {
-      step += 1;
-      if (afterTools && step === 1) return reply(TOOL_CALL);
-      return { data: { candidates: [{ finishReason: "SAFETY" }] } };
-    });
-    const before = structuredClone(h.adapter.getHistory());
+  test(
+    `${phase}: a failed recovery is propagated without recursively retrying recovery`,
+    { timeout: 2000 },
+    async (t) => {
+      let step = 0;
+      const h = harness(t, async () => {
+        step += 1;
+        if (afterTools && step === 1) return reply(TOOL_CALL);
+        return { data: { candidates: [{ finishReason: "SAFETY" }] } };
+      });
+      const before = structuredClone(h.adapter.getHistory());
 
-    await assert.rejects(h.processor.process("Current question"), GeminiSafetyError);
+      await assert.rejects(h.processor.process("Current question"), GeminiSafetyError);
 
-    assert.deepEqual(h.adapter.getHistory().slice(0, before.length), before);
-    assert.equal(h.adapter.getHistory().length, before.length + (afterTools ? 2 : 0));
-    assert.equal(h.transport.mock.callCount(), afterTools ? 3 : 2);
-    assert.equal(h.errors.length, 1);
-    assert.deepEqual(h.messages, []);
-  });
+      assert.deepEqual(h.adapter.getHistory().slice(0, before.length), before);
+      assert.equal(h.adapter.getHistory().length, before.length + (afterTools ? 2 : 0));
+      assert.equal(h.transport.mock.callCount(), afterTools ? 3 : 2);
+      assert.equal(h.errors.length, 1);
+      assert.deepEqual(h.messages, []);
+    },
+  );
 });
 
 test("failed requests restore history removed by context preparation", async (t) => {
   const cause = Object.assign(new Error("Bad request"), { response: { status: 400 } });
-  const h = harness(t, async () => { throw cause; });
+  const h = harness(t, async () => {
+    throw cause;
+  });
   /**
    * Forces context preparation to discard earlier messages.
    * @param {string} key - The configuration key.
@@ -210,7 +224,9 @@ test("context preparation errors roll back the pending message before any HTTP r
   const cause = new Error("Invalid context configuration");
   const h = harness(t, async () => reply("Unused"));
   const before = structuredClone(h.adapter.getHistory());
-  t.mock.method(h.adapter, "_enforceContextLimit", () => { throw cause; });
+  t.mock.method(h.adapter, "_enforceContextLimit", () => {
+    throw cause;
+  });
 
   await assert.rejects(h.processor.process("Current question"), (error) => error === cause);
 
@@ -220,7 +236,9 @@ test("context preparation errors roll back the pending message before any HTTP r
 
 test("transport error text does not trigger domain recovery", async (t) => {
   const cause = new Error("Response blocked by safety filters.");
-  const h = harness(t, async () => { throw cause; });
+  const h = harness(t, async () => {
+    throw cause;
+  });
   h.adapter.getHistory()[0].parts[0].text = "Earlier question ".repeat(400);
   const before = structuredClone(h.adapter.getHistory());
 
@@ -253,7 +271,9 @@ test("a transient network failure retries the same pending message and records o
   test(`Gemini preserves the identity and cause of ${ErrorType.name}`, async (t) => {
     const cause = new Error("Original cause");
     const domainError = Object.assign(new ErrorType("Typed failure"), { cause });
-    const h = harness(t, async () => { throw domainError; });
+    const h = harness(t, async () => {
+      throw domainError;
+    });
     const before = structuredClone(h.adapter.getHistory());
 
     await assert.rejects(h.adapter.sendMessage("Current question"), (error) => {
@@ -272,7 +292,9 @@ test("HTTP status and provider details survive wrapping with the original cause"
     code: "ERR_BAD_REQUEST",
     response: { status: 400, data: { error: { message: "Provider details" } } },
   });
-  const h = harness(t, async () => { throw cause; });
+  const h = harness(t, async () => {
+    throw cause;
+  });
   const before = structuredClone(h.adapter.getHistory());
 
   await assert.rejects(h.processor.process("Current question"), (error) => {

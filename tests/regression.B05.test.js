@@ -6,7 +6,7 @@ import path from "node:path";
 import ConfigManager from "../src/core/configManager.js";
 import UtilTools from "../src/tools/utilTools.js";
 
-test("B05 the agent nickname survives later saves by the same session", async t => {
+test("B05 the agent nickname survives later saves by the same session", async (t) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "paser-nickname-"));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
   const options = { globalDir: path.join(dir, "home"), localDir: path.join(dir, "project") };

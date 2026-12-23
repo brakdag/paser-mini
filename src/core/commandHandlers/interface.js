@@ -7,7 +7,7 @@ const CHANNEL_MODES = {
 };
 
 /**
- * Handles interface-related commands, including rendering modes, 
+ * Handles interface-related commands, including rendering modes,
  * user identity, and channel management.
  */
 class InterfaceCommands {
@@ -65,9 +65,7 @@ class InterfaceCommands {
   static handleTrue(chatManager, ui) {
     const newState = !chatManager.immersionMode;
     chatManager.setImmersionMode(newState);
-    ui.displayInfo(
-      `Immersion Mode (Raw Payloads) ${newState ? "enabled" : "disabled"}.`,
-    );
+    ui.displayInfo(`Immersion Mode (Raw Payloads) ${newState ? "enabled" : "disabled"}.`);
     return true;
   }
 
@@ -155,7 +153,7 @@ class InterfaceCommands {
       ui.displayError("Channel name must start with # (e.g., /join #work)");
       return true;
     }
-     
+
     chatManager.setCurrentChannel(channel);
     if (ui.renderingMode === "FOUNTAIN") {
       ui.displaySystemMessage(`Scene changed to: ${channel}`);

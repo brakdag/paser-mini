@@ -6,7 +6,12 @@ import { generateSystemInstruction } from "../src/infrastructure/registry.js";
 
 test("B02 Cohere uses a wire marker and returns executable tool calls", async () => {
   const adapter = new CohereAdapter({
-    ui: {}, configManager: { get(key, fallback) { return key === "rpm_limit" ? 60000000 : fallback; } },
+    ui: {},
+    configManager: {
+      get(key, fallback) {
+        return key === "rpm_limit" ? 60000000 : fallback;
+      },
+    },
   });
   adapter.startChat("fixture", generateSystemInstruction(["read"]));
   const payloads = [];

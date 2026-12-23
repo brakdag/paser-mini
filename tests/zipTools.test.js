@@ -34,8 +34,6 @@ describe("zipTools", () => {
 
   it("should throw on non-existent file", async () => {
     const zipTools = new ZipTools();
-    await assert.rejects(
-      async () => zipTools.listContents(path.join(testDir, "non_existent.zip")),
-    );
+    await assert.rejects(async () => zipTools.listContents(path.join(testDir, "non_existent.zip")));
   });
 });

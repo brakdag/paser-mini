@@ -23,24 +23,66 @@ async function makeProject(t) {
   await fs.mkdir(path.join(outside, "deep"));
   await Promise.all([root, outside, sibling].map((dir) => fs.writeFile(path.join(dir, "sentinel.txt"), "keep")));
   await fs.writeFile(path.join(root, "source.txt"), "source");
-  await Promise.all(METADATA.map(async (name) => {
-    await fs.mkdir(path.join(root, name));
-    await fs.writeFile(path.join(root, name, "sentinel.txt"), "metadata");
-  }));
+  await Promise.all(
+    METADATA.map(async (name) => {
+      await fs.mkdir(path.join(root, name));
+      await fs.writeFile(path.join(root, name, "sentinel.txt"), "metadata");
+    }),
+  );
   const policy = new PathValidator({ root });
   return { root, outside, sibling, policy, tools: new FileTools({ pathValidator: policy }) };
 }
 
 describe("filesystem containment matrix", () => {
   const operations = [
-    { name: "read", run(tools, input) { return tools.read(input); } },
-    { name: "write", run(tools, input) { return tools.write(input, "changed"); } },
-    { name: "copy source", run(tools, input) { return tools.copy(input, "copy.txt"); } },
-    { name: "copy destination", run(tools, input) { return tools.copy("source.txt", input); } },
-    { name: "remove", run(tools, input) { return tools.remove(input); } },
-    { name: "move source", run(tools, input) { return tools.rename(input, "moved.txt"); } },
-    { name: "move destination", run(tools, input) { return tools.rename("source.txt", input); } },
-    { name: "mkdir", run(tools, input) { return tools.mkdir(input); } },
+    {
+      name: "read",
+      run(tools, input) {
+        return tools.read(input);
+      },
+    },
+    {
+      name: "write",
+      run(tools, input) {
+        return tools.write(input, "changed");
+      },
+    },
+    {
+      name: "copy source",
+      run(tools, input) {
+        return tools.copy(input, "copy.txt");
+      },
+    },
+    {
+      name: "copy destination",
+      run(tools, input) {
+        return tools.copy("source.txt", input);
+      },
+    },
+    {
+      name: "remove",
+      run(tools, input) {
+        return tools.remove(input);
+      },
+    },
+    {
+      name: "move source",
+      run(tools, input) {
+        return tools.rename(input, "moved.txt");
+      },
+    },
+    {
+      name: "move destination",
+      run(tools, input) {
+        return tools.rename("source.txt", input);
+      },
+    },
+    {
+      name: "mkdir",
+      run(tools, input) {
+        return tools.mkdir(input);
+      },
+    },
   ];
 
   operations.forEach(({ name, run }) => {
@@ -55,7 +97,10 @@ describe("filesystem containment matrix", () => {
         path.join(outside, "sentinel.txt"),
         "../outside/sentinel.txt",
         path.join(sibling, "sentinel.txt"),
-        "escape/sentinel.txt", "escape-file", "dangling-file", "dangling-dir/new.txt",
+        "escape/sentinel.txt",
+        "escape-file",
+        "dangling-file",
+        "dangling-dir/new.txt",
         "bridge/../sentinel.txt",
       ];
       for (let i = 0; i < inputs.length; i += 1) {
@@ -130,15 +175,60 @@ describe("filesystem containment matrix", () => {
 
 describe("root and metadata protection", () => {
   const mutations = [
-    { name: "write", run(tools, input) { return tools.write(input, "changed"); } },
-    { name: "copy destination", run(tools, input) { return tools.copy("source.txt", input); } },
-    { name: "remove", run(tools, input) { return tools.remove(input); } },
-    { name: "move source", run(tools, input) { return tools.rename(input, "moved"); } },
-    { name: "move destination", run(tools, input) { return tools.rename("source.txt", input); } },
-    { name: "replace", run(tools, input) { return tools.replace(input, "metadata", "changed"); } },
-    { name: "sed", run(tools, input) { return tools.sed(input, "metadata", "changed"); } },
-    { name: "concat", run(tools, input) { return tools.concat(input, "source.txt"); } },
-    { name: "mkdir", run(tools, input) { return tools.mkdir(input); } },
+    {
+      name: "write",
+      run(tools, input) {
+        return tools.write(input, "changed");
+      },
+    },
+    {
+      name: "copy destination",
+      run(tools, input) {
+        return tools.copy("source.txt", input);
+      },
+    },
+    {
+      name: "remove",
+      run(tools, input) {
+        return tools.remove(input);
+      },
+    },
+    {
+      name: "move source",
+      run(tools, input) {
+        return tools.rename(input, "moved");
+      },
+    },
+    {
+      name: "move destination",
+      run(tools, input) {
+        return tools.rename("source.txt", input);
+      },
+    },
+    {
+      name: "replace",
+      run(tools, input) {
+        return tools.replace(input, "metadata", "changed");
+      },
+    },
+    {
+      name: "sed",
+      run(tools, input) {
+        return tools.sed(input, "metadata", "changed");
+      },
+    },
+    {
+      name: "concat",
+      run(tools, input) {
+        return tools.concat(input, "source.txt");
+      },
+    },
+    {
+      name: "mkdir",
+      run(tools, input) {
+        return tools.mkdir(input);
+      },
+    },
   ];
 
   mutations.forEach(({ name, run }) => {

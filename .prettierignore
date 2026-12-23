@@ -1,0 +1,10 @@
+# Only code is formatted; prose, generated files and historical evidence are not.
+*.md
+*.html
+*.json
+*.yml
+docs/
+qms/
+website/
+# Intentionally invalid fixtures.
+tests/errores/

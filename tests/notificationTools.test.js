@@ -35,9 +35,6 @@ describe("notificationTools", () => {
     };
     const notificationTools = new NotificationTools({ executor });
 
-    await assert.rejects(
-      () => notificationTools.notifyUser("test"),
-      /no audio device/,
-    );
+    await assert.rejects(() => notificationTools.notifyUser("test"), /no audio device/);
   });
 });

@@ -37,10 +37,12 @@ test("config reads and saves the correct layer, preserving temporary values", (t
   manager.save("model_name", "local-model");
   manager.save("favorites", [{ model: "favorite" }]);
   assert.deepEqual(JSON.parse(fs.readFileSync(options.localPath)), {
-    execute_enabled: false, model_name: "local-model",
+    execute_enabled: false,
+    model_name: "local-model",
   });
   assert.deepEqual(JSON.parse(fs.readFileSync(options.globalPath)), {
-    fallback: "global", favorites: [{ model: "favorite" }],
+    fallback: "global",
+    favorites: [{ model: "favorite" }],
   });
   assert.equal(fs.statSync(options.localPath).mode % 0o1000, 0o600);
 });
@@ -86,7 +88,10 @@ test("config replacement exposes the old complete JSON until rename and keeps pe
       },
     };
     const manager = new ConfigManager({ ...options, fileSystem });
-    assert.throws(() => manager.save("model_name", "new"), (error) => error === failure);
+    assert.throws(
+      () => manager.save("model_name", "new"),
+      (error) => error === failure,
+    );
     assert.equal(fs.readFileSync(options.localPath, "utf8"), original);
     assert.equal(manager.get("model_name"), "old");
     assert.deepEqual(fs.readdirSync(options.localDir), ["config.json"]);
@@ -112,7 +117,10 @@ test("invalid JSON and non-object roots are rejected in either layer without mig
       fs.writeFileSync(options.localPath, '{"favorites":["legacy"],"keep":"local"}');
       fs.writeFileSync(options[layer], invalid);
       const before = [fs.readFileSync(options.globalPath), fs.readFileSync(options.localPath)];
-      assert.throws(() => new ConfigManager(options), (error) => error.message.includes(options[layer]));
+      assert.throws(
+        () => new ConfigManager(options),
+        (error) => error.message.includes(options[layer]),
+      );
       assert.deepEqual(fs.readFileSync(options.globalPath), before[0]);
       assert.deepEqual(fs.readFileSync(options.localPath), before[1]);
     });
@@ -122,9 +130,16 @@ test("invalid JSON and non-object roots are rejected in either layer without mig
 test("config propagates read errors instead of treating the file as empty", (t) => {
   const options = fixture(t);
   const failure = Object.assign(new Error("simulated read failure"), { code: "EACCES" });
-  const fileSystem = { ...fs, readFileSync() { throw failure; } };
-  assert.throws(() => new ConfigManager({ ...options, fileSystem }),
-    (error) => error.cause === failure && error.message.includes(options.globalPath));
+  const fileSystem = {
+    ...fs,
+    readFileSync() {
+      throw failure;
+    },
+  };
+  assert.throws(
+    () => new ConfigManager({ ...options, fileSystem }),
+    (error) => error.cause === failure && error.message.includes(options.globalPath),
+  );
   assert.deepEqual(fs.readdirSync(options.globalDir), []);
 });
 
@@ -143,7 +158,10 @@ test("config propagates read errors instead of treating the file as empty", (t) 
       },
     };
     const failed = new ConfigManager({ ...options, fileSystem });
-    assert.throws(() => failed.migrateGlobalKeys(), (error) => error === failure);
+    assert.throws(
+      () => failed.migrateGlobalKeys(),
+      (error) => error === failure,
+    );
     assert.equal(fs.readFileSync(options.localPath, "utf8"), original);
     const manager = new ConfigManager(options);
     assert.equal(manager.migrateGlobalKeys(), true);
@@ -178,7 +196,8 @@ test("construction only reads legacy settings and migration is explicit and idem
   assert.equal(manager.get("user_nickname"), "local");
   assert.equal(manager.migrateGlobalKeys(), true);
   assert.deepEqual(JSON.parse(fs.readFileSync(options.globalPath)), {
-    favorites: ["legacy"], user_nickname: "local",
+    favorites: ["legacy"],
+    user_nickname: "local",
   });
   assert.deepEqual(JSON.parse(fs.readFileSync(options.localPath)), {});
   assert.equal(manager.migrateGlobalKeys(), false);
@@ -214,9 +233,13 @@ test("CLI reports invalid configuration even when diagnostics are off", async (t
   let stderr = "";
   let stdout = "";
   child.stdout.setEncoding("utf8");
-  child.stdout.on("data", (chunk) => { stdout += chunk; });
+  child.stdout.on("data", (chunk) => {
+    stdout += chunk;
+  });
   child.stderr.setEncoding("utf8");
-  child.stderr.on("data", (chunk) => { stderr += chunk; });
+  child.stderr.on("data", (chunk) => {
+    stderr += chunk;
+  });
   const result = await new Promise((resolve, reject) => {
     child.once("error", reject);
     child.once("close", (code, signal) => resolve({ code, signal }));

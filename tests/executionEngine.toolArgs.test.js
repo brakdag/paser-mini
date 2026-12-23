@@ -63,20 +63,15 @@ describe("parser to engine argument contract", () => {
     const h = harness(["bin"]);
     const res = await run(h, 'bin("inspect","f.bin",0,undefined,undefined,"BE")');
     assert.strictEqual(res.success, true);
-    assert.deepStrictEqual(h.calls[0].args, [
-      "inspect",
-      "f.bin",
-      0,
-      undefined,
-      undefined,
-      "BE",
-    ]);
+    assert.deepStrictEqual(h.calls[0].args, ["inspect", "f.bin", 0, undefined, undefined, "BE"]);
   });
 
   test("declared parameter order wins over caller key order", async () => {
     const h = harness(["replace"]);
     const res = await h.engine.executeToolCall("replace", {
-      replace_text: "b", path: "a.txt", search_text: "a",
+      replace_text: "b",
+      path: "a.txt",
+      search_text: "a",
     });
     assert.strictEqual(res.success, true);
     assert.deepStrictEqual(h.calls[0].args, ["a.txt", "a", "b"]);

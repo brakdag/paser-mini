@@ -78,8 +78,13 @@ function getDataSize(data) {
  */
 function isTextContentType(contentType) {
   const type = contentType.split(";")[0].trim().toLowerCase();
-  return type.startsWith("text/") || type === "application/json" || type.endsWith("+json") ||
-    type === "application/xml" || type.endsWith("+xml");
+  return (
+    type.startsWith("text/") ||
+    type === "application/json" ||
+    type.endsWith("+json") ||
+    type === "application/xml" ||
+    type.endsWith("+xml")
+  );
 }
 
 /**
@@ -87,8 +92,10 @@ function isTextContentType(contentType) {
  */
 export default class WebTools {
   #BROWSER_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
-    Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3",
+    "User-Agent":
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+    Accept:
+      "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3",
     "Accept-Language": "en-US,en;q=0.9",
     "Accept-Encoding": "gzip, deflate, br",
     Connection: "keep-alive",
@@ -217,7 +224,7 @@ export default class WebTools {
     const { stdout } = await this.#execFilePromise(
       "elinks",
       ["-dump", "-no-numbering", "-no-references", "-force-html", url],
-      { timeout: SEARCH_TIMEOUT_MS }
+      { timeout: SEARCH_TIMEOUT_MS },
     );
 
     if (
@@ -255,7 +262,7 @@ export default class WebTools {
       const { stdout } = await this.#execFilePromise(
         "elinks",
         ["-dump", "-no-numbering", "-no-references", "-force-html", braveUrl],
-        { timeout: SEARCH_TIMEOUT_MS }
+        { timeout: SEARCH_TIMEOUT_MS },
       );
 
       if (
@@ -303,9 +310,7 @@ export default class WebTools {
       throw new Error(`Fetch failed: response exceeds ${this.#maxDownloadBytes} bytes.`);
     }
 
-    const isPdf =
-      contentType.includes("application/pdf") ||
-      bufferData.slice(0, 4).toString("latin1") === "%PDF";
+    const isPdf = contentType.includes("application/pdf") || bufferData.slice(0, 4).toString("latin1") === "%PDF";
 
     if (isPdf) {
       const tempPath = path.join(this.#tempDir, `paser-web-${randomUUID()}.pdf`);
@@ -318,11 +323,10 @@ export default class WebTools {
         } finally {
           await file.close();
         }
-        const { stdout } = await this.#execFilePromise(
-          "pdftotext",
-          ["-layout", "-htmlmeta", tempPath, "-"],
-          { timeout: this.#renderTimeoutMs, maxBuffer: MAX_PDF_BUFFER }
-        );
+        const { stdout } = await this.#execFilePromise("pdftotext", ["-layout", "-htmlmeta", tempPath, "-"], {
+          timeout: this.#renderTimeoutMs,
+          maxBuffer: MAX_PDF_BUFFER,
+        });
         return stdout;
       } catch (e) {
         throw new Error(`PDF conversion failed: ${e.message}`);
@@ -345,11 +349,10 @@ export default class WebTools {
       } finally {
         await file.close();
       }
-      const { stdout } = await this.#execFilePromise(
-        "elinks",
-        ["-dump", "-force-html", tempPath],
-        { timeout: this.#renderTimeoutMs, maxBuffer: MAX_PDF_BUFFER }
-      );
+      const { stdout } = await this.#execFilePromise("elinks", ["-dump", "-force-html", tempPath], {
+        timeout: this.#renderTimeoutMs,
+        maxBuffer: MAX_PDF_BUFFER,
+      });
       return stdout;
     } catch (e) {
       throw new Error(`Rendering failed: ${e.message}`);
@@ -381,7 +384,8 @@ export default class WebTools {
     const now = this.#now();
     const isCacheValid = this.#fetchBuffer && this.#fetchBuffer.expiresAt > now;
     if (
-      options.forceRefresh || !isCacheValid ||
+      options.forceRefresh ||
+      !isCacheValid ||
       this.#fetchBuffer.url !== normalizedUrl ||
       JSON.stringify(this.#fetchBuffer.headers) !== JSON.stringify(headerIdentity)
     ) {
@@ -448,11 +452,11 @@ export default class WebTools {
 
       return result;
     }
-    
+
     if (data.length > CHUNK_SIZE) {
       return `${data.substring(0, CHUNK_SIZE)}${LF}${LF}[TRUNCATED: Content exceeds context limit. Use 'searchQuery' to access the remaining content.]`;
     }
-    
+
     return data;
   }
 }

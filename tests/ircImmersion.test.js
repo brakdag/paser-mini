@@ -7,10 +7,13 @@ test("IRC reply normalization removes consecutive leading self headers literally
   const nickname = "Paser.+[ñ]";
   const body = "Hola.\n\n> [12:34] <Paser.+[ñ]> Una cita\n```irc\n[12:35] <Paser.+[ñ]> Código\n```";
   const header = `[12:34] <${nickname}> `;
-  [1, 2, 3, 4, 100].forEach(count => {
+  [1, 2, 3, 4, 100].forEach((count) => {
     assert.equal(IRCFormatter.stripReplyHeaders(header.repeat(count) + body, nickname), body);
   });
-  assert.equal(IRCFormatter.stripReplyHeaders(`\n [12:34:56] <${nickname}>\r\n[12:35] <${nickname}> ${body}`, nickname), body);
+  assert.equal(
+    IRCFormatter.stripReplyHeaders(`\n [12:34:56] <${nickname}>\r\n[12:35] <${nickname}> ${body}`, nickname),
+    body,
+  );
   assert.equal(IRCFormatter.stripReplyHeaders(header, nickname), "");
 });
 
@@ -27,7 +30,7 @@ test("IRC reply normalization preserves quoted/code transcripts, other speakers 
     "[12:34] <PaserX> Otro nick",
     "  Texto con espacios\n\n",
   ];
-  texts.forEach(text => assert.equal(IRCFormatter.stripReplyHeaders(text, "Paser"), text));
+  texts.forEach((text) => assert.equal(IRCFormatter.stripReplyHeaders(text, "Paser"), text));
   const body = "```irc\n[12:34] <Paser> Ejemplo\n```\n\n";
   assert.equal(IRCFormatter.stripReplyHeaders(`[12:34] <Paser> ${body}`, "Paser"), body);
 });
@@ -40,11 +43,14 @@ test("IRC reply normalization preserves quoted/code transcripts, other speakers 
  */
 async function fixture(providerId, rawReply = null) {
   const adapter = await new ProviderManager().createAdapter({
-    providerId, ui: {},
-    configManager: { get(key, fallback) {
-      const values = { rpm_limit: 60000000, compatible_base_url: "http://localhost:9999/v1", model_name: "fixture" };
-      return key in values ? values[key] : fallback;
-    } },
+    providerId,
+    ui: {},
+    configManager: {
+      get(key, fallback) {
+        const values = { rpm_limit: 60000000, compatible_base_url: "http://localhost:9999/v1", model_name: "fixture" };
+        return key in values ? values[key] : fallback;
+      },
+    },
   });
   const body = "Hola.\n> [12:33] <Paser> Una cita";
   const reply = rawReply ?? "[12:34] <Paser> ".repeat(3) + body;
@@ -55,10 +61,13 @@ async function fixture(providerId, rawReply = null) {
    * @param {object} config - Axios request configuration.
    * @returns {Promise<object>} Offline provider response.
    */
-  client.defaults.adapter = async config => {
+  client.defaults.adapter = async (config) => {
     if (config.method !== "get") requests.push(JSON.parse(config.data));
     return {
-      config, status: 200, statusText: "OK", headers: {},
+      config,
+      status: 200,
+      statusText: "OK",
+      headers: {},
       data: {
         choices: [{ message: { content: reply } }],
         candidates: [{ content: { parts: [{ text: reply }] } }],
@@ -78,18 +87,18 @@ new ProviderManager().getProviders().forEach(({ id }) => {
     const { adapter, requests, body } = await fixture(id);
     for (let turn = 0; turn < 3; turn += 1) {
       assert.equal(await adapter.sendMessage(`Pregunta ${turn}`), body);
-      const history = adapter.getHistory().filter(entry => ["assistant", "model"].includes(entry.role));
+      const history = adapter.getHistory().filter((entry) => ["assistant", "model"].includes(entry.role));
       assert.equal(history.length, turn + 1);
-      history.forEach(entry => assert.equal(entry.content ?? entry.text ?? entry.parts[0].text, body));
+      history.forEach((entry) => assert.equal(entry.content ?? entry.text ?? entry.parts[0].text, body));
       const payload = requests.at(-1);
       const messages = payload.contents || payload.messages;
-      const userMessages = messages.filter(entry => entry.role === "user");
-      userMessages.forEach(entry => {
+      const userMessages = messages.filter((entry) => entry.role === "user");
+      userMessages.forEach((entry) => {
         const text = entry.content ?? entry.parts[0].text;
         assert.match(text, /^\[\d{2}:\d{2}\] <Usuario> Pregunta \d$/);
       });
-      const assistantMessages = messages.filter(entry => ["assistant", "model"].includes(entry.role));
-      assistantMessages.forEach(entry => {
+      const assistantMessages = messages.filter((entry) => ["assistant", "model"].includes(entry.role));
+      assistantMessages.forEach((entry) => {
         const text = entry.content ?? entry.parts[0].text;
         assert.match(text, /^\[\d{2}:\d{2}\] <Paser> Hola\./);
         assert.equal(text.slice(text.indexOf("> ") + 2), body);
@@ -98,7 +107,11 @@ new ProviderManager().getProviders().forEach(({ id }) => {
   });
 
   test(`${id}: immersed IRC preserves a quoted or indented transcript in the response and next payload`, async () => {
-    const examples = ["    [12:34] <Paser> Código indentado", "```irc\n[12:34] <Paser> Ejemplo\n```", "> [12:34] <Paser> Cita"];
+    const examples = [
+      "    [12:34] <Paser> Código indentado",
+      "```irc\n[12:34] <Paser> Ejemplo\n```",
+      "> [12:34] <Paser> Cita",
+    ];
     for (let index = 0; index < examples.length; index += 1) {
       const example = examples[index];
       const { adapter, requests } = await fixture(id, example);
@@ -107,7 +120,9 @@ new ProviderManager().getProviders().forEach(({ id }) => {
       assert.equal(history.content ?? history.text ?? history.parts[0].text, example);
       await adapter.sendMessage("Continuar");
       const payload = requests.at(-1);
-      const message = (payload.contents || payload.messages).find(entry => ["assistant", "model"].includes(entry.role));
+      const message = (payload.contents || payload.messages).find((entry) =>
+        ["assistant", "model"].includes(entry.role),
+      );
       const text = message.content ?? message.parts[0].text;
       assert.equal(text.slice(text.indexOf("> ") + 2), example);
     }
@@ -123,7 +138,11 @@ test("old duplicated assistant text is repaired in IRC payloads without strippin
 
 test("non-immersive IRC, CLEAN and Fountain preserve generated text", async () => {
   const { adapter, reply } = await fixture("GEMINI");
-  const modes = [{ mode: "IRC", immersion: false }, { mode: "CLEAN", immersion: true }, { mode: "FOUNTAIN", immersion: true }];
+  const modes = [
+    { mode: "IRC", immersion: false },
+    { mode: "CLEAN", immersion: true },
+    { mode: "FOUNTAIN", immersion: true },
+  ];
   for (let index = 0; index < modes.length; index += 1) {
     const { mode, immersion } = modes[index];
     adapter.setRenderingMode(mode);

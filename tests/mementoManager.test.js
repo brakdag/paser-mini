@@ -101,10 +101,7 @@ describe("mementoManager", () => {
       await fs.writeFile(ownLog, `${lines.join("\n")}\n`, "utf8");
 
       const result = await own.pushMemory("agent", "test", "after large log");
-      assert.ok(
-        result.includes("entry #300001"),
-        `next ID must follow the highest existing ID, got: ${result}`,
-      );
+      assert.ok(result.includes("entry #300001"), `next ID must follow the highest existing ID, got: ${result}`);
 
       const records = await readRecords(ownLog);
       const ids = records.map((line) => Number(line.match(/^\[ID: (\d+)\]/)[1]));
@@ -167,19 +164,21 @@ describe("mementoManager", () => {
     const aliasDir = `${ownDir}-alias`;
     await fs.symlink(ownDir, aliasDir, "dir");
     t.after(() => fs.unlink(aliasDir));
-    const managers = [
-      new MementoManager({ logDir: ownDir }),
-      new MementoManager({ logDir: aliasDir }),
-    ];
+    const managers = [new MementoManager({ logDir: ownDir }), new MementoManager({ logDir: aliasDir })];
     await managers[0].pushMemory("agent", "test", "seed\nrecord");
 
-    const results = await Promise.all(Array.from({ length: 30 }, (_, index) =>
-      managers[index % 2].pushMemory("agent", "test", `value ${index}\nreferences #1 #1`)));
+    const results = await Promise.all(
+      Array.from({ length: 30 }, (_, index) =>
+        managers[index % 2].pushMemory("agent", "test", `value ${index}\nreferences #1 #1`),
+      ),
+    );
     const records = await readRecords(path.join(ownDir, "memento.log"));
 
     assert.strictEqual(records.length, 31);
-    assert.deepStrictEqual(records.map((line) => Number(line.match(/^\[ID: (\d+)\]/)[1])),
-      Array.from({ length: 31 }, (_, index) => index + 1));
+    assert.deepStrictEqual(
+      records.map((line) => Number(line.match(/^\[ID: (\d+)\]/)[1])),
+      Array.from({ length: 31 }, (_, index) => index + 1),
+    );
     assert.ok(records[0].includes("[Rank: 30]"));
     results.forEach((result, index) => {
       assert.ok(result.includes(`entry #${index + 2}.`));

@@ -16,29 +16,47 @@ it("close resolves pending prompt polling and handles asynchronous spawn failure
   const { EventEmitter } = await import("node:events");
   const { PassThrough } = await import("node:stream");
   const child = Object.assign(new EventEmitter(), {
-    stdout: new PassThrough(), stderr: new PassThrough(), stdin: new PassThrough(),
-    kill() { return true; },
+    stdout: new PassThrough(),
+    stderr: new PassThrough(),
+    stdin: new PassThrough(),
+    kill() {
+      return true;
+    },
   });
-  const inspector = new InspectTools({ spawnProcess() { return child; } });
+  const inspector = new InspectTools({
+    spawnProcess() {
+      return child;
+    },
+  });
   const pending = inspector.inspect("src/main.js");
-  await new Promise(resolve => { setImmediate(resolve); });
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
   child.emit("error", new Error("spawn fixture"));
   assert.match(await pending, /Process exited during startup.*spawn fixture/s);
   await inspector.close();
   await inspector.close();
 });
 
-it("close during debugger stabilization prevents a later command write", async t => {
+it("close during debugger stabilization prevents a later command write", async (t) => {
   const { EventEmitter } = await import("node:events");
   const { PassThrough } = await import("node:stream");
   t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
   const child = Object.assign(new EventEmitter(), {
-    stdout: new PassThrough(), stderr: new PassThrough(), stdin: new PassThrough(),
-    kill() { return true; },
+    stdout: new PassThrough(),
+    stderr: new PassThrough(),
+    stdin: new PassThrough(),
+    kill() {
+      return true;
+    },
   });
   const commands = [];
-  child.stdin.on("data", data => commands.push(data.toString()));
-  const inspector = new InspectTools({ spawnProcess() { return child; } });
+  child.stdin.on("data", (data) => commands.push(data.toString()));
+  const inspector = new InspectTools({
+    spawnProcess() {
+      return child;
+    },
+  });
   const pending = inspector.inspect("src/main.js", "cont");
   child.stdout.emit("data", Buffer.from("debug> "));
   t.mock.timers.tick(50);

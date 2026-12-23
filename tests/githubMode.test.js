@@ -19,20 +19,37 @@ function harness(options = {}) {
   const comments = [];
   const sessions = [];
   const answers = options.answers || ["Issue resolved"];
-  const issues = options.issues || [{ number: 7, title: "Example", body: "#ai-assistance Please help", author_association: "OWNER", labels: [] }];
+  const issues = options.issues || [
+    { number: 7, title: "Example", body: "#ai-assistance Please help", author_association: "OWNER", labels: [] },
+  ];
   const config = {
     get(key, fallback = null) {
-      return ({ provider: "TEST", rpm_limit: 60000000, ...options.config })[key] ?? fallback;
+      return { provider: "TEST", rpm_limit: 60000000, ...options.config }[key] ?? fallback;
     },
-    setTemporary(key, value) { events.push(["config", key, value]); },
-    save() { assert.fail("Batch sessions must not persist configuration"); },
+    setTemporary(key, value) {
+      events.push(["config", key, value]);
+    },
+    save() {
+      assert.fail("Batch sessions must not persist configuration");
+    },
   };
   const api = {
-    async getAuthenticatedUser() { return { login: "paser-bot" }; },
-    async listIssues(repo) { assert.equal(repo, "owner/repo"); return issues; },
-    async getIssueComments() { return comments; },
-    async addLabel(number, label, repo) { events.push(["label", number, label, repo]); },
-    async removeLabel(number, label, repo) { events.push(["unlabel", number, label, repo]); },
+    async getAuthenticatedUser() {
+      return { login: "paser-bot" };
+    },
+    async listIssues(repo) {
+      assert.equal(repo, "owner/repo");
+      return issues;
+    },
+    async getIssueComments() {
+      return comments;
+    },
+    async addLabel(number, label, repo) {
+      events.push(["label", number, label, repo]);
+    },
+    async removeLabel(number, label, repo) {
+      events.push(["unlabel", number, label, repo]);
+    },
     async postComment(number, body, repo) {
       assert.equal(repo, "owner/repo");
       events.push(["comment", number, body]);
@@ -40,7 +57,9 @@ function harness(options = {}) {
     },
   };
   const providerManager = {
-    getProviders() { return [{ id: "TEST", defaultModel: "offline-default" }]; },
+    getProviders() {
+      return [{ id: "TEST", defaultModel: "offline-default" }];
+    },
     async createAdapter(params) {
       const assistant = new GeminiAdapter(params);
       assistant.retryHandler.maxRetries = 1;
@@ -62,21 +81,37 @@ function harness(options = {}) {
   };
   const contexts = {};
   const toolInstances = {
-    memoryTools: { setMemoryContext(...args) { contexts.memory = args; } },
-    systemTools: { setContext(...args) { contexts.system = args; } },
-    utilTools: { setIdentityContext(...args) { contexts.identity = args; } },
+    memoryTools: {
+      setMemoryContext(...args) {
+        contexts.memory = args;
+      },
+    },
+    systemTools: {
+      setContext(...args) {
+        contexts.system = args;
+      },
+    },
+    utilTools: {
+      setIdentityContext(...args) {
+        contexts.identity = args;
+      },
+    },
   };
   const runner = new GitHubModeOrchestrator("Offline system", options.tools || {}, options.pureMode || false, {
-    githubApi: api, repo: "owner/repo", configManager: config,
+    githubApi: api,
+    repo: "owner/repo",
+    configManager: config,
     async sessionFactory(params) {
       const session = await createSession({
-        ...params, providerManager, resolveTool:
-        /**
-         * Resolves offline tool context holders.
-         * @param {string} name - Tool module name.
-         * @returns {Promise<object>} The fake tool instance.
-         */
-        async (name) => toolInstances[name],
+        ...params,
+        providerManager,
+        resolveTool:
+          /**
+           * Resolves offline tool context holders.
+           * @param {string} name - Tool module name.
+           * @returns {Promise<object>} The fake tool instance.
+           */
+          async (name) => toolInstances[name],
       });
       sessions.push(session);
       return session;
@@ -86,7 +121,14 @@ function harness(options = {}) {
 }
 
 test("GitHub runner uses configured identities/model, binds contexts, comments and terminates", async () => {
-  const h = harness({ config: { model_name: "configured-model", user_nickname: "developer", agent_nickname: "helper", default_temperature: 0.3 } });
+  const h = harness({
+    config: {
+      model_name: "configured-model",
+      user_nickname: "developer",
+      agent_nickname: "helper",
+      default_temperature: 0.3,
+    },
+  });
   await h.runner.run();
   const session = h.sessions[0];
   assert.equal(session.assistant.currentModel, "configured-model");
@@ -99,7 +141,10 @@ test("GitHub runner uses configured identities/model, binds contexts, comments a
   assert.equal(typeof h.contexts.identity[1], "function");
   assert.equal(h.events.filter(([kind]) => kind === "request").length, 1);
   assert.match(h.events.find(([kind]) => kind === "request")[2].contents[0].parts[0].text, /Issue #7: Example/);
-  assert.deepEqual(h.events.filter(([kind]) => kind === "comment").map((entry) => entry[2]), ["Issue resolved", h.comments[1].body]);
+  assert.deepEqual(
+    h.events.filter(([kind]) => kind === "comment").map((entry) => entry[2]),
+    ["Issue resolved", h.comments[1].body],
+  );
   assert.match(h.comments[1].body, /<!-- paser-mini:completed:[a-f0-9]{64} -->/);
   assert.equal(h.events.at(-1)[0], "unlabel");
 });
@@ -111,14 +156,29 @@ test("missing model uses the selected provider default", async () => {
 });
 
 test("GitHub pure mode preserves T09 and never resolves tool contexts", async () => {
-  const h = harness({ pureMode: true, answers: ['Əread("fixture.txt")'], tools: { read() { assert.fail("Tools are disabled"); } } });
+  const h = harness({
+    pureMode: true,
+    answers: ['Əread("fixture.txt")'],
+    tools: {
+      read() {
+        assert.fail("Tools are disabled");
+      },
+    },
+  });
   await h.runner.run();
   assert.deepEqual(h.contexts, {});
   assert.equal(h.comments[0].body, 'Əread("fixture.txt")');
 });
 
 test("one GitHub turn includes tool exchanges and the final answer", async () => {
-  const h = harness({ answers: ['Əread("fixture.txt")', "Reviewed fixture"], tools: { async read() { return "Offline fixture contents"; } } });
+  const h = harness({
+    answers: ['Əread("fixture.txt")', "Reviewed fixture"],
+    tools: {
+      async read() {
+        return "Offline fixture contents";
+      },
+    },
+  });
   await h.runner.run();
   const requests = h.events.filter(([kind]) => kind === "request");
   assert.equal(requests.length, 2);
@@ -132,7 +192,12 @@ test("unchanged issues skip work across invocations; a new human comment trigger
   const previous = h.events.length;
   await h.runner.run();
   assert.equal(h.events.length, previous);
-  h.comments.push({ id: 99, body: "Please also review this", user: { login: "developer" }, author_association: "OWNER" });
+  h.comments.push({
+    id: 99,
+    body: "Please also review this",
+    user: { login: "developer" },
+    author_association: "OWNER",
+  });
   await h.runner.run();
   assert.equal(h.sessions.length, 2);
   assert.match(JSON.stringify(h.events.filter(([kind]) => kind === "request").at(-1)), /Please also review this/);
@@ -146,19 +211,26 @@ test("edited body and comment invalidate completion, and another author's marker
   h.comments.push({ id: 99, body: "Original comment", user: { login: "human" }, author_association: "OWNER" });
   await h.runner.run();
   const marker = h.comments.at(-1).body;
-  h.comments.splice(0, h.comments.length, { id: 100, body: marker, user: { login: "human" }, author_association: "OWNER" });
+  h.comments.splice(0, h.comments.length, {
+    id: 100,
+    body: marker,
+    user: { login: "human" },
+    author_association: "OWNER",
+  });
   await h.runner.run();
   assert.equal(h.sessions.length, 4);
 });
 
 test("pull requests, closed, untriggered and already labeled issues are ignored", async () => {
-  const h = harness({ issues: [
-    { number: 1, body: "#ai-assistance", author_association: "OWNER", pull_request: {} },
-    { number: 2, body: "#ai-assistance", author_association: "OWNER", state: "closed" },
-    { number: 3, body: "No trigger", author_association: "OWNER" },
-    { number: 4, body: "#ai-assistance", author_association: "OWNER", labels: [{ name: "paser-processing" }] },
-    { number: 5, body: "#ai-assistance", author_association: "OWNER", labels: ["paser-processing"] },
-  ] });
+  const h = harness({
+    issues: [
+      { number: 1, body: "#ai-assistance", author_association: "OWNER", pull_request: {} },
+      { number: 2, body: "#ai-assistance", author_association: "OWNER", state: "closed" },
+      { number: 3, body: "No trigger", author_association: "OWNER" },
+      { number: 4, body: "#ai-assistance", author_association: "OWNER", labels: [{ name: "paser-processing" }] },
+      { number: 5, body: "#ai-assistance", author_association: "OWNER", labels: ["paser-processing"] },
+    ],
+  });
   await h.runner.run();
   assert.deepEqual(h.events, []);
 });
@@ -175,9 +247,15 @@ test("model failure posts an error, removes the label and remains retryable", as
 });
 
 test("failed issue does not prevent the next issue from being processed", async () => {
-  const h = harness({ issues: [1, 2].map(number => ({ number, body: "#ai-assistance", author_association: "OWNER" })), answers: [new Error("First failed"), "Second completed"] });
+  const h = harness({
+    issues: [1, 2].map((number) => ({ number, body: "#ai-assistance", author_association: "OWNER" })),
+    answers: [new Error("First failed"), "Second completed"],
+  });
   await assert.rejects(h.runner.run(), AggregateError);
-  assert.deepEqual(h.events.filter(([kind]) => kind === "unlabel").map((entry) => entry[1]), [1, 2]);
+  assert.deepEqual(
+    h.events.filter(([kind]) => kind === "unlabel").map((entry) => entry[1]),
+    [1, 2],
+  );
   assert.ok(h.comments.some((comment) => comment.body === "Second completed"));
 });
 
@@ -187,12 +265,16 @@ test("label cleanup survives session initialization and error-comment failures",
    * Simulates failure before a session starts.
    * @returns {Promise<void>} Always rejects.
    */
-  h.runner.sessionFactory = async () => { throw new Error("Initialization failed"); };
+  h.runner.sessionFactory = async () => {
+    throw new Error("Initialization failed");
+  };
   /**
    * Simulates a failed error report.
    * @returns {Promise<void>} Always rejects.
    */
-  h.api.postComment = async () => { throw new Error("Publication failed"); };
+  h.api.postComment = async () => {
+    throw new Error("Publication failed");
+  };
   await assert.rejects(h.runner.run(), (error) => {
     assert.match(error.errors[0].errors[0].message, /Initialization failed/);
     assert.match(error.errors[0].errors[1].message, /Publication failed/);
@@ -207,15 +289,22 @@ test("failed label acquisition does not remove a label this invocation never acq
    * Simulates failure to acquire the label.
    * @returns {Promise<void>} Always rejects.
    */
-  h.api.addLabel = async () => { throw new Error("Label refused"); };
+  h.api.addLabel = async () => {
+    throw new Error("Label refused");
+  };
   await assert.rejects(h.runner.run(), AggregateError);
-  assert.equal(h.events.some(([kind]) => kind === "unlabel"), false);
+  assert.equal(
+    h.events.some(([kind]) => kind === "unlabel"),
+    false,
+  );
 });
 
 test("asynchronous publication finishes before completion receipt and label removal", async () => {
   const h = harness();
   let release;
-  const gate = new Promise((resolve) => { release = resolve; });
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
   const post = h.api.postComment;
   /**
    * Controls the simulated publication.
@@ -227,8 +316,13 @@ test("asynchronous publication finishes before completion receipt and label remo
     return post(...args);
   };
   const run = h.runner.run();
-  await new Promise((resolve) => { setImmediate(resolve); });
-  assert.equal(h.events.some(([kind]) => kind === "unlabel"), false);
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+  assert.equal(
+    h.events.some(([kind]) => kind === "unlabel"),
+    false,
+  );
   assert.equal(h.comments.length, 0);
   release();
   await run;
@@ -279,7 +373,9 @@ test("real CLI --github-mode finishes in a subprocess with fake GitHub and model
     mkdirSync(path.dirname(localConfig), { recursive: true });
     writeFileSync(localConfig, JSON.stringify({ user_nickname: "legacy-user", agent_nickname: "legacy-agent" }));
     const bootstrap = path.join(dir, "offline.mjs");
-    writeFileSync(bootstrap, `
+    writeFileSync(
+      bootstrap,
+      `
       import { registerHooks } from 'node:module';
       registerHooks({ load(url, context, nextLoad) {
         if (url.endsWith('/src/tools/githubTools.js')) return {
@@ -305,11 +401,18 @@ test("real CLI --github-mode finishes in a subprocess with fake GitHub and model
         };
         return nextLoad(url, context);
       }});
-    `);
-    const result = spawnSync(process.execPath, ["--import", bootstrap, path.resolve("src/main.js"), "--github-mode", "--no-system-instruction"], {
-      cwd: dir, timeout: 10000, encoding: "utf8",
-      env: { ...process.env, HOME: dir, GOOGLE_API_KEY: "", GEMINI_API_KEY: "", GITHUB_TOKEN: "" },
-    });
+    `,
+    );
+    const result = spawnSync(
+      process.execPath,
+      ["--import", bootstrap, path.resolve("src/main.js"), "--github-mode", "--no-system-instruction"],
+      {
+        cwd: dir,
+        timeout: 10000,
+        encoding: "utf8",
+        env: { ...process.env, HOME: dir, GOOGLE_API_KEY: "", GEMINI_API_KEY: "", GITHUB_TOKEN: "" },
+      },
+    );
     assert.equal(result.error, undefined);
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /MODEL gemini-flash-lite-latest/);
@@ -318,7 +421,8 @@ test("real CLI --github-mode finishes in a subprocess with fake GitHub and model
     assert.match(result.stdout, /UNLABEL/);
     assert.deepEqual(JSON.parse(readFileSync(localConfig)), {});
     assert.deepEqual(JSON.parse(readFileSync(path.join(dir, ".paser-mini", "config.json"))), {
-      user_nickname: "legacy-user", agent_nickname: "legacy-agent",
+      user_nickname: "legacy-user",
+      agent_nickname: "legacy-agent",
     });
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -356,7 +460,10 @@ test("failure to publish the completion receipt leaves the issue retryable", asy
     return post(...args);
   };
   await assert.rejects(h.runner.run(), AggregateError);
-  assert.equal(h.comments.some((comment) => comment.body.includes("paser-mini:completed:")), false);
+  assert.equal(
+    h.comments.some((comment) => comment.body.includes("paser-mini:completed:")),
+    false,
+  );
   assert.equal(h.events.at(-1)[0], "unlabel");
   h.api.postComment = post;
   await h.runner.run();
@@ -369,7 +476,9 @@ test("label-removal failure is reported alongside the original processing failur
    * Simulates a failed label cleanup.
    * @returns {Promise<void>} Always rejects.
    */
-  h.api.removeLabel = async () => { throw new Error("Label cleanup failed"); };
+  h.api.removeLabel = async () => {
+    throw new Error("Label cleanup failed");
+  };
   await assert.rejects(h.runner.run(), (error) => {
     assert.match(error.errors[0].errors[0].message, /Model failed/);
     assert.match(error.errors[0].errors[1].message, /Label cleanup failed/);

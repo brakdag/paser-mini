@@ -27,12 +27,13 @@ jobs:
       - name: Build node-pty native addon
         run: npm rebuild node-pty
       - run: npm ls --all
-      - name: Lint, reviewed type baseline, isolated tests and coverage
+      - name: Format, lint, reviewed type baseline, isolated tests and coverage
         env:
           HOME: ${{ runner.temp }}/paser-test-home
           PASER_MINI_LOG_LEVEL: "off"
         run: |
           mkdir -p "$HOME"
+          npm run format:check
           npm run lint
           npm run typecheck
           npm run coverage

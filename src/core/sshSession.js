@@ -15,7 +15,7 @@ import { stripVTControlCharacters } from "node:util";
  * @param {string} value - Literal argument.
  * @returns {string} Shell-quoted value.
  */
-const quote = value => `'${value.replaceAll("'", "'\\''")}'`;
+const quote = (value) => `'${value.replaceAll("'", "'\\''")}'`;
 
 /** A user-owned SSH terminal; never exposed as an autonomous agent tool. */
 export default class SshSession {
@@ -59,14 +59,31 @@ export default class SshSession {
     // Preserve the literal $? for expansion each time the interactive shell prompts.
     const remote = `stty -echo || exit; PS1=$(printf '\\036${token}:$?\\037') PS2='' ENV='' exec sh -i`;
     try {
-      this.terminal = spawn("ssh", ["-tt", "-o", "ConnectTimeout=30", "-o", "ServerAliveInterval=15",
-        "-o", "ServerAliveCountMax=3", "--", target, remote], {
-        name: "xterm-256color", cols: process.stdout.columns || 80, rows: process.stdout.rows || 24,
-        cwd: process.cwd(), env: { ...process.env },
-      });
+      this.terminal = spawn(
+        "ssh",
+        [
+          "-tt",
+          "-o",
+          "ConnectTimeout=30",
+          "-o",
+          "ServerAliveInterval=15",
+          "-o",
+          "ServerAliveCountMax=3",
+          "--",
+          target,
+          remote,
+        ],
+        {
+          name: "xterm-256color",
+          cols: process.stdout.columns || 80,
+          rows: process.stdout.rows || 24,
+          cwd: process.cwd(),
+          env: { ...process.env },
+        },
+      );
       const { terminal } = this;
       const result = this.wait(token, 120000);
-      terminal.onData(data => this.receive(data));
+      terminal.onData((data) => this.receive(data));
       terminal.onExit(({ exitCode }) => {
         if (this.terminal !== terminal) return;
         this.terminal = null;
@@ -103,7 +120,7 @@ export default class SshSession {
    */
   wait(token, timeout = 0) {
     this.buffer = "";
-    return new Promise(resolve => {
+    return new Promise((resolve) => {
       this.pending = { token, resolve, text: "", truncated: false, timer: null };
       if (timeout) this.pending.timer = setTimeout(() => this.disconnect("SSH connection timed out."), timeout);
     });
@@ -196,7 +213,11 @@ export default class SshSession {
     this.terminal = null;
     this.finish(null, reason);
     if (terminal) {
-      try { terminal.kill("SIGKILL"); } catch { /* Process may already have exited. */ }
+      try {
+        terminal.kill("SIGKILL");
+      } catch {
+        /* Process may already have exited. */
+      }
     }
   }
 }

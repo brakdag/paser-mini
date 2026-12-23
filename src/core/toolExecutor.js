@@ -38,10 +38,7 @@ class ToolExecutor {
       if (ui.inputQueue?.length) throw new UserInterruptException();
       const call = toolCalls[i];
       if (call.data) {
-        const executionResult = await engine.executeToolCall(
-          call.data.name,
-          call.data.args,
-        );
+        const executionResult = await engine.executeToolCall(call.data.name, call.data.args);
         const { response, result, outcome, success, terminate } = executionResult;
         const action = outcome?.action || (!outcome && result);
         control?.check();
@@ -53,10 +50,7 @@ class ToolExecutor {
           if (toolResults.length) assistant.injectMessage("user", toolResultsContent(toolResults));
           ui.displayChatMessage("system", action.content);
           assistant.injectMessage("user", action.content);
-          assistant.injectMessage(
-            "user",
-            parser.formatToolResponse("OK", "OK", true),
-          );
+          assistant.injectMessage("user", parser.formatToolResponse("OK", "OK", true));
           return { results: [], errorCount: 0, executionErrorCount: 0, terminate: true };
         }
 

@@ -28,19 +28,22 @@ export default class GithubTools {
    * @param {object} [options.gitTools] - Repository resolver.
    */
   constructor({ client, gitTools } = {}) {
-    this.#client = client || axios.create({
-      timeout: 30000,
-      baseURL: this.#GITHUB_API_URL,
-      headers: {
-        Accept: "application/vnd.github.v3+json",
-      },
-    });
+    this.#client =
+      client ||
+      axios.create({
+        timeout: 30000,
+        baseURL: this.#GITHUB_API_URL,
+        headers: {
+          Accept: "application/vnd.github.v3+json",
+        },
+      });
 
-    if (!client) axiosRetry(this.#client, {
-      retries: 3,
-      retryDelay: axiosRetry.exponentialDelay,
-      retryCondition: shouldRetryRequest,
-    });
+    if (!client)
+      axiosRetry(this.#client, {
+        retries: 3,
+        retryDelay: axiosRetry.exponentialDelay,
+        retryCondition: shouldRetryRequest,
+      });
 
     this.#gitTools = gitTools || new GitTools();
   }
@@ -77,9 +80,7 @@ export default class GithubTools {
    * @returns {Promise<{targetRepo: string, headers: object}>} The prepared request data.
    */
   async #prepareRequest(repo) {
-    const targetRepo = repo
-      ? this.#resolveRepo(repo)
-      : await this.#gitTools.getCurrentRepo();
+    const targetRepo = repo ? this.#resolveRepo(repo) : await this.#gitTools.getCurrentRepo();
 
     if (!targetRepo) {
       throw new Error("Could not resolve target repository.");
@@ -137,11 +138,7 @@ export default class GithubTools {
    */
   async createIssue(title, body, repo) {
     const { targetRepo, headers } = await this.#prepareRequest(repo);
-    const response = await this.#client.post(
-      `/repos/${targetRepo}/issues`,
-      { title, body },
-      { headers },
-    );
+    const response = await this.#client.post(`/repos/${targetRepo}/issues`, { title, body }, { headers });
     return `Issue #${response.data.number} created successfully.`;
   }
 
@@ -163,11 +160,7 @@ export default class GithubTools {
       data.body = body;
     }
 
-    await this.#client.patch(
-      `/repos/${targetRepo}/issues/${issueNumber}`,
-      data,
-      { headers },
-    );
+    await this.#client.patch(`/repos/${targetRepo}/issues/${issueNumber}`, data, { headers });
     return `Issue #${issueNumber} edited successfully.`;
   }
 
@@ -179,11 +172,7 @@ export default class GithubTools {
    */
   async closeIssue(issueNumber, repo) {
     const { targetRepo, headers } = await this.#prepareRequest(repo);
-    await this.#client.patch(
-      `/repos/${targetRepo}/issues/${issueNumber}`,
-      { state: "closed" },
-      { headers },
-    );
+    await this.#client.patch(`/repos/${targetRepo}/issues/${issueNumber}`, { state: "closed" }, { headers });
     return `Issue #${issueNumber} closed successfully.`;
   }
 
@@ -197,12 +186,12 @@ export default class GithubTools {
   async postComment(issueNumber, body, repo) {
     const { targetRepo, headers } = await this.#prepareRequest(repo);
 
-    const cleanIssueNumber = String(issueNumber).replace(/\D/g, '');
+    const cleanIssueNumber = String(issueNumber).replace(/\D/g, "");
     if (!cleanIssueNumber) {
       throw new Error("Invalid issue number provided.");
     }
 
-    if (!body || typeof body !== 'string' || body.trim() === '') {
+    if (!body || typeof body !== "string" || body.trim() === "") {
       throw new Error("Comment body must be a non-empty string.");
     }
 
@@ -223,11 +212,7 @@ export default class GithubTools {
    */
   async addLabel(issueNumber, label, repo) {
     const { targetRepo, headers } = await this.#prepareRequest(repo);
-    await this.#client.post(
-      `/repos/${targetRepo}/issues/${issueNumber}/labels`,
-      { labels: [label] },
-      { headers },
-    );
+    await this.#client.post(`/repos/${targetRepo}/issues/${issueNumber}/labels`, { labels: [label] }, { headers });
     return `Label '${label}' added to issue #${issueNumber}.`;
   }
 
@@ -240,10 +225,9 @@ export default class GithubTools {
    */
   async removeLabel(issueNumber, label, repo) {
     const { targetRepo, headers } = await this.#prepareRequest(repo);
-    await this.#client.delete(
-      `/repos/${targetRepo}/issues/${issueNumber}/labels/${encodeURIComponent(label)}`,
-      { headers },
-    );
+    await this.#client.delete(`/repos/${targetRepo}/issues/${issueNumber}/labels/${encodeURIComponent(label)}`, {
+      headers,
+    });
     return `Label '${label}' removed from issue #${issueNumber}.`;
   }
 

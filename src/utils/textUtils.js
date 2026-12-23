@@ -20,7 +20,7 @@ function wrapText(text, start, end) {
       currentLine = word;
     }
   });
-  
+
   if (currentLine) lines.push(currentLine);
 
   return lines.map((line) => " ".repeat(start) + line).join("\n");

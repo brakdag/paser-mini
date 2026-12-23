@@ -51,10 +51,7 @@ describe("fileTools", () => {
   test("replace rejects ambiguous matches", async () => {
     const filePath = rel("replace_ambiguous.txt");
     await fileTools.write(filePath, "dup dup");
-    await assert.rejects(
-      () => fileTools.replace(filePath, "dup", "x"),
-      /Multiple results/,
-    );
+    await assert.rejects(() => fileTools.replace(filePath, "dup", "x"), /Multiple results/);
   });
 
   test("concat appends source file contents and leaves source intact", async () => {
@@ -162,10 +159,7 @@ describe("fileTools.tail contract", () => {
     await fs.writeFile(filePath, `${"x".repeat(300000)}\n\n`, "utf8");
 
     assert.strictEqual(await fileTools.tail(rel("large-empty-last-line.txt"), 1), "");
-    await assert.rejects(
-      () => fileTools.tail(rel("large-empty-last-line.txt"), 2),
-      /Tail result too large/,
-    );
+    await assert.rejects(() => fileTools.tail(rel("large-empty-last-line.txt"), 2), /Tail result too large/);
   });
 
   test("single line without newline", async () => {
@@ -222,18 +216,12 @@ describe("fileTools.tail contract", () => {
   test("line exceeding the output limit is rejected without buffering the file", async () => {
     const filePath = path.join(testDir, "toolong.txt");
     await fs.writeFile(filePath, `head\n${"z".repeat(200 * 1024)}`, "utf8");
-    await assert.rejects(
-      () => fileTools.tail(rel("toolong.txt"), 1),
-      /Tail result too large/,
-    );
+    await assert.rejects(() => fileTools.tail(rel("toolong.txt"), 1), /Tail result too large/);
   });
 
   test("large newline-free file is rejected", async () => {
     const filePath = path.join(testDir, "nonewlines.txt");
     await fs.writeFile(filePath, "A".repeat(4 * 1024 * 1024), "utf8");
-    await assert.rejects(
-      () => fileTools.tail(rel("nonewlines.txt"), 1),
-      /Tail result too large/,
-    );
+    await assert.rejects(() => fileTools.tail(rel("nonewlines.txt"), 1), /Tail result too large/);
   });
 });

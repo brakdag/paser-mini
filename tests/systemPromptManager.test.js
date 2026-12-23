@@ -63,8 +63,8 @@ test("disconnected MCP tools are removed from prompts without mutating the bundl
   t.mock.method(mcpManager, "initialize", async () => {});
   const tool = { execute() {} };
   let connected = true;
-  t.mock.method(mcpManager, "getTools", () => connected ? { mcp_fixture_echo: tool } : {});
-  t.mock.method(mcpManager, "getSchemas", () => connected ? { mcp_fixture_echo: { properties: {} } } : {});
+  t.mock.method(mcpManager, "getTools", () => (connected ? { mcp_fixture_echo: tool } : {}));
+  t.mock.method(mcpManager, "getSchemas", () => (connected ? { mcp_fixture_echo: { properties: {} } } : {}));
   const manager = new SystemPromptManager({ cacheDir: path.join(dir, "cache") });
   const first = await manager.buildPrompt({ injectSystemInstruction: "Fixture role" });
   assert.equal(first.filteredTools.mcp_fixture_echo, tool);

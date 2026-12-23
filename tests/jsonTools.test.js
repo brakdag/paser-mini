@@ -15,13 +15,17 @@ test("JSON tools read nested nodes and describe objects and arrays", async (t) =
   assert.equal(JSON.parse(await tools.getJsonNode(file, "users(0).name")), "Ana");
   assert.equal(JSON.parse(await tools.getJsonNode(file, "users.0.active")), false);
   assert.deepEqual(JSON.parse(await tools.getJsonStructure(file, "users.0")), {
-    type: "object", keys: ["name", "active"],
+    type: "object",
+    keys: ["name", "active"],
   });
   assert.deepEqual(JSON.parse(await tools.getJsonArrayInfo(file, "users")), {
-    length: 1, itemType: "object",
+    length: 1,
+    itemType: "object",
   });
   assert.deepEqual(JSON.parse(await tools.getJsonStructure(file, "empty")), {
-    type: "array", length: 0, itemType: "unknown",
+    type: "array",
+    length: 0,
+    itemType: "unknown",
   });
 });
 

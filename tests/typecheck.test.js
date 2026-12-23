@@ -8,10 +8,13 @@ import { collectDiagnostics, compareBaseline } from "../scripts/typecheck.js";
 test("type control detects real regressions, multiplicity, changed expressions and resolved debt", (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "paser-types-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  fs.writeFileSync(path.join(root, "jsconfig.json"), JSON.stringify({
-    compilerOptions: { checkJs: true, noEmit: true, skipLibCheck: true, types: [], lib: ["es5"] },
-    include: ["code.js"],
-  }));
+  fs.writeFileSync(
+    path.join(root, "jsconfig.json"),
+    JSON.stringify({
+      compilerOptions: { checkJs: true, noEmit: true, skipLibCheck: true, types: [], lib: ["es5"] },
+      include: ["code.js"],
+    }),
+  );
   const file = path.join(root, "code.js");
   const invalid = 'const value = "text"; value.toFixed();';
   fs.writeFileSync(file, invalid);
@@ -36,7 +39,10 @@ test("type control never baselines syntax, configuration or missing module error
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const config = path.join(root, "jsconfig.json");
   const file = path.join(root, "code.js");
-  fs.writeFileSync(config, JSON.stringify({ compilerOptions: { checkJs: true, noEmit: true, types: [], lib: ["es5"] }, include: ["code.js"] }));
+  fs.writeFileSync(
+    config,
+    JSON.stringify({ compilerOptions: { checkJs: true, noEmit: true, types: [], lib: ["es5"] }, include: ["code.js"] }),
+  );
   fs.writeFileSync(file, "const incomplete =");
   assert.throws(() => collectDiagnostics(root), /TS\d+/);
   fs.writeFileSync(file, 'import missing from "./missing.js"; console.log(missing);');

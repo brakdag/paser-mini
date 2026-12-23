@@ -18,28 +18,60 @@ export const BINARY_FIELDS = {
 };
 
 const binarySchema = z.discriminatedUnion("action", [
-  z.object({ ...BINARY_FIELDS, action: z.literal("inspect"), path: z.string().min(1), length: BINARY_FIELDS.length.unwrap().max(64 * 1024).optional() }).strict(),
-  z.object({
-    ...BINARY_FIELDS, action: z.literal("extract"), path: z.string().min(1), outputFile: z.string().min(1),
-    length: BINARY_FIELDS.length.unwrap().max(10 * 1024 * 1024).optional(),
-  }).strict(),
+  z
+    .object({
+      ...BINARY_FIELDS,
+      action: z.literal("inspect"),
+      path: z.string().min(1),
+      length: BINARY_FIELDS.length
+        .unwrap()
+        .max(64 * 1024)
+        .optional(),
+    })
+    .strict(),
+  z
+    .object({
+      ...BINARY_FIELDS,
+      action: z.literal("extract"),
+      path: z.string().min(1),
+      outputFile: z.string().min(1),
+      length: BINARY_FIELDS.length
+        .unwrap()
+        .max(10 * 1024 * 1024)
+        .optional(),
+    })
+    .strict(),
   z.object({ ...BINARY_FIELDS, action: z.literal("search"), path: z.string().min(1), pattern: HEX }).strict(),
   z.object({ ...BINARY_FIELDS, action: z.literal("detect"), path: z.string().min(1) }).strict(),
-  z.object({ ...BINARY_FIELDS, action: z.literal("convert"), hexString: HEX, type: BINARY_FIELDS.type.unwrap() }).strict(),
+  z
+    .object({ ...BINARY_FIELDS, action: z.literal("convert"), hexString: HEX, type: BINARY_FIELDS.type.unwrap() })
+    .strict(),
 ]);
 
 const SCHEMAS = {
   analysis: z.object({ path: z.string().min(1) }).strict(),
   arrange: z.object({ filePath: z.string().min(1), nodePath: z.string() }).strict(),
-  ast: z.object({ path: z.string().min(1), query: z.string().min(1), limit: z.number().int().min(1).max(10000).optional() }).strict(),
+  ast: z
+    .object({ path: z.string().min(1), query: z.string().min(1), limit: z.number().int().min(1).max(10000).optional() })
+    .strict(),
   bin: binarySchema,
   close: z.object({ issue_number: z.number().int(), repo: z.string().optional() }).strict(),
   concat: z.object({ destination: z.string().min(1), source: z.string().min(1) }).strict(),
   copy: z.object({ origin: z.string().min(1), destination: z.string().min(1) }).strict(),
   create: z.object({ title: z.string(), body: z.string(), repo: z.string().optional() }).strict(),
   diff: z.object({ path: z.string().min(1) }).strict(),
-  doc: z.object({ path: z.string().min(1).optional().default("."), outputDir: z.string().min(1).optional().default("docs/api") }),
-  edit: z.object({ issue_number: z.number().int(), repo: z.string().optional(), title: z.string().optional(), body: z.string().optional() }).strict(),
+  doc: z.object({
+    path: z.string().min(1).optional().default("."),
+    outputDir: z.string().min(1).optional().default("docs/api"),
+  }),
+  edit: z
+    .object({
+      issue_number: z.number().int(),
+      repo: z.string().optional(),
+      title: z.string().optional(),
+      body: z.string().optional(),
+    })
+    .strict(),
   eslint: z.object({ path: z.string().min(1).optional().default(".") }),
   execute: z.object({ command: z.string() }),
   glob: z.object({ pattern: z.string().min(1) }).strict(),
@@ -68,26 +100,45 @@ const SCHEMAS = {
   restore: z.object({ path: z.string().min(1) }).strict(),
   run: z.object({ code: z.string() }).strict(),
   scene: z.object({ scene: z.string(), action: z.string() }).strict(),
-  sed: z.object({ path: z.string().min(1), pattern: z.string().min(1), replacement: z.string().optional(), flags: z.string().optional() }).strict(),
+  sed: z
+    .object({
+      path: z.string().min(1),
+      pattern: z.string().min(1),
+      replacement: z.string().optional(),
+      flags: z.string().optional(),
+    })
+    .strict(),
   search: z.object({ query: z.string().min(1, "Search query cannot be empty") }),
   snapshot: z.object({ path: z.string().min(1) }).strict(),
   structure: z.object({ filePath: z.string().min(1), nodePath: z.string() }).strict(),
   token: z.object({}).strict(),
   tree: z.object({}).strict(),
   update: z.object({ filePath: z.string().min(1), nodePath: z.string(), value: z.any() }).strict(),
-  url: z.object({ url: z.string().min(1).transform(v => v.startsWith("http://") || v.startsWith("https://") ? v : `https://${v}`) }),
-  fetch: z.object({
-    url: z.string().min(1).transform(v => v.startsWith("http://") || v.startsWith("https://") ? v : `https://${v}`),
-    searchQuery: z.string().optional(),
-    headers: z.string().optional(),
-  }).strict(),
+  url: z.object({
+    url: z
+      .string()
+      .min(1)
+      .transform((v) => (v.startsWith("http://") || v.startsWith("https://") ? v : `https://${v}`)),
+  }),
+  fetch: z
+    .object({
+      url: z
+        .string()
+        .min(1)
+        .transform((v) => (v.startsWith("http://") || v.startsWith("https://") ? v : `https://${v}`)),
+      searchQuery: z.string().optional(),
+      headers: z.string().optional(),
+    })
+    .strict(),
   validate: z.object({ json_string: z.string() }).strict(),
   write: z.object({ path: z.string().min(1), content: z.string() }).strict(),
   zip: z.object({ path: z.string().min(1) }).strict(),
-  index: z.object({
-    path: z.string().min(1).optional().default("."),
-    filter: z.string().optional(),
-  }).strict(),
+  index: z
+    .object({
+      path: z.string().min(1).optional().default("."),
+      filter: z.string().optional(),
+    })
+    .strict(),
   load: z.object({ ids: z.string() }).strict(),
   qr: z.object({ text: z.string() }).strict(),
 };

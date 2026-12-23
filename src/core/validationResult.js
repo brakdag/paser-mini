@@ -15,5 +15,4 @@ class ValidationResult {
   }
 }
 
-
 export default ValidationResult;

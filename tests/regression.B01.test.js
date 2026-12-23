@@ -6,14 +6,24 @@ import mcpManager, { McpManager } from "../src/infrastructure/McpManager.js";
 import { generateSystemInstruction } from "../src/infrastructure/registry.js";
 import SmartToolParser from "../src/core/smartParser.js";
 
-test("B01 MCP tool descriptions reach the prompt and do not become arguments", async t => {
+test("B01 MCP tool descriptions reach the prompt and do not become arguments", async (t) => {
   t.mock.method(Client.prototype, "connect", async () => {});
   t.mock.method(Client.prototype, "close", async () => {});
-  t.mock.method(Client.prototype, "listTools", async () => ({ tools: [
-    { name: "price", description: "Costs $& in\nUSD. More detail", inputSchema: { type: "object", properties: { item: {} } } },
-    { name: "ping", description: "Checks the server", inputSchema: { type: "object" } },
-  ] }));
-  const manager = new McpManager({ createStdioTransport() { return { stderr: new PassThrough() }; } });
+  t.mock.method(Client.prototype, "listTools", async () => ({
+    tools: [
+      {
+        name: "price",
+        description: "Costs $& in\nUSD. More detail",
+        inputSchema: { type: "object", properties: { item: {} } },
+      },
+      { name: "ping", description: "Checks the server", inputSchema: { type: "object" } },
+    ],
+  }));
+  const manager = new McpManager({
+    createStdioTransport() {
+      return { stderr: new PassThrough() };
+    },
+  });
   await manager.connectServer("shop", { command: "fake" });
   const prompt = generateSystemInstruction(["mcp_shop_price", "mcp_shop_ping"], manager.getSchemas());
   assert.match(prompt, /mcp_shop_price\(item\) Costs \$& in USD/);

@@ -18,7 +18,10 @@ export function replaceHistory(assistant, entries) {
  */
 export async function startWithDeadline(start, controller) {
   const { signal } = controller;
-  const timer = setTimeout(() => controller.abort(new Error("Session startup timed out after 10 seconds")), STARTUP_TIMEOUT_MS);
+  const timer = setTimeout(
+    () => controller.abort(new Error("Session startup timed out after 10 seconds")),
+    STARTUP_TIMEOUT_MS,
+  );
   let onAbort;
   try {
     await Promise.race([
@@ -50,14 +53,18 @@ export async function prepareAssistant(session, { providerId, model, configOverr
   const { configManager, systemInstruction, user } = session;
   const candidateConfig = { ...configOverrides, model_name: model.name };
   const candidate = await session.providerManager.createAdapter({
-    providerId, ui: session.ui, userNickname: user.nickname, agentNickname: model.nickname,
+    providerId,
+    ui: session.ui,
+    userNickname: user.nickname,
+    agentNickname: model.nickname,
     configManager: {
       /**
        * @param {string} key - Configuration key.
        * @param {unknown} [fallback] - Default value.
        * @returns {unknown} Candidate value or current session setting.
        */
-      get: (key, fallback) => Object.hasOwn(candidateConfig, key) ? candidateConfig[key] : configManager.get(key, fallback),
+      get: (key, fallback) =>
+        Object.hasOwn(candidateConfig, key) ? candidateConfig[key] : configManager.get(key, fallback),
     },
   });
   candidate.assertCredentials?.();

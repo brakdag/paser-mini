@@ -12,7 +12,11 @@ export default function parseCommandArguments(input) {
     if (!match) throw new Error("Invalid arguments: separate values with spaces and close quoted strings.");
     const token = match[1];
     if (token.startsWith('"')) {
-      try { args.push(JSON.parse(token)); } catch { throw new Error("Invalid quoted argument; check escape sequences."); }
+      try {
+        args.push(JSON.parse(token));
+      } catch {
+        throw new Error("Invalid quoted argument; check escape sequences.");
+      }
     } else args.push(token.startsWith("'") ? token.slice(1, -1) : token);
   }
   return args;

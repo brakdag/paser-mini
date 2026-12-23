@@ -36,20 +36,12 @@ export default class OpenRouterAdapter extends OpenAICompatibleAdapter {
    */
   _buildPayload() {
     // Surgical Extraction: Isolate system messages to enforce strict API structural rules
-    const systemMessages = this.history.filter(
-      (m) => m.role === "system" || m.role === "server",
-    );
-    const conversationMessages = this.history.filter(
-      (m) => m.role !== "system" && m.role !== "server",
-    );
+    const systemMessages = this.history.filter((m) => m.role === "system" || m.role === "server");
+    const conversationMessages = this.history.filter((m) => m.role !== "system" && m.role !== "server");
 
     const formattedSystem = systemMessages
       .map((m) => {
-        const content = this.formatTextForPayload(
-          m.role,
-          m.content,
-          m.timestamp,
-        );
+        const content = this.formatTextForPayload(m.role, m.content, m.timestamp);
         return typeof content === "string" ? content.trim() : "";
       })
       .filter(Boolean)
@@ -65,17 +57,10 @@ export default class OpenRouterAdapter extends OpenAICompatibleAdapter {
     }
 
     conversationMessages.forEach(({ role: msgRole, content, timestamp }) => {
-      let formattedContent = this.formatTextForPayload(
-        msgRole,
-        content,
-        timestamp,
-      );
+      let formattedContent = this.formatTextForPayload(msgRole, content, timestamp);
 
       // Adaptation: OpenRouter providers throw opaque 500 errors if content is strictly empty
-      if (
-        typeof formattedContent === "string" &&
-        formattedContent.trim() === ""
-      ) {
+      if (typeof formattedContent === "string" && formattedContent.trim() === "") {
         formattedContent = " "; // Inject space to prevent provider crash
       }
 
@@ -100,11 +85,14 @@ export default class OpenRouterAdapter extends OpenAICompatibleAdapter {
    * @returns {Error} A formatted Error object with name "APIError".
    */
   _handleApiError(error) {
-    if (["AbortError", "UserInterruptException", "TimeoutError"].includes(error.name) || ("code" in error && error.code === "ERR_CANCELED")) return error;
+    if (
+      ["AbortError", "UserInterruptException", "TimeoutError"].includes(error.name) ||
+      ("code" in error && error.code === "ERR_CANCELED")
+    )
+      return error;
     // OpenRouter wraps provider errors deep within its response structure.
     const errorData = error.response?.data?.error;
-    const providerName =
-      errorData?.metadata?.provider_name || "Unknown Provider";
+    const providerName = errorData?.metadata?.provider_name || "Unknown Provider";
 
     // Absolute Extraction: Combine HTTP Status Code and Raw Provider Error for maximum clarity
     const rawProviderError = errorData?.metadata?.raw || errorData?.message;
@@ -112,13 +100,9 @@ export default class OpenRouterAdapter extends OpenAICompatibleAdapter {
     const errorMsg = `[HTTP ${httpStatus}] ${rawProviderError || error.message}`;
 
     // Reveal the exact cause of the provider's rejection in the logs
-    logger.error(
-      `[OpenRouterAdapter] RAW API ERROR DETECTED: ${JSON.stringify(error.response?.data)}`,
-    );
+    logger.error(`[OpenRouterAdapter] RAW API ERROR DETECTED: ${JSON.stringify(error.response?.data)}`);
     if (rawProviderError) {
-      logger.error(
-        `[OpenRouterAdapter] PROVIDER '${providerName}' RAW REJECTION: ${rawProviderError}`,
-      );
+      logger.error(`[OpenRouterAdapter] PROVIDER '${providerName}' RAW REJECTION: ${rawProviderError}`);
     }
 
     const apiError = new Error(errorMsg);
@@ -134,6 +118,6 @@ export default class OpenRouterAdapter extends OpenAICompatibleAdapter {
   async _fetchModels() {
     const response = await this.client.get("/models");
     this.ui?.displayInfo?.('Only free OpenRouter models are listed. Use /model "model-id" for any other.');
-    return response.data.data.map(({ id }) => id).filter(id => id.includes(":free"));
+    return response.data.data.map(({ id }) => id).filter((id) => id.includes(":free"));
   }
 }

@@ -1,7 +1,7 @@
 import fs from "fs/promises";
 
 /**
- * Handles session-related commands, including history rewriting 
+ * Handles session-related commands, including history rewriting
  * and payload saving.
  */
 class SessionCommands {
@@ -33,11 +33,7 @@ class SessionCommands {
       return true;
     }
     try {
-      await fs.writeFile(
-        filename,
-        JSON.stringify(lastPayload, null, 4),
-        "utf8",
-      );
+      await fs.writeFile(filename, JSON.stringify(lastPayload, null, 4), "utf8");
       ui.displayInfo(`Last request payload saved to ${filename}`);
     } catch (e) {
       ui.displayError(`Error saving payload: ${e.message}`);

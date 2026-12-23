@@ -61,20 +61,32 @@ class RetryHandler {
    * @private
    */
   _isRecoverable(error, recoverableMessages) {
-    if (["AbortError", "TimeoutError", "UserInterruptException"].includes(error.name) || error.code === "ERR_CANCELED") return false;
-    
+    if (["AbortError", "TimeoutError", "UserInterruptException"].includes(error.name) || error.code === "ERR_CANCELED")
+      return false;
+
     // Check HTTP status codes (500, 429, 503, etc.) in the wrapped object
     const httpStatus = error.response?.status;
     if (httpStatus) return [429, 500, 502, 503, 504].includes(httpStatus);
     if (error.name === "ServiceDegradedError") return true;
 
     // Check Axios network error codes
-    const networkErrors = ['ECONNABORTED', 'ETIMEDOUT', 'ECONNRESET', 'ERR_NETWORK', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH', 'ECONNREFUSED', 'EPIPE'];
+    const networkErrors = [
+      "ECONNABORTED",
+      "ETIMEDOUT",
+      "ECONNRESET",
+      "ERR_NETWORK",
+      "ENOTFOUND",
+      "EAI_AGAIN",
+      "EHOSTUNREACH",
+      "ENETUNREACH",
+      "ECONNREFUSED",
+      "EPIPE",
+    ];
     if (error.code && networkErrors.includes(error.code)) {
       return true;
     }
 
-    return recoverableMessages.some(msg => error.message.includes(msg));
+    return recoverableMessages.some((msg) => error.message.includes(msg));
   }
 
   /**
@@ -105,8 +117,10 @@ class RetryHandler {
    * @returns {Promise<T>} Successful response.
    */
   async execute(fn, { recoverableErrors = [], onRetry = null, signal, budget } = {}) {
-    if (!Number.isSafeInteger(this.maxRetries) || this.maxRetries <= 0) throw new RangeError("Attempt limit must be a positive integer");
-    if (!Number.isSafeInteger(this.maxDelay) || this.maxDelay < 0 || this.maxDelay > 2147483647) throw new RangeError("Backoff cap must be a nonnegative timer-safe integer");
+    if (!Number.isSafeInteger(this.maxRetries) || this.maxRetries <= 0)
+      throw new RangeError("Attempt limit must be a positive integer");
+    if (!Number.isSafeInteger(this.maxDelay) || this.maxDelay < 0 || this.maxDelay > 2147483647)
+      throw new RangeError("Backoff cap must be a nonnegative timer-safe integer");
     const scope = budget || new RequestBudget(this.maxElapsedMs, signal, this.now);
     try {
       for (let attempt = 1; attempt <= this.maxRetries; attempt += 1) {

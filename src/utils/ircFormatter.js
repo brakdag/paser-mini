@@ -12,7 +12,8 @@ class IRCFormatter {
    * @returns {string} Body without transport headers.
    */
   static stripReplyHeaders(text, nickname) {
-    const header = /^(?:[ \t]*\r?\n)* {0,3}\[(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?\][ \t]+<([^>\r\n]+)>[ \t]*(?:\r?\n)?/u;
+    const header =
+      /^(?:[ \t]*\r?\n)* {0,3}\[(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?\][ \t]+<([^>\r\n]+)>[ \t]*(?:\r?\n)?/u;
     let body = text;
     let match = header.exec(body);
     while (match && match[1] === nickname) {
@@ -68,12 +69,7 @@ class IRCFormatter {
    * @param {string} [timestamp] - Optional override for the timestamp.
    * @returns {string} The formatted terminal message string with colors.
    */
-  static formatTerminalMessage(
-    nickname,
-    text,
-    _agentNickname,
-    timestamp = null,
-  ) {
+  static formatTerminalMessage(nickname, text, _agentNickname, timestamp = null) {
     const ts = timestamp || this.getTimestamp();
     return `[${ts}] <${nickname}> ${text}`;
   }
@@ -86,12 +82,7 @@ class IRCFormatter {
    * @param {string} [timestamp] - Optional override for the timestamp.
    * @returns {string} The formatted terminal action string with colors.
    */
-  static formatTerminalAction(
-    nickname,
-    actionText,
-    statusIcon,
-    timestamp = null,
-  ) {
+  static formatTerminalAction(nickname, actionText, statusIcon, timestamp = null) {
     const ts = timestamp || this.getTimestamp();
     const nameColor = chalk.cyan;
     return `${chalk.white(`[${ts}]`)} <${nameColor(nickname)}> ${actionText} ${statusIcon}`;

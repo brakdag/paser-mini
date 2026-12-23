@@ -27,12 +27,7 @@ export default class GitTools {
    * @param {string[]} [options.executableArgs] - Arguments prepended to each
    *   invocation, useful when injecting a deterministic test executable.
    */
-  constructor({
-    cwd = PathValidator.getRoot(),
-    timeoutMs = 30000,
-    executable = "git",
-    executableArgs = [],
-  } = {}) {
+  constructor({ cwd = PathValidator.getRoot(), timeoutMs = 30000, executable = "git", executableArgs = [] } = {}) {
     this.#paths = new PathValidator({ root: cwd });
     this.#cwd = this.#paths.getRoot();
     this.#timeoutMs = timeoutMs;
@@ -73,9 +68,7 @@ export default class GitTools {
             // Node may report a timeout with `killed: true` and `code: null`
             // (the configured timeout sends SIGTERM), so preserve a useful
             // timeout code for callers as well as the original cause.
-            wrappedError.code = error.code || (
-              error.killed && !terminatedForStdinError ? "ETIMEDOUT" : undefined
-            );
+            wrappedError.code = error.code || (error.killed && !terminatedForStdinError ? "ETIMEDOUT" : undefined);
             wrappedError.signal = error.signal;
             wrappedError.stdinError = stdinError;
             reject(wrappedError);
@@ -117,7 +110,11 @@ export default class GitTools {
   async getCurrentRepo() {
     try {
       const stdout = await this.#run(["remote", "get-url", "origin"]);
-      return stdout.replace(/\.git$/, "").split(/[:/]/).slice(-2).join("/");
+      return stdout
+        .replace(/\.git$/, "")
+        .split(/[:/]/)
+        .slice(-2)
+        .join("/");
     } catch (e) {
       if (e.message.includes("No such remote") || e.message.includes("not a git repository")) {
         return null;
@@ -132,7 +129,8 @@ export default class GitTools {
    * @returns {Promise<string>} The diff output or a message indicating no changes.
    */
   async gitDiffAll(filePath) {
-    const args = filePath === undefined ? ["diff"] : ["--literal-pathspecs", "diff", "--", this.#paths.getSafePath(filePath)];
+    const args =
+      filePath === undefined ? ["diff"] : ["--literal-pathspecs", "diff", "--", this.#paths.getSafePath(filePath)];
     const stdout = await this.#run(args);
     return stdout || "No changes found in the repository.";
   }
@@ -144,7 +142,7 @@ export default class GitTools {
    * @throws {Error} If the patch content is missing or the application fails.
    */
   async applyPatch(p) {
-    const patch = typeof p === 'object' ? p.patch : p;
+    const patch = typeof p === "object" ? p.patch : p;
     if (!patch) throw new Error("Patch content is required.");
 
     try {
@@ -169,11 +167,14 @@ export default class GitTools {
         if (!filename.startsWith(prefix)) throw new Error("Security Error: patch path is outside of project root");
         return filename.slice(prefix.length);
       };
-      stats.split("\0").filter(Boolean).forEach((record) => {
-        const fields = record.match(/^[^\t]+\t[^\t]+\t([\s\S]*)$/);
-        if (!fields) throw new Error("Cannot determine patch destination");
-        this.#paths.getSafeMutationPath(relativePath(fields[1]), { recursive: true });
-      });
+      stats
+        .split("\0")
+        .filter(Boolean)
+        .forEach((record) => {
+          const fields = record.match(/^[^\t]+\t[^\t]+\t([\s\S]*)$/);
+          if (!fields) throw new Error("Cannot determine patch destination");
+          this.#paths.getSafeMutationPath(relativePath(fields[1]), { recursive: true });
+        });
       gitPatchPaths(patch).forEach((source) => {
         if (source.mutation) this.#paths.getSafeMutationPath(relativePath(source.path), { recursive: true });
         else this.#paths.getSafePath(relativePath(source.path));
@@ -203,11 +204,16 @@ export default class GitTools {
    * @throws {Error} If the file path is missing.
    */
   async restoreFile(target) {
-    if (target && typeof target === "object" && target.path !== undefined &&
-        target.filepath !== undefined && target.path !== target.filepath) {
+    if (
+      target &&
+      typeof target === "object" &&
+      target.path !== undefined &&
+      target.filepath !== undefined &&
+      target.path !== target.filepath
+    ) {
       throw new Error("Conflicting arguments: path and filepath");
     }
-    const filePath = target && typeof target === "object" ? target.path ?? target.filepath : target;
+    const filePath = target && typeof target === "object" ? (target.path ?? target.filepath) : target;
     if (typeof filePath !== "string" || !filePath) throw new Error("File path is required.");
     const safePath = this.#paths.getSafeMutationPath(filePath, { recursive: true });
     return this.#run(["--literal-pathspecs", "restore", "--", safePath]);

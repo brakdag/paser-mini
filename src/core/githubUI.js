@@ -38,7 +38,9 @@ class GitHubUI {
   displayMessage(text) {
     const publication = this.pending.then(() => this.githubApi.postComment(this.issueNumber, text, this.repo));
     // Synchronous tool/UI callers may ignore the returned promise. Capture rejection immediately.
-    this.pending = publication.catch((error) => { this.publicationErrors.push(error); });
+    this.pending = publication.catch((error) => {
+      this.publicationErrors.push(error);
+    });
     return publication;
   }
 
@@ -160,7 +162,9 @@ class GitHubUI {
    * @param {object} handler - The command handler instance.
    * @returns {void}
    */
-  setCommandHandler(handler) { this.commandHandler = handler; }
+  setCommandHandler(handler) {
+    this.commandHandler = handler;
+  }
 
   /**
    * Stores the shared identities used by the turn processor.
@@ -168,20 +172,27 @@ class GitHubUI {
    * @param {object} model - The model identity object.
    * @returns {void}
    */
-  setIdentities(user, model) { this.user = user; this.model = model; }
+  setIdentities(user, model) {
+    this.user = user;
+    this.model = model;
+  }
 
   /**
    * Stores the session rendering mode.
    * @param {string} mode - The rendering mode to set.
    * @returns {void}
    */
-  setRenderingMode(mode) { this.renderingMode = mode; }
+  setRenderingMode(mode) {
+    this.renderingMode = mode;
+  }
 
   /**
    * Rejects terminal initialization in the batch UI.
    * @returns {void}
    */
-  initInput() { throw new Error("GitHub mode does not initialize terminal input."); }
+  initInput() {
+    throw new Error("GitHub mode does not initialize terminal input.");
+  }
 
   /**
    * Generates the log session resumption string.

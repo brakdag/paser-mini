@@ -23,18 +23,30 @@ function harness(t, options = {}) {
   const payloads = [];
   const answers = [];
   const configManager = {
-    get(key, fallback) { return key === "rpm_limit" ? 60000000 : fallback; },
+    get(key, fallback) {
+      return key === "rpm_limit" ? 60000000 : fallback;
+    },
     save() {},
   };
   const ui = {
-    setBashEnabled(enabled) { this.bashEnabled = enabled; },
+    setBashEnabled(enabled) {
+      this.bashEnabled = enabled;
+    },
     setCommandHandler() {},
     setRenderingMode() {},
-    setIdentities(_user, model) { this.model = model; },
-    displayError(message) { errors.push(message); },
+    setIdentities(_user, model) {
+      this.model = model;
+    },
+    displayError(message) {
+      errors.push(message);
+    },
     displayInfo() {},
-    displayChatMessage(nick, message) { messages.push({ nick, message }); },
-    displayMessage(message) { messages.push({ message }); },
+    displayChatMessage(nick, message) {
+      messages.push({ nick, message });
+    },
+    displayMessage(message) {
+      messages.push({ message });
+    },
     startToolMonitoring() {},
     endToolMonitoring() {},
   };
@@ -48,7 +60,11 @@ function harness(t, options = {}) {
     return { data: { candidates: [{ content: { parts: [{ text: answer }] } }] } };
   });
   const manager = new ChatManager({
-    assistant, ui, configManager, tools: {}, systemInstruction: "Test system",
+    assistant,
+    ui,
+    configManager,
+    tools: {},
+    systemInstruction: "Test system",
     user: { nickname: "user" },
     model: { nickname: "agent", name: "test-model", temperature: 0.7 },
     ...options,
@@ -57,7 +73,7 @@ function harness(t, options = {}) {
   return { manager, assistant, errors, messages, payloads, answers };
 }
 
-test("/ssh shares remote command results with the AI and preserves them on provider failure", async t => {
+test("/ssh shares remote command results with the AI and preserves them on provider failure", async (t) => {
   const h = harness(t, { pureMode: true });
   const remote = { target: "user@home", code: 1, output: "remote Linux", error: "", truncated: false };
   const commands = [];
@@ -67,7 +83,10 @@ test("/ssh shares remote command results with the AI and preserves them on provi
    * @returns {Promise<object>} Offline terminal operation result.
    */
   h.manager.ui.withTerminal = async (_session, operation) => operation(() => {});
-  t.mock.method(h.manager.sshSession, "run", async command => { commands.push(command); return remote; });
+  t.mock.method(h.manager.sshSession, "run", async (command) => {
+    commands.push(command);
+    return remote;
+  });
   h.answers.push("Try /ssh run pwd");
   await h.manager.commandHandler.handle('/ssh run printf "%s" "literal; command"');
   assert.deepEqual(commands, ['printf "%s" "literal; command"']);
@@ -81,7 +100,7 @@ test("/ssh shares remote command results with the AI and preserves them on provi
   assert.match(JSON.stringify(h.assistant.getHistory()), /remote Linux/);
 });
 
-test("/ssh connect omits authentication output from AI history and closes on exit", async t => {
+test("/ssh connect omits authentication output from AI history and closes on exit", async (t) => {
   const h = harness(t);
   /**
    * @param {object} _session - Terminal session.
@@ -89,7 +108,7 @@ test("/ssh connect omits authentication output from AI history and closes on exi
    * @returns {Promise<object>} Offline terminal operation result.
    */
   h.manager.ui.withTerminal = async (_session, operation) => operation(() => {});
-  t.mock.method(h.manager.sshSession, "connect", async target => {
+  t.mock.method(h.manager.sshSession, "connect", async (target) => {
     h.manager.sshSession.target = target;
     return { code: 0, output: "private-authentication-exchange" };
   });
@@ -104,7 +123,7 @@ test("/ssh connect omits authentication output from AI history and closes on exi
   assert.equal(close.mock.callCount(), 2);
 });
 
-test("/ssh rejects missing arguments and noninteractive UI before launching SSH", async t => {
+test("/ssh rejects missing arguments and noninteractive UI before launching SSH", async (t) => {
   const h = harness(t);
   const connect = t.mock.method(h.manager.sshSession, "connect", async () => {});
   await h.manager.commandHandler.handle("/ssh connect");
@@ -120,11 +139,13 @@ test("/help and /config describe actual reset and context behavior", async (t) =
   const h = harness(t);
   const panels = [];
   Object.assign(h.manager.ui, {
-    displayInfoPanel(title, rows) { panels.push({ title, rows }); },
+    displayInfoPanel(title, rows) {
+      panels.push({ title, rows });
+    },
   });
   assert.equal(await h.manager.commandHandler.handle("/help"), true);
   const help = JSON.stringify(panels[0].rows);
-  ["/reload", "/connect", "/execute", "/trunc", "/true", "/sp", "/c", "/mchk"].forEach(command => {
+  ["/reload", "/connect", "/execute", "/trunc", "/true", "/sp", "/c", "/mchk"].forEach((command) => {
     assert.ok(help.includes(command), command);
   });
   assert.doesNotMatch(help, /Bridge Block/);
@@ -135,7 +156,7 @@ test("/help and /config describe actual reset and context behavior", async (t) =
   assert.doesNotMatch(config, /Infinite|Instance Timeout/);
 });
 
-["/fav +", "/fav+"].forEach(command => {
+["/fav +", "/fav+"].forEach((command) => {
   test(`${command} saves the current model temperature`, async (t) => {
     const h = harness(t);
     const saves = [];
@@ -162,7 +183,9 @@ test("/s without arguments saves the last payload to its documented default", as
   const h = harness(t);
   h.assistant.lastPayload = { contents: [] };
   const writes = [];
-  t.mock.method(fs, "writeFile", async (...args) => { writes.push(args); });
+  t.mock.method(fs, "writeFile", async (...args) => {
+    writes.push(args);
+  });
   assert.equal(await h.manager.commandHandler.handle("/s"), true);
   assert.equal(writes[0][0], "last_request.json");
   assert.deepEqual(JSON.parse(writes[0][1]), { contents: [] });
@@ -173,7 +196,7 @@ test("/trunc accepts whole budgets once and describes them as estimates", async 
   const saves = [];
   const info = [];
   t.mock.method(h.manager.configManager, "save", (key, value) => saves.push({ key, value }));
-  t.mock.method(h.manager.ui, "displayInfo", message => info.push(message));
+  t.mock.method(h.manager.ui, "displayInfo", (message) => info.push(message));
   const invalid = ["12x", "-1", "1.5", "Infinity"];
   for (let i = 0; i < invalid.length; i += 1) {
     await h.manager.commandHandler.handle(`/trunc ${invalid[i]}`);
@@ -237,7 +260,9 @@ test("/trunc accepts whole budgets once and describes them as estimates", async 
     assert.equal(save.mock.callCount(), 0);
     assert.deepEqual(h.assistant.getHistory(), history);
     rebuild.mock.mockImplementation(async () => ({
-      systemInstruction: "Recovered prompt", filteredTools: {}, pureMode: false,
+      systemInstruction: "Recovered prompt",
+      filteredTools: {},
+      pureMode: false,
     }));
     assert.equal(await h.manager.commandHandler.handle(command), true);
     assert.equal(h.manager.systemInstruction, "Recovered prompt");
@@ -266,31 +291,50 @@ test("/rewrite and /r replace the latest simple turn and preserve earlier histor
 });
 
 test("rewrite removes every tool exchange in the turn", async (t) => {
-  const h = harness(t, { tools: { async read() { return "Fixture contents"; } } });
+  const h = harness(t, {
+    tools: {
+      async read() {
+        return "Fixture contents";
+      },
+    },
+  });
   h.answers.push("Earlier answer", 'Əread("fixture.txt")', 'Əread("second.txt")', "Final answer", "New answer");
   await h.manager.processTurn("Earlier question");
   const earlier = structuredClone(h.assistant.getHistory());
   await h.manager.processTurn("Question with tools");
   assert.equal(h.assistant.getHistory().length, earlier.length + 6);
-  const turnIds = h.assistant.getHistory().slice(earlier.length).map(message => message.contextTurn);
+  const turnIds = h.assistant
+    .getHistory()
+    .slice(earlier.length)
+    .map((message) => message.contextTurn);
   assert.ok(turnIds.every(Boolean));
   assert.equal(new Set(turnIds).size, 1);
   await SessionCommands.handleRewrite(h.manager, h.manager.ui, "Replacement question");
   assert.deepEqual(h.assistant.getHistory().slice(0, earlier.length), earlier);
   assert.equal(h.assistant.getHistory().length, earlier.length + 2);
-  assert.deepEqual(h.payloads.at(-1).contents.map((entry) => entry.parts[0].text),
-    ["Earlier question", "Earlier answer", "Replacement question"]);
+  assert.deepEqual(
+    h.payloads.at(-1).contents.map((entry) => entry.parts[0].text),
+    ["Earlier question", "Earlier answer", "Replacement question"],
+  );
 });
 
 [new Error("Transport failed"), new UserInterruptException("Cancelled")].forEach((failure) => {
   test(`failed rewrite restores history and permits another rewrite: ${failure.name}`, async (t) => {
-    const h = harness(t, { tools: { async read() { return "Fixture contents"; } } });
+    const h = harness(t, {
+      tools: {
+        async read() {
+          return "Fixture contents";
+        },
+      },
+    });
     h.answers.push("Old answer", 'Əread("fixture.txt")', failure, "Successful replacement");
     await h.manager.processTurn("Old question");
     const before = structuredClone(h.assistant.getHistory());
     const repetitionBefore = structuredClone(h.manager.repetitionDetector.buffer);
-    await assert.rejects(SessionCommands.handleRewrite(h.manager, h.manager.ui, "Failed replacement"),
-      (error) => error === failure || error.cause === failure);
+    await assert.rejects(
+      SessionCommands.handleRewrite(h.manager, h.manager.ui, "Failed replacement"),
+      (error) => error === failure || error.cause === failure,
+    );
     assert.deepEqual(h.assistant.getHistory(), before);
     assert.deepEqual(h.manager.repetitionDetector.buffer, repetitionBefore);
     await SessionCommands.handleRewrite(h.manager, h.manager.ui, "Successful question");
@@ -311,7 +355,10 @@ test("rewrite restores nested history even if context preparation mutates and re
     h.assistant.getHistory().shift();
     throw failure;
   });
-  await assert.rejects(SessionCommands.handleRewrite(h.manager, h.manager.ui, "New question"), (error) => error === failure);
+  await assert.rejects(
+    SessionCommands.handleRewrite(h.manager, h.manager.ui, "New question"),
+    (error) => error === failure,
+  );
   assert.deepEqual(h.assistant.getHistory(), before);
 });
 
@@ -363,7 +410,11 @@ test("rewrite refuses untracked or externally changed history", async (t) => {
 test("rewrite preserves system messages in adapters storing content and timestamps", async (t) => {
   const h = harness(t);
   const history = [{ role: "system", content: "System", timestamp: "initial" }];
-  const assistant = { getHistory() { return history; } };
+  const assistant = {
+    getHistory() {
+      return history;
+    },
+  };
   h.manager.assistant = assistant;
   t.mock.method(h.manager.turnProcessor, "process", async (input) => {
     history.push({ role: "user", content: input, timestamp: "question" });
@@ -391,8 +442,14 @@ test("an empty ordinary turn does not replace the rewrite target", async (t) => 
 test("pure mode displays literal tool syntax without executing tools or requesting results", async (t) => {
   let executions = 0;
   const h = harness(t, {
-    pureMode: true, systemInstruction: "",
-    tools: { async read() { executions += 1; return "Should not run"; } },
+    pureMode: true,
+    systemInstruction: "",
+    tools: {
+      async read() {
+        executions += 1;
+        return "Should not run";
+      },
+    },
   });
   const text = 'Literal code: Əread("fixture.txt")';
   h.answers.push(text);
@@ -408,8 +465,12 @@ test("an empty prompt allows tools unless pure mode is explicitly enabled", asyn
   assert.equal(h.manager.engine.strictPureMode, false);
 });
 
-[["/RUN\t", false], ["! ", false], ["!", true]].forEach(([prefix, pureMode]) => {
-  test(`${JSON.stringify(prefix)} shares literal shell input and output with the AI without agent shell access (pure=${pureMode})`, async t => {
+[
+  ["/RUN\t", false],
+  ["! ", false],
+  ["!", true],
+].forEach(([prefix, pureMode]) => {
+  test(`${JSON.stringify(prefix)} shares literal shell input and output with the AI without agent shell access (pure=${pureMode})`, async (t) => {
     const h = harness(t, { pureMode });
     const command = 'printf "%s" "a $HOME" | cat';
     const shell = t.mock.method(SystemTools.prototype, "execute", async () => "Console output\nwarning");
@@ -419,7 +480,7 @@ test("an empty prompt allows tools unless pure mode is explicitly enabled", asyn
     assert.deepEqual(shell.mock.calls[0].arguments[1], { loginShell: true });
     assert.equal(h.manager.ui.bashEnabled, false);
     assert.equal(h.manager.engine.tools.execute, undefined);
-    assert.match(h.messages.find(entry => entry.message.includes("Shell Output")).message, /Console output\nwarning/);
+    assert.match(h.messages.find((entry) => entry.message.includes("Shell Output")).message, /Console output\nwarning/);
     const request = JSON.stringify(h.payloads[0]);
     assert.ok(request.includes(JSON.stringify(command).slice(1, -1)));
     assert.match(request, /Console output/);
@@ -429,10 +490,12 @@ test("an empty prompt allows tools unless pure mode is explicitly enabled", asyn
   });
 });
 
-test("/run records command failures and preserves output if AI guidance fails", async t => {
+test("/run records command failures and preserves output if AI guidance fails", async (t) => {
   const h = harness(t);
   t.mock.method(SystemTools.prototype, "execute", async () => ({
-    isError: true, content: [{ type: "text", text: "command not found" }], exitCode: 127,
+    isError: true,
+    content: [{ type: "text", text: "command not found" }],
+    exitCode: 127,
   }));
   h.answers.push(new Error("Provider unavailable"));
   await assert.rejects(h.manager.commandHandler.handle("/run missing-command"), /Provider unavailable/);
@@ -440,27 +503,31 @@ test("/run records command failures and preserves output if AI guidance fails", 
   assert.match(JSON.stringify(h.assistant.getHistory()), /command not found/);
   assert.match(JSON.stringify(h.assistant.getHistory()), /127/);
   assert.match(JSON.stringify(h.assistant.getHistory()), /ERROR/);
-  assert.ok(h.messages.some(entry => entry.message.includes("command not found")));
+  assert.ok(h.messages.some((entry) => entry.message.includes("command not found")));
 });
 
-test("! and /run without input reports usage and never launches a shell or AI request", async t => {
+test("! and /run without input reports usage and never launches a shell or AI request", async (t) => {
   const h = harness(t);
   const shell = t.mock.method(SystemTools.prototype, "execute", async () => "unused");
   assert.equal(await h.manager.commandHandler.handle("/run   "), true);
   assert.match(h.errors.at(-1), /Usage: !/);
   assert.equal(await h.manager.commandHandler.handle("!  "), true);
-  assert.equal(h.errors.filter(message => /Usage: !/.test(message)).length, 2);
+  assert.equal(h.errors.filter((message) => /Usage: !/.test(message)).length, 2);
   assert.equal(shell.mock.callCount(), 0);
   assert.equal(h.payloads.length, 0);
   await h.manager.commandHandler.handle("/runner");
   assert.match(h.errors.at(-1), /Invalid command/);
 });
 
-test("/tool shares calls, status and media with the next AI request without requesting a reply", async t => {
+test("/tool shares calls, status and media with the next AI request without requesting a reply", async (t) => {
   const image = { type: "image", mimeType: "image/png", data: "YWJj" };
-  const h = harness(t, { tools: { async read() {
-    return { isError: true, content: [{ type: "text", text: "Partial result" }, image], exitCode: 1 };
-  } } });
+  const h = harness(t, {
+    tools: {
+      async read() {
+        return { isError: true, content: [{ type: "text", text: "Partial result" }, image], exitCode: 1 };
+      },
+    },
+  });
   await h.manager.commandHandler.handle('/tool read("fixture.txt")');
   assert.equal(h.payloads.length, 0);
   const history = JSON.stringify(h.assistant.getHistory());
@@ -474,9 +541,16 @@ test("/tool shares calls, status and media with the next AI request without requ
   assert.match(JSON.stringify(h.payloads[0]), /YWJj/);
 });
 
-test("immersed IRC strips echoed headers before parsing tools and storing their exchanges", async t => {
+test("immersed IRC strips echoed headers before parsing tools and storing their exchanges", async (t) => {
   let executions = 0;
-  const h = harness(t, { tools: { async read() { executions += 1; return "Contents"; } } });
+  const h = harness(t, {
+    tools: {
+      async read() {
+        executions += 1;
+        return "Contents";
+      },
+    },
+  });
   await h.manager.initializeSession();
   h.manager.setImmersionMode(true);
   h.answers.push('[12:34] <agent> [12:34] <agent> Əread("fixture.txt")', "[12:35] <agent> Final answer");
@@ -490,7 +564,12 @@ test("immersed IRC strips echoed headers before parsing tools and storing their 
 
 test("context updates use the explicit mode and retain it when omitted", async (t) => {
   let executions = 0;
-  const tools = { async read() { executions += 1; return "Contents"; } };
+  const tools = {
+    async read() {
+      executions += 1;
+      return "Contents";
+    },
+  };
   const h = harness(t);
   await h.manager.updateSystemContext("Custom prompt", tools, true);
   assert.equal(h.manager.engine.strictPureMode, true);
@@ -517,7 +596,14 @@ test("rewrite refuses to change history during an active turn", async (t) => {
   h.answers.push("Old answer");
   await h.manager.processTurn("Old question");
   let finish;
-  t.mock.method(h.manager.turnProcessor, "process", () => new Promise((resolve) => { finish = resolve; }));
+  t.mock.method(
+    h.manager.turnProcessor,
+    "process",
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
   const running = h.manager.processTurn("Active question");
   const before = structuredClone(h.assistant.getHistory());
   await SessionCommands.handleRewrite(h.manager, h.manager.ui, "Replacement question");
@@ -532,7 +618,11 @@ test("rewrite refuses a reset or replacement adapter even if its history matches
   h.answers.push("Old answer");
   await h.manager.processTurn("Old question");
   const before = structuredClone(h.assistant.getHistory());
-  h.manager.assistant = { getHistory() { return before; } };
+  h.manager.assistant = {
+    getHistory() {
+      return before;
+    },
+  };
   await SessionCommands.handleRewrite(h.manager, h.manager.ui, "Replacement question");
   assert.deepEqual(h.assistant.getHistory(), before);
   assert.equal(h.payloads.length, 1);

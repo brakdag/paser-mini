@@ -21,9 +21,12 @@ class GitHubModeOrchestrator {
    * @param {(options: object) => Promise<object>} [options.sessionFactory] - Configured session factory.
    * @param {string|null} [options.repo] - Explicit target repository.
    */
-  constructor(systemInstruction, tools, pureMode = false, {
-    githubApi = new GithubTools(), configManager = null, sessionFactory = createSession, repo = null,
-  } = {}) {
+  constructor(
+    systemInstruction,
+    tools,
+    pureMode = false,
+    { githubApi = new GithubTools(), configManager = null, sessionFactory = createSession, repo = null } = {},
+  ) {
     this.systemInstruction = systemInstruction;
     this.tools = tools;
     this.pureMode = pureMode;
@@ -55,10 +58,13 @@ class GitHubModeOrchestrator {
     const failures = [];
     for (let index = 0; index < issues.length && !this.stopped; index += 1) {
       const issue = issues[index];
-      if (!issue.pull_request && issue.state !== "closed" &&
-          TRUSTED_ASSOCIATIONS.has(issue.author_association) &&
-          (issue.body || "").includes(this.triggerHashtag) &&
-          !(issue.labels || []).some((label) => (label.name || label) === this.processingLabel)) {
+      if (
+        !issue.pull_request &&
+        issue.state !== "closed" &&
+        TRUSTED_ASSOCIATIONS.has(issue.author_association) &&
+        (issue.body || "").includes(this.triggerHashtag) &&
+        !(issue.labels || []).some((label) => (label.name || label) === this.processingLabel)
+      ) {
         try {
           await this.processIssue(issue);
         } catch (error) {
@@ -85,31 +91,51 @@ class GitHubModeOrchestrator {
     try {
       if (!this.botLogin) this.botLogin = (await this.githubApi.getAuthenticatedUser()).login;
       const comments = await this.githubApi.getIssueComments(number, this.repo);
-      const inputs = comments.filter((comment) => comment.user?.login !== this.botLogin &&
-        TRUSTED_ASSOCIATIONS.has(comment.author_association));
-      const version = createHash("sha256").update(JSON.stringify([
-        issue.title || "", issue.body || "", inputs.map((comment) => [comment.id, comment.body || ""]),
-      ])).digest("hex");
+      const inputs = comments.filter(
+        (comment) => comment.user?.login !== this.botLogin && TRUSTED_ASSOCIATIONS.has(comment.author_association),
+      );
+      const version = createHash("sha256")
+        .update(
+          JSON.stringify([
+            issue.title || "",
+            issue.body || "",
+            inputs.map((comment) => [comment.id, comment.body || ""]),
+          ]),
+        )
+        .digest("hex");
       const marker = `<!-- paser-mini:completed:${version} -->`;
-      if (comments.some((comment) => comment.user?.login === this.botLogin && (comment.body || "").includes(marker))) return;
+      if (comments.some((comment) => comment.user?.login === this.botLogin && (comment.body || "").includes(marker)))
+        return;
       await this.githubApi.addLabel(number, this.processingLabel, this.repo);
       labeled = true;
       const ui = new GitHubUI(number, this.repo, this.githubApi);
       const session = await this.sessionFactory({
-        ui, configManager: this.configManager || new ConfigManager(),
-        systemInstruction: this.systemInstruction, tools: this.tools, pureMode: this.pureMode,
+        ui,
+        configManager: this.configManager || new ConfigManager(),
+        systemInstruction: this.systemInstruction,
+        tools: this.tools,
+        pureMode: this.pureMode,
         instanceMode: true,
       });
       this.activeSession = session;
-      if (this.stopped) { session.requestExit(); return; }
-      const discussion = inputs.map((comment) => `${comment.user?.login || "user"}: ${comment.body || ""}`).join("\n\n");
+      if (this.stopped) {
+        session.requestExit();
+        return;
+      }
+      const discussion = inputs
+        .map((comment) => `${comment.user?.login || "user"}: ${comment.body || ""}`)
+        .join("\n\n");
       await session.runOnce(`GitHub Issue #${number}: ${issue.title || ""}\n${issue.body || ""}\n\n${discussion}`);
       await ui.flush();
       await this.githubApi.postComment(number, `Processing completed.\n\n${marker}`, this.repo);
     } catch (error) {
       failures.push(error);
       try {
-        await this.githubApi.postComment(number, `Paser Mini could not complete this issue: ${error.message}`, this.repo);
+        await this.githubApi.postComment(
+          number,
+          `Paser Mini could not complete this issue: ${error.message}`,
+          this.repo,
+        );
       } catch (publicationError) {
         failures.push(publicationError);
       }

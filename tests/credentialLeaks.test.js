@@ -19,7 +19,14 @@ async function rejectedRequest(t) {
     else process.env.GEMINI_API_KEY = previous;
   });
   process.env.GEMINI_API_KEY = SECRET;
-  const adapter = new GeminiAdapter({ ui: {}, configManager: { get(_key, fallback) { return fallback; } } });
+  const adapter = new GeminiAdapter({
+    ui: {},
+    configManager: {
+      get(_key, fallback) {
+        return fallback;
+      },
+    },
+  });
   let request;
   /**
    * Rejects every request, keeping its configuration.
@@ -27,11 +34,24 @@ async function rejectedRequest(t) {
    */
   adapter.client.defaults.adapter = async (config) => {
     request = config;
-    throw new AxiosError("Rejected", "ERR_BAD_REQUEST", config, {}, {
-      status: 400, statusText: "Bad Request", headers: {}, config, data: { error: { message: "Invalid argument" } },
-    });
+    throw new AxiosError(
+      "Rejected",
+      "ERR_BAD_REQUEST",
+      config,
+      {},
+      {
+        status: 400,
+        statusText: "Bad Request",
+        headers: {},
+        config,
+        data: { error: { message: "Invalid argument" } },
+      },
+    );
   };
-  const error = await adapter.sendMessage("Hello").then(() => assert.fail("Expected a rejection"), reason => reason);
+  const error = await adapter.sendMessage("Hello").then(
+    () => assert.fail("Expected a rejection"),
+    (reason) => reason,
+  );
   return { error, request };
 }
 

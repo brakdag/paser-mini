@@ -73,19 +73,23 @@ export function shutdownTools(permanent = false) {
   toolsPermanentlyStopped ||= permanent;
   if (toolShutdown) return toolShutdown;
   toolsStopping = true;
-  toolShutdown = Promise.resolve().then(async () => {
-    await Promise.allSettled(pendingTools.values());
-    const instances = Object.values(toolCache);
-    toolCache = {};
-    const results = await Promise.allSettled(instances.map(instance => Promise.resolve().then(() => instance.close?.())));
-    const errors = results.filter(result => result.status === "rejected").map(result => result.reason);
-    if (errors.length) throw new AggregateError(errors, "Tool cleanup failed");
-  }).finally(() => {
-    if (!toolsPermanentlyStopped) {
-      toolsStopping = false;
-      toolShutdown = null;
-    }
-  });
+  toolShutdown = Promise.resolve()
+    .then(async () => {
+      await Promise.allSettled(pendingTools.values());
+      const instances = Object.values(toolCache);
+      toolCache = {};
+      const results = await Promise.allSettled(
+        instances.map((instance) => Promise.resolve().then(() => instance.close?.())),
+      );
+      const errors = results.filter((result) => result.status === "rejected").map((result) => result.reason);
+      if (errors.length) throw new AggregateError(errors, "Tool cleanup failed");
+    })
+    .finally(() => {
+      if (!toolsPermanentlyStopped) {
+        toolsStopping = false;
+        toolShutdown = null;
+      }
+    });
   return toolShutdown;
 }
 
@@ -96,29 +100,30 @@ export function shutdownTools(permanent = false) {
  * @returns {object} Tool functions keyed by public name.
  */
 export function createTools(resolveInstance = getToolInstance) {
-  return Object.fromEntries(Object.entries(TOOL_DEFINITIONS).map(([name, definition]) => [
-    name,
-    async (...args) => {
-      if (name === "reloadTools") {
-        await shutdownTools();
-        return "Tool cache purged.";
-      }
-      const instance = await resolveInstance(definition.moduleKey);
-      const method = instance[definition.method];
-      if (typeof method !== "function") throw new Error(`Method ${definition.method} not found in ${definition.moduleKey}.`);
-      const implementationArgs = definition.adaptArguments ? definition.adaptArguments(args) : args;
-      return method.apply(instance, implementationArgs);
-    },
-  ]));
+  return Object.fromEntries(
+    Object.entries(TOOL_DEFINITIONS).map(([name, definition]) => [
+      name,
+      async (...args) => {
+        if (name === "reloadTools") {
+          await shutdownTools();
+          return "Tool cache purged.";
+        }
+        const instance = await resolveInstance(definition.moduleKey);
+        const method = instance[definition.method];
+        if (typeof method !== "function")
+          throw new Error(`Method ${definition.method} not found in ${definition.moduleKey}.`);
+        const implementationArgs = definition.adaptArguments ? definition.adaptArguments(args) : args;
+        return method.apply(instance, implementationArgs);
+      },
+    ]),
+  );
 }
 
 export const AVAILABLE_TOOLS = createTools();
 
 const _S = "Ə";
 const _E = "ə";
-const systemInstrData = JSON.parse(
-  fs.readFileSync(path.join(__dirname, "system_instruction.json"), "utf8"),
-);
+const systemInstrData = JSON.parse(fs.readFileSync(path.join(__dirname, "system_instruction.json"), "utf8"));
 
 /**
  * Generates system instructions for the LLM agent based on the available tools.
@@ -129,7 +134,10 @@ const systemInstrData = JSON.parse(
 export function generateSystemInstruction(availableToolNames, mcpSchemas = {}) {
   const filteredCatalog = Object.entries(TOOL_DEFINITIONS)
     .filter(([name]) => availableToolNames.includes(name))
-    .map(([name, definition]) => `${name}(${definition.parameters.join(",")}) ${definition.description}${definition.requiresBash ? " [requires user to enable /execute]" : ""}`)
+    .map(
+      ([name, definition]) =>
+        `${name}(${definition.parameters.join(",")}) ${definition.description}${definition.requiresBash ? " [requires user to enable /execute]" : ""}`,
+    )
     .join("\n");
 
   const mcpCatalog = availableToolNames
@@ -147,10 +155,7 @@ export function generateSystemInstruction(availableToolNames, mcpSchemas = {}) {
   const combinedCatalog = [filteredCatalog, mcpCatalog].filter(Boolean).join("\n");
 
   return systemInstrData.instruction
-    .replace(
-      "{TOOL_CATALOG}",
-      () => (combinedCatalog ? ` ${combinedCatalog} ` : "No tools available."),
-    )
+    .replace("{TOOL_CATALOG}", () => (combinedCatalog ? ` ${combinedCatalog} ` : "No tools available."))
     .replaceAll("[[S]]", _S)
     .replaceAll("[[E]]", _E);
 }

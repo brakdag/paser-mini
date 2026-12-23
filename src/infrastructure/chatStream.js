@@ -22,19 +22,29 @@ export default async function readChatStream(stream, { signal, preview = () => {
     const value = data.join("\n");
     data = [];
     if (Buffer.byteLength(value, "utf8") > 1024 * 1024) throw new Error("Chat stream event too large");
-    if (value === "[DONE]") { done = true; return; }
+    if (value === "[DONE]") {
+      done = true;
+      return;
+    }
     const parsed = JSON.parse(value);
     if (parsed.error) {
       // Mid-stream failures arrive after HTTP 200; expose them like an ordinary error response.
       const status = Number(parsed.error.code) || undefined;
-      throw Object.assign(new Error("Chat stream returned an error"), { response: { status, data: { error: parsed.error } } });
+      throw Object.assign(new Error("Chat stream returned an error"), {
+        response: { status, data: { error: parsed.error } },
+      });
     }
     const choice = parsed.choices?.[0];
-    if (choice?.delta?.tool_calls || choice?.delta?.function_call) throw new Error("Native tool streaming is unsupported; use text tools");
-    if (choice?.finish_reason && !finishReasons.includes(choice.finish_reason)) throw new Error(`Incomplete chat stream: ${choice.finish_reason}`);
+    if (choice?.delta?.tool_calls || choice?.delta?.function_call)
+      throw new Error("Native tool streaming is unsupported; use text tools");
+    if (choice?.finish_reason && !finishReasons.includes(choice.finish_reason))
+      throw new Error(`Incomplete chat stream: ${choice.finish_reason}`);
     const fragment = choice?.delta?.content;
     if (fragment != null && typeof fragment !== "string") throw new Error("Invalid chat text fragment");
-    if (fragment) { text += fragment; preview(text); }
+    if (fragment) {
+      text += fragment;
+      preview(text);
+    }
   };
   try {
     // eslint-disable-next-line no-restricted-syntax -- Decode streamed chunks with backpressure and automatic iterator cleanup.

@@ -15,8 +15,16 @@ function fixture(model, reply, config = {}) {
   const payloads = [];
   const values = { rpm_limit: 60000000, ...config };
   const adapter = new NvidiaAdapter({
-    ui: { previewResponse(text) { previews.push(text); } },
-    configManager: { get(key, fallback) { return values[key] ?? fallback; } },
+    ui: {
+      previewResponse(text) {
+        previews.push(text);
+      },
+    },
+    configManager: {
+      get(key, fallback) {
+        return values[key] ?? fallback;
+      },
+    },
   });
   adapter.retryHandler.maxRetries = 1;
   adapter.startChat(model, "POLICY", 0.4);
@@ -26,7 +34,10 @@ function fixture(model, reply, config = {}) {
      * @param {object} payload - Request body.
      * @returns {Promise<object>} Simulated response.
      */
-    post: async (_url, payload) => { payloads.push(payload); return reply(); },
+    post: async (_url, payload) => {
+      payloads.push(payload);
+      return reply();
+    },
   });
   return { adapter, previews, payloads };
 }
@@ -35,8 +46,11 @@ function fixture(model, reply, config = {}) {
  * @param {Array<object>} choices - First choice of each event.
  * @returns {object} Completed SSE response.
  */
-const stream = choices => ({
-  data: Readable.from([...choices.map(choice => `data: ${JSON.stringify({ choices: [choice] })}\n\n`), "data: [DONE]\n\n"]),
+const stream = (choices) => ({
+  data: Readable.from([
+    ...choices.map((choice) => `data: ${JSON.stringify({ choices: [choice] })}\n\n`),
+    "data: [DONE]\n\n",
+  ]),
 });
 
 /** @type {Array<[string, number, object|undefined]>} */
@@ -52,21 +66,34 @@ models.forEach(([model, maxTokens, kwargs]) => {
     await adapter.sendMessage("question");
     const { messages, ...rest } = payloads[0];
     assert.deepEqual(rest, {
-      model, temperature: 0.4, max_tokens: maxTokens, stream: true, ...(kwargs ? { chat_template_kwargs: kwargs } : {}),
+      model,
+      temperature: 0.4,
+      max_tokens: maxTokens,
+      stream: true,
+      ...(kwargs ? { chat_template_kwargs: kwargs } : {}),
     });
-    assert.deepEqual(messages.map(entry => entry.role), ["system", "user"]);
+    assert.deepEqual(
+      messages.map((entry) => entry.role),
+      ["system", "user"],
+    );
   });
 });
 
 test("NVIDIA honors a configured max_tokens for every model", () => {
-  assert.equal(fixture("minimaxai/minimax-m3.1-flash", () => ({}), { max_tokens: 2000 }).adapter.getMaxOutputTokens(), 2000);
+  assert.equal(
+    fixture("minimaxai/minimax-m3.1-flash", () => ({}), { max_tokens: 2000 }).adapter.getMaxOutputTokens(),
+    2000,
+  );
 });
 
 test("NVIDIA previews content, ignores separate reasoning and removes inline reasoning", async () => {
-  const { adapter, previews } = fixture("minimaxai/minimax-m3.1-flash", () => stream([
-    { delta: { role: "assistant", content: null, reasoning_content: "hidden" } },
-    { delta: { content: "<think>plan</think>\n\nHola " } }, { delta: { content: "mundo" }, finish_reason: "length" },
-  ]));
+  const { adapter, previews } = fixture("minimaxai/minimax-m3.1-flash", () =>
+    stream([
+      { delta: { role: "assistant", content: null, reasoning_content: "hidden" } },
+      { delta: { content: "<think>plan</think>\n\nHola " } },
+      { delta: { content: "mundo" }, finish_reason: "length" },
+    ]),
+  );
   assert.equal(await adapter.sendMessage("question"), "Hola mundo");
   assert.equal(previews.at(-2), "<think>plan</think>\n\nHola mundo");
   assert.equal(previews.at(-1), "");
@@ -75,7 +102,12 @@ test("NVIDIA previews content, ignores separate reasoning and removes inline rea
 
 test("NVIDIA reports problem details, such as a retired model", async () => {
   const { adapter } = fixture("minimaxai/minimax-m3", () => {
-    throw Object.assign(new Error("Request failed"), { response: { status: 410, data: Readable.from([Buffer.from('{"title":"Gone","detail":"Model reached its end of life"}')]) } });
+    throw Object.assign(new Error("Request failed"), {
+      response: {
+        status: 410,
+        data: Readable.from([Buffer.from('{"title":"Gone","detail":"Model reached its end of life"}')]),
+      },
+    });
   });
   await assert.rejects(adapter.sendMessage("question"), /end of life/);
 });
@@ -83,13 +115,22 @@ test("NVIDIA reports problem details, such as a retired model", async () => {
 test("/mchk scans NVIDIA models, saves the blocked ones and /models hides them", async () => {
   const { adapter } = fixture("ok/model", () => ({}));
   const failures = {
-    "retired/model": { response: { status: 404 } }, "blocked/model": { response: { status: 403 } }, "slow/model": { code: "ECONNABORTED" },
-    "quota/model": { response: { status: 429 } }, "busy/model": { response: { status: 503 } },
+    "retired/model": { response: { status: 404 } },
+    "blocked/model": { response: { status: 403 } },
+    "slow/model": { code: "ECONNABORTED" },
+    "quota/model": { response: { status: 429 } },
+    "busy/model": { response: { status: 503 } },
   };
   const requests = [];
   Object.assign(adapter.client, {
     /** @returns {Promise<object>} Simulated model catalog. */
-    get: async () => ({ data: { data: ["slow/model", "retired/model", "ok/model", "blocked/model", "quota/model", "busy/model"].map(id => ({ id })) } }),
+    get: async () => ({
+      data: {
+        data: ["slow/model", "retired/model", "ok/model", "blocked/model", "quota/model", "busy/model"].map((id) => ({
+          id,
+        })),
+      },
+    }),
     /**
      * @param {string} url - Request route.
      * @param {object} payload - Minimal probe.
@@ -108,11 +149,23 @@ test("/mchk scans NVIDIA models, saves the blocked ones and /models hides them",
   const manager = {
     assistant: adapter,
     configManager: {
-      get(key, fallback) { return saved[key] ?? fallback; },
-      save(key, value) { saved[key] = value; },
+      get(key, fallback) {
+        return saved[key] ?? fallback;
+      },
+      save(key, value) {
+        saved[key] = value;
+      },
     },
   };
-  const ui = { displayInfo() {}, displayError(message) { throw new Error(message); }, displayMenu(_title, items) { menus.push(items); } };
+  const ui = {
+    displayInfo() {},
+    displayError(message) {
+      throw new Error(message);
+    },
+    displayMenu(_title, items) {
+      menus.push(items);
+    },
+  };
   await ModelCommands.handleModelsCheck(manager, ui);
   assert.deepEqual(saved.unavailable_models, { GROQ: ["ok/model"], NVIDIA: ["blocked/model", "retired/model"] });
   assert.equal(requests.length, 6);
@@ -122,10 +175,17 @@ test("/mchk scans NVIDIA models, saves the blocked ones and /models hides them",
   // A rejected credential must not hide the whole catalog.
   Object.assign(adapter.client, {
     /** @returns {Promise<object>} Rejected probe. */
-    post: async () => { throw Object.assign(new Error("Forbidden"), { response: { status: 403 } }); },
+    post: async () => {
+      throw Object.assign(new Error("Forbidden"), { response: { status: 403 } });
+    },
   });
   const errors = [];
-  await ModelCommands.handleModelsCheck(manager, { ...ui, displayError(message) { errors.push(message); } });
+  await ModelCommands.handleModelsCheck(manager, {
+    ...ui,
+    displayError(message) {
+      errors.push(message);
+    },
+  });
   assert.match(errors[0], /credentials/);
   assert.deepEqual(saved.unavailable_models, { GROQ: ["ok/model"], NVIDIA: ["blocked/model", "retired/model"] });
 });
@@ -141,9 +201,24 @@ test("the former single list hides nothing and is replaced by the next scan", as
   const menus = [];
   const manager = {
     assistant: adapter,
-    configManager: { get(key, fallback) { return saved[key] ?? fallback; }, save(key, value) { saved[key] = value; } },
+    configManager: {
+      get(key, fallback) {
+        return saved[key] ?? fallback;
+      },
+      save(key, value) {
+        saved[key] = value;
+      },
+    },
   };
-  const ui = { displayInfo() {}, displayError(message) { throw new Error(message); }, displayMenu(_title, items) { menus.push(items); } };
+  const ui = {
+    displayInfo() {},
+    displayError(message) {
+      throw new Error(message);
+    },
+    displayMenu(_title, items) {
+      menus.push(items);
+    },
+  };
   await ModelCommands.handleModels(manager, ui, ["/models"]);
   assert.deepEqual(menus, [["ok/model"]]);
   await ModelCommands.handleModelsCheck(manager, ui);

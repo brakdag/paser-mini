@@ -7,18 +7,45 @@ import { stripVTControlCharacters } from "node:util";
 import { checkCoverage, mergeCoverage } from "./coverage.js";
 
 const source = fileURLToPath(new URL("../", import.meta.url));
-const INPUTS = ["src", "tests", "scripts", "package.json", "install.sh", "jsconfig.json", "eslint.config.js", "eslint.limits.js", "typecheck-baseline.json"];
+const INPUTS = [
+  "src",
+  "tests",
+  "scripts",
+  "package.json",
+  "install.sh",
+  "jsconfig.json",
+  "eslint.config.js",
+  "eslint.limits.js",
+  "typecheck-baseline.json",
+];
 const EXCLUDED = new Set([".paser-mini", ".git", ".codex", ".agents", ".aws", ".env"]);
 const INHERITED = ["PATH", "TMPDIR", "TEMP", "TMP", "LANG", "LC_ALL", "TERM", "CI", "NO_COLOR", "FORCE_COLOR"];
 // Dummy credentials keep providers constructible; tests use fake transports, never these values.
-const CREDENTIALS = ["GEMINI_API_KEY", "GROQ_API_KEY", "CEREBRAS_API_KEY", "HUGGINGFACE_API_KEY", "ZENMUX_API_KEY",
-  "CLOUDFLARE_API_KEY", "CLOUDFLARE_ACCOUNT_ID", "NVIDIA_API_KEY", "OPENROUTER_API_KEY", "ZAI_API_KEY", "COHERE_API_KEY"];
+const CREDENTIALS = [
+  "GEMINI_API_KEY",
+  "GROQ_API_KEY",
+  "CEREBRAS_API_KEY",
+  "HUGGINGFACE_API_KEY",
+  "ZENMUX_API_KEY",
+  "CLOUDFLARE_API_KEY",
+  "CLOUDFLARE_ACCOUNT_ID",
+  "NVIDIA_API_KEY",
+  "OPENROUTER_API_KEY",
+  "ZAI_API_KEY",
+  "COHERE_API_KEY",
+];
 const MAX_GROUPS = 4;
 const DEADLINE_MS = 180000;
 // Approximate seconds of the slowest files, only to balance groups; a stale value costs time, not correctness.
 const SLOW_FILES = {
-  "applicationLifecycle.test.js": 45, "backlogFeatures.test.js": 25, "systemTools.test.js": 16, "evalTools.test.js": 8,
-  "evalTools.isolation.test.js": 8, "typecheck.test.js": 6, "evalTools.deadline.test.js": 5, "auditBacklog.test.js": 3,
+  "applicationLifecycle.test.js": 45,
+  "backlogFeatures.test.js": 25,
+  "systemTools.test.js": 16,
+  "evalTools.test.js": 8,
+  "evalTools.isolation.test.js": 8,
+  "typecheck.test.js": 6,
+  "evalTools.deadline.test.js": 5,
+  "auditBacklog.test.js": 3,
 };
 
 /**
@@ -26,7 +53,7 @@ const SLOW_FILES = {
  * @param {string} entry - Source file or directory.
  * @returns {boolean} Whether the entry belongs in the test project.
  */
-const belongs = entry => !EXCLUDED.has(path.basename(entry)) && !path.basename(entry).startsWith("tmp-");
+const belongs = (entry) => !EXCLUDED.has(path.basename(entry)) && !path.basename(entry).startsWith("tmp-");
 
 /**
  * Runs test files in one process, inside a disposable project with its own HOME.
@@ -41,18 +68,27 @@ async function runIsolated(args, output) {
     const home = path.join(temporary, "home");
     fs.mkdirSync(project);
     fs.mkdirSync(home);
-    INPUTS.forEach(name => fs.cpSync(path.join(source, name), path.join(project, name), { recursive: true, filter: belongs }));
+    INPUTS.forEach((name) =>
+      fs.cpSync(path.join(source, name), path.join(project, name), { recursive: true, filter: belongs }),
+    );
     fs.symlinkSync(path.join(source, "node_modules"), path.join(project, "node_modules"), "dir");
     const env = {
-      ...Object.fromEntries(CREDENTIALS.map(name => [name, "test-credential"])),
-      ...Object.fromEntries(INHERITED.filter(name => process.env[name] !== undefined).map(name => [name, process.env[name]])),
-      HOME: home, PASER_MINI_LOG_LEVEL: "off",
+      ...Object.fromEntries(CREDENTIALS.map((name) => [name, "test-credential"])),
+      ...Object.fromEntries(
+        INHERITED.filter((name) => process.env[name] !== undefined).map((name) => [name, process.env[name]]),
+      ),
+      HOME: home,
+      PASER_MINI_LOG_LEVEL: "off",
     };
     const child = spawn(process.execPath, ["--test", "--test-isolation=none", "--test-timeout=60000", ...args], {
-      cwd: project, env, stdio: ["inherit", output, output], timeout: DEADLINE_MS, killSignal: "SIGKILL",
+      cwd: project,
+      env,
+      stdio: ["inherit", output, output],
+      timeout: DEADLINE_MS,
+      killSignal: "SIGKILL",
     });
     const chunks = [];
-    [child.stdout, child.stderr].forEach(stream => stream?.on("data", chunk => chunks.push(chunk)));
+    [child.stdout, child.stderr].forEach((stream) => stream?.on("data", (chunk) => chunks.push(chunk)));
     const { code, signal } = await new Promise((resolve, reject) => {
       child.once("error", reject);
       child.once("close", (exitCode, exitSignal) => resolve({ code: exitCode, signal: exitSignal }));
@@ -73,15 +109,15 @@ async function runIsolated(args, output) {
 function balancedGroups(count) {
   const groups = Array.from({ length: count }, () => ({ seconds: 0, files: [] }));
   fs.readdirSync(path.join(source, "tests"), { recursive: true, encoding: "utf8" })
-    .filter(name => name.endsWith(".test.js"))
-    .map(name => ({ name, seconds: SLOW_FILES[path.basename(name)] ?? 0.5 }))
+    .filter((name) => name.endsWith(".test.js"))
+    .map((name) => ({ name, seconds: SLOW_FILES[path.basename(name)] ?? 0.5 }))
     .sort((left, right) => right.seconds - left.seconds || left.name.localeCompare(right.name))
     .forEach(({ name, seconds }) => {
       const [group] = groups.toSorted((left, right) => left.seconds - right.seconds);
       group.files.push(`tests/${name}`);
       group.seconds += seconds;
     });
-  return groups.map(group => group.files);
+  return groups.map((group) => group.files);
 }
 
 /**
@@ -92,20 +128,38 @@ function balancedGroups(count) {
 async function runSuite(reports = []) {
   const started = performance.now();
   const groups = balancedGroups(Math.min(MAX_GROUPS, os.availableParallelism()));
-  const results = await Promise.all(groups.map(async (files, index) => {
-    const coverage = reports[index] ? ["--experimental-test-coverage", "--test-coverage-include=src/**",
-      "--test-reporter=lcov", `--test-reporter-destination=${reports[index]}`] : [];
-    const result = await runIsolated(["--test-reporter=spec", "--test-reporter-destination=stdout", ...coverage, ...files], "pipe");
-    console.log(`${result.output}\nGroup ${index + 1}/${groups.length}: ${result.passed ? "passed" : "FAILED"}\n`);
-    return result;
-  }));
+  const results = await Promise.all(
+    groups.map(async (files, index) => {
+      const coverage = reports[index]
+        ? [
+            "--experimental-test-coverage",
+            "--test-coverage-include=src/**",
+            "--test-reporter=lcov",
+            `--test-reporter-destination=${reports[index]}`,
+          ]
+        : [];
+      const result = await runIsolated(
+        ["--test-reporter=spec", "--test-reporter-destination=stdout", ...coverage, ...files],
+        "pipe",
+      );
+      console.log(`${result.output}\nGroup ${index + 1}/${groups.length}: ${result.passed ? "passed" : "FAILED"}\n`);
+      return result;
+    }),
+  );
   /**
    * @param {string} name - Counter printed by the spec reporter.
    * @returns {number} Total across groups.
    */
-  const total = name => results.reduce((sum, { output }) => sum + Number(new RegExp(`^\\S+ ${name} (\\d+)$`, "mu").exec(stripVTControlCharacters(output))?.[1] ?? 0), 0);
-  const failed = results.flatMap(({ passed }, index) => passed ? [] : [index + 1]);
-  console.log(`Total: ${total("pass")} passed, ${total("fail")} failed, ${total("cancelled")} cancelled in ${Math.round((performance.now() - started) / 1000)} s.`);
+  const total = (name) =>
+    results.reduce(
+      (sum, { output }) =>
+        sum + Number(new RegExp(`^\\S+ ${name} (\\d+)$`, "mu").exec(stripVTControlCharacters(output))?.[1] ?? 0),
+      0,
+    );
+  const failed = results.flatMap(({ passed }, index) => (passed ? [] : [index + 1]));
+  console.log(
+    `Total: ${total("pass")} passed, ${total("fail")} failed, ${total("cancelled")} cancelled in ${Math.round((performance.now() - started) / 1000)} s.`,
+  );
   if (failed.length) console.error(`Failed groups: ${failed.join(", ")}. Details are in their output above.`);
   return failed.length === 0;
 }
@@ -118,8 +172,10 @@ async function runCoverage() {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "paser-coverage-"));
   try {
     const reports = Array.from({ length: MAX_GROUPS }, (_, index) => path.join(directory, `${index}.lcov`));
-    if (!await runSuite(reports)) return false;
-    const { passed, summary } = checkCoverage(mergeCoverage(reports.filter(file => fs.existsSync(file)).map(file => fs.readFileSync(file, "utf8"))));
+    if (!(await runSuite(reports))) return false;
+    const { passed, summary } = checkCoverage(
+      mergeCoverage(reports.filter((file) => fs.existsSync(file)).map((file) => fs.readFileSync(file, "utf8"))),
+    );
     console.log(summary);
     return passed;
   } finally {
@@ -137,4 +193,4 @@ async function main(args) {
   return args.length ? (await runIsolated(args, "inherit")).passed : runSuite();
 }
 
-process.exitCode = await main(process.argv.slice(2)) ? 0 : 1;
+process.exitCode = (await main(process.argv.slice(2))) ? 0 : 1;

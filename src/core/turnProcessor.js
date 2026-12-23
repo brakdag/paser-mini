@@ -9,7 +9,7 @@ import TurnControl from "./turnControl.js";
 import TurnLimitError from "./exceptions/TurnLimitError.js";
 
 /**
- * Orchestrates the processing of a single turn, including input handling, 
+ * Orchestrates the processing of a single turn, including input handling,
  * tool execution loops, and repetition detection.
  */
 class TurnProcessor {
@@ -57,14 +57,14 @@ class TurnProcessor {
   }
 
   /**
-   * Processes the user input through the full turn cycle: input processing, 
+   * Processes the user input through the full turn cycle: input processing,
    * initial request, tool execution loop, and final response cleaning.
    * @param {string} userInput The raw input provided by the user.
    * @returns {Promise<void>} A promise that resolves when the turn is complete.
    */
   async process(userInput) {
     if (!userInput) return;
-    if (this.control) throw new Error('A turn is already active.');
+    if (this.control) throw new Error("A turn is already active.");
     this.engine.toolTracker.reset();
     this.repetitionDetector.reset();
     this.control = new TurnControl(this.ui, this.limits);
@@ -92,7 +92,7 @@ class TurnProcessor {
    * @param {string} userInput The submitted input.
    */
   async #processTurn(userInput) {
-    logger.info('Starting processTurn', { userInput });
+    logger.info("Starting processTurn", { userInput });
     let currentResponse = await this.#sendInitialRequest(userInput);
     this.control.check();
     if (this.engine.strictPureMode) {
@@ -108,7 +108,14 @@ class TurnProcessor {
         currentResponse = ThoughtExtractor.extract(currentResponse, this.ui);
         const toolCalls = this.parser.extractToolCalls(currentResponse);
         if (toolCalls.length === 0) break;
-        const executionResult = await ToolExecutor.execute(toolCalls, this.engine, this.ui, this.assistant, this.parser, this.control);
+        const executionResult = await ToolExecutor.execute(
+          toolCalls,
+          this.engine,
+          this.ui,
+          this.assistant,
+          this.parser,
+          this.control,
+        );
         if (executionResult.terminate) return;
         currentResponse = await this.#sendToolResults(this.#buildResultsPayload(executionResult.results));
       }
@@ -142,7 +149,7 @@ class TurnProcessor {
     } catch (e) {
       if (e instanceof GeminiSafetyError || e instanceof GeminiEmptyResponseError) {
         this.ui.displayError(`Model Error: ${e.message}. Last message removed.`);
-        return this.#send('Model Error: Safety or Empty response. Please rephrase.', { role: 'user' });
+        return this.#send("Model Error: Safety or Empty response. Please rephrase.", { role: "user" });
       }
       throw e;
     }
@@ -154,9 +161,9 @@ class TurnProcessor {
    * @returns {Promise<string>} The API response after reporting the repetition.
    */
   async #handleRepetition(repetitionCheck) {
-    this.ui.displayChatMessage('system', `-!- Repetition detected: ${repetitionCheck}`);
+    this.ui.displayChatMessage("system", `-!- Repetition detected: ${repetitionCheck}`);
     this.ui.displayError(`Repetition detected: ${repetitionCheck}`);
-    return this.#send('ERR: Repetition detected. Please rephrase.', { role: 'user' });
+    return this.#send("ERR: Repetition detected. Please rephrase.", { role: "user" });
   }
 
   /**
@@ -175,11 +182,11 @@ class TurnProcessor {
    */
   async #sendToolResults(resultsPayload) {
     try {
-      return await this.#send(resultsPayload, { role: 'user' });
+      return await this.#send(resultsPayload, { role: "user" });
     } catch (e) {
       if (e instanceof GeminiSafetyError || e instanceof GeminiEmptyResponseError) {
         this.ui.displayError(`Model Error during tool execution: ${e.message}`);
-        return this.#send('Model Error during tool execution. Please rephrase.', { role: 'user' });
+        return this.#send("Model Error during tool execution. Please rephrase.", { role: "user" });
       }
       throw e;
     }

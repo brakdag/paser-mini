@@ -15,7 +15,9 @@ function harness(t) {
   const payloads = [];
   const answers = [];
   const configManager = {
-    get(key, fallback) { return key === "rpm_limit" ? 60000000 : fallback; },
+    get(key, fallback) {
+      return key === "rpm_limit" ? 60000000 : fallback;
+    },
     save() {},
     setTemporary() {},
   };
@@ -23,10 +25,16 @@ function harness(t) {
     setBashEnabled() {},
     setCommandHandler() {},
     setRenderingMode() {},
-    setIdentities(_user, model) { this.model = model; },
-    displayError(message) { errors.push(message); },
+    setIdentities(_user, model) {
+      this.model = model;
+    },
+    displayError(message) {
+      errors.push(message);
+    },
     displayInfo() {},
-    displayChatMessage(nick, message) { messages.push({ nick, message }); },
+    displayChatMessage(nick, message) {
+      messages.push({ nick, message });
+    },
   };
   const assistant = new GeminiAdapter({ ui, configManager });
   t.mock.method(assistant.client, "post", async (_url, payload) => {
@@ -36,7 +44,11 @@ function harness(t) {
     return { data: { candidates: [{ content: { parts: [{ text: answer }] } }] } };
   });
   const manager = new ChatManager({
-    assistant, ui, configManager, tools: {}, systemInstruction: "Test system",
+    assistant,
+    ui,
+    configManager,
+    tools: {},
+    systemInstruction: "Test system",
     user: { nickname: "user" },
     model: { nickname: "agent", name: "test-model", temperature: 0.7 },
   });
@@ -82,7 +94,9 @@ test("/paste handles clipboard execution errors gracefully", async (t) => {
    * Simulates clipboard command execution failing.
    * @returns {Promise<never>} Simulated command failure.
    */
-  const fakeExecutor = async () => { throw new Error("xclip not found"); };
+  const fakeExecutor = async () => {
+    throw new Error("xclip not found");
+  };
 
   await PasteCommands.handlePaste(h.manager, h.manager.ui, fakeExecutor);
 

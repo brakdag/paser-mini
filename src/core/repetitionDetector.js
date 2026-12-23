@@ -35,7 +35,7 @@ class RepetitionDetector {
       if (this.buffer.length >= this.n * 2) {
         const currentNgramStart = this.buffer.length - this.n;
         const currentNgramEnd = this.buffer.length;
-        const previousNgramStart = this.buffer.length - (this.n * 2);
+        const previousNgramStart = this.buffer.length - this.n * 2;
         const previousNgramEnd = this.buffer.length - this.n;
 
         const currentNgram = this.buffer.slice(currentNgramStart, currentNgramEnd).join(" ");

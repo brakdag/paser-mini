@@ -17,9 +17,15 @@ const loggerUrl = new URL("../src/core/logger.js", import.meta.url).href;
 function run(cwd, level, code = "") {
   const env = { ...process.env, PASER_MINI_LOG_LEVEL: level };
   delete env.NODE_TEST_CONTEXT;
-  const result = spawnSync(process.execPath, ["--input-type=module", "-e",
-    `import logger from ${JSON.stringify(loggerUrl)}; ${code}; logger.shutdownStreams();`],
-  { cwd, env, encoding: "utf8", timeout: 10000 });
+  const result = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `import logger from ${JSON.stringify(loggerUrl)}; ${code}; logger.shutdownStreams();`,
+    ],
+    { cwd, env, encoding: "utf8", timeout: 10000 },
+  );
   assert.ifError(result.error);
   assert.equal(result.status, 0, result.stderr);
   return result;
@@ -39,8 +45,12 @@ async function project(t) {
 
 test("default off preserves session events and does not create diagnostics", async (t) => {
   const cwd = await project(t);
-  run(cwd, "", `logger.info(() => { throw Error('must not evaluate'); });
-    logger.writeRawToSession('tool event'); logger.setAgentNickname('model'); logger.sessionLog('thought');`);
+  run(
+    cwd,
+    "",
+    `logger.info(() => { throw Error('must not evaluate'); });
+    logger.writeRawToSession('tool event'); logger.setAgentNickname('model'); logger.sessionLog('thought');`,
+  );
   const dir = path.join(cwd, ".paser-mini/log");
   assert.deepEqual(await fs.readdir(dir), ["session.log"]);
   const session = await fs.readFile(path.join(dir, "session.log"), "utf8");
@@ -55,7 +65,9 @@ test("off and invalid levels leave existing technical and context files intact",
   await fs.writeFile(path.join(dir, "paser_mini.log"), "old diagnostics");
   await fs.writeFile(path.join(dir, "session.log"), "previous context\n");
   await fs.writeFile(path.join(dir, "memento.log"), "memory");
-  ["off", "invalid"].forEach((level) => run(cwd, level, "logger.error('ignored'); logger.writeRawToSession('new event')"));
+  ["off", "invalid"].forEach((level) =>
+    run(cwd, level, "logger.error('ignored'); logger.writeRawToSession('new event')"),
+  );
   assert.equal(await fs.readFile(path.join(dir, "paser_mini.log"), "utf8"), "old diagnostics");
   assert.equal(await fs.readFile(path.join(dir, "memento.log"), "utf8"), "memory");
   assert.match(await fs.readFile(path.join(dir, "session.log"), "utf8"), /^previous context\n/);
@@ -63,8 +75,12 @@ test("off and invalid levels leave existing technical and context files intact",
 
 test("explicit levels filter before serialization and debug remains available", async (t) => {
   const cwd = await project(t);
-  run(cwd, "warn", `logger.info('hidden', {toJSON() {throw Error('filtered');}});
-    logger.warn('warning'); logger.error('failure'); logger.debug('hidden debug');`);
+  run(
+    cwd,
+    "warn",
+    `logger.info('hidden', {toJSON() {throw Error('filtered');}});
+    logger.warn('warning'); logger.error('failure'); logger.debug('hidden debug');`,
+  );
   run(cwd, "debug", "logger.debug('debug enabled')");
   const content = await fs.readFile(path.join(cwd, ".paser-mini/log/paser_mini.log"), "utf8");
   assert.match(content, /warning/);

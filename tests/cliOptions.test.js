@@ -42,7 +42,17 @@ test("normal mode initializes MCP and preserves an explicitly empty custom promp
 
 test("default and custom system instructions do not imply pure mode", () => {
   assert.equal(parseCliOptions(["node", "paser-mini"]).pureMode, false);
-  const options = parseCliOptions(["node", "paser-mini", "-si", "Custom", "-isi", "Role", "-m", "Hello", "--github-mode"]);
+  const options = parseCliOptions([
+    "node",
+    "paser-mini",
+    "-si",
+    "Custom",
+    "-isi",
+    "Role",
+    "-m",
+    "Hello",
+    "--github-mode",
+  ]);
   assert.equal(options.pureMode, false);
   assert.equal(options.systemInstruction, "Custom");
   assert.equal(options.injectSystemInstruction, "Role");
@@ -73,7 +83,8 @@ test("the last system instruction option wins when positive and negative flags a
     if (!hasExplicitMode) delete cache.options.pureMode;
     const readFile = fsp.readFile.bind(fsp);
     t.mock.method(fsp, "readFile", async (file, ...args) =>
-      file === manager.cacheFile ? JSON.stringify(cache) : readFile(file, ...args));
+      file === manager.cacheFile ? JSON.stringify(cache) : readFile(file, ...args),
+    );
     const context = await manager.buildPrompt(options);
     assert.equal(context.pureMode, false);
     assert.equal(typeof context.filteredTools.read, "function");

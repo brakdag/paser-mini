@@ -17,15 +17,10 @@ class FountainFormat extends FormatPlugin {
 
     if (nickname === "system") {
       if (trimmedText.startsWith("* SCENE:")) {
-        const sceneText = trimmedText
-          .replace(/^\* SCENE:\s*|\s*\*$/g, "")
-          .toUpperCase();
+        const sceneText = trimmedText.replace(/^\* SCENE:\s*|\s*\*$/g, "").toUpperCase();
         output = `\n${sceneText}\n`;
       } else {
-        const cleanText = trimmedText.replace(
-          /^(\* ACTION:\s*|\*\*\*|---|--!-)\s*|\s*\*$/g,
-          "",
-        );
+        const cleanText = trimmedText.replace(/^(\* ACTION:\s*|\*\*\*|---|--!-)\s*|\s*\*$/g, "");
         output = wrapText(cleanText, 0, 75);
       }
     } else {

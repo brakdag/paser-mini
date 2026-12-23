@@ -26,10 +26,20 @@ async function fixture(t) {
 
 test("close is idempotent, runs all cleanups after failure and flushes last", async () => {
   const events = [];
-  const owner = new ApplicationLifecycle({ flush() { events.push("flush"); } });
-  owner.own(() => { events.push("first"); throw new Error("cleanup failure"); });
+  const owner = new ApplicationLifecycle({
+    flush() {
+      events.push("flush");
+    },
+  });
+  owner.own(() => {
+    events.push("first");
+    throw new Error("cleanup failure");
+  });
   let completion;
-  owner.own(() => { events.push("second"); assert.equal(owner.close(), completion); });
+  owner.own(() => {
+    events.push("second");
+    assert.equal(owner.close(), completion);
+  });
   completion = owner.close();
   assert.equal(owner.close(), completion);
   await assert.rejects(completion, /cleanup failed/);
@@ -39,7 +49,12 @@ test("close is idempotent, runs all cleanups after failure and flushes last", as
 
 test("a stuck resource cannot prevent log flushing or exceed the deadline", async () => {
   let flushed = false;
-  const owner = new ApplicationLifecycle({ timeoutMs: 60, flush() { flushed = true; } });
+  const owner = new ApplicationLifecycle({
+    timeoutMs: 60,
+    flush() {
+      flushed = true;
+    },
+  });
   owner.own(() => new Promise(() => {}));
   await assert.rejects(owner.close(), /cleanup failed/);
   assert.equal(flushed, true);
@@ -55,21 +70,29 @@ test("closing terminal input resolves pending and future reads and confirmations
   assert.equal(await input.getConfirmation("Confirm"), false);
 });
 
-test("importing domain modules and the entry point creates no session files or handlers", async t => {
+test("importing domain modules and the entry point creates no session files or handlers", async (t) => {
   const options = await fixture(t);
-  const result = spawnSync(process.execPath, ["--input-type=module", "-e", `
+  const result = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `
     const before = process.eventNames().map(name => [name, process.listenerCount(name)]);
     await import(${JSON.stringify(mainUrl.href)});
     const after = process.eventNames().map(name => [name, process.listenerCount(name)]);
     if (JSON.stringify(before) !== JSON.stringify(after)) throw Error('installed process handlers');
-  `], options);
+  `,
+    ],
+    options,
+  );
   assert.ifError(result.error);
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(await fs.readdir(options.cwd), []);
 });
 
-["", "/exit\n", "/quit\n", "/q\n", ":q\n"].forEach(input => {
-  test(`real CLI drains and exits on ${input.trim() || "EOF"}`, async t => {
+["", "/exit\n", "/quit\n", "/q\n", ":q\n"].forEach((input) => {
+  test(`real CLI drains and exits on ${input.trim() || "EOF"}`, async (t) => {
     const options = await fixture(t);
     let entry = mainUrl.pathname;
     if (input === "/q\n") {
@@ -84,10 +107,15 @@ test("importing domain modules and the entry point creates no session files or h
   });
 });
 
-["normal", "SIGINT", "SIGTERM", "exception", "rejection", "startup"].forEach(mode => {
-  test(`process ${mode} closes owned resources once and flushes the final log`, async t => {
+["normal", "SIGINT", "SIGTERM", "exception", "rejection", "startup"].forEach((mode) => {
+  test(`process ${mode} closes owned resources once and flushes the final log`, async (t) => {
     const options = await fixture(t);
-    const result = spawnSync(process.execPath, ["--input-type=module", "-e", `
+    const result = spawnSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `
       import Lifecycle, { runProcess } from ${JSON.stringify(lifecycleUrl)};
       import logger from ${JSON.stringify(loggerUrl)};
       const owner = new Lifecycle({flush: () => logger.shutdownStreams()});
@@ -111,7 +139,10 @@ test("importing domain modules and the entry point creates no session files or h
         await new Promise(() => {});
       }, owner);
       process.exit(code);
-    `], options);
+    `,
+      ],
+      options,
+    );
     assert.ifError(result.error);
     let expected = 0;
     if (["SIGINT", "SIGTERM"].includes(mode)) expected = 130;
@@ -123,7 +154,7 @@ test("importing domain modules and the entry point creates no session files or h
   });
 });
 
-test("real CLI closes a local MCP server and flushes the session on EOF", async t => {
+test("real CLI closes a local MCP server and flushes the session on EOF", async (t) => {
   const options = await fixture(t);
   const directory = path.join(options.cwd, ".paser-mini/config");
   await fs.mkdir(directory, { recursive: true });
@@ -140,9 +171,12 @@ test("real CLI closes a local MCP server and flushes the session on EOF", async 
     });
     setInterval(() => {}, 1000);
   `;
-  await fs.writeFile(path.join(directory, "mcp.json"), JSON.stringify({
-    mcpServers: { fixture: { command: process.execPath, args: ["-e", server] } },
-  }));
+  await fs.writeFile(
+    path.join(directory, "mcp.json"),
+    JSON.stringify({
+      mcpServers: { fixture: { command: process.execPath, args: ["-e", server] } },
+    }),
+  );
   const result = spawnSync(process.execPath, [mainUrl.pathname], { ...options, input: "" });
   assert.ifError(result.error);
   assert.equal(result.status, 0, result.stderr);
@@ -151,12 +185,17 @@ test("real CLI closes a local MCP server and flushes the session on EOF", async 
   assert.match(await fs.readFile(path.join(options.cwd, ".paser-mini/log/session.log"), "utf8"), /Session Started/);
 });
 
-test("inspector cleanup terminates its process group including a debuggee", async t => {
+test("inspector cleanup terminates its process group including a debuggee", async (t) => {
   const options = await fixture(t);
   const inspectorUrl = new URL("../src/tools/inspectTools.js", import.meta.url).href;
   const target = path.join(options.cwd, "target.js");
   await fs.writeFile(target, "// fixture");
-  const result = spawnSync(process.execPath, ["--input-type=module", "-e", `
+  const result = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `
     import { spawn } from 'node:child_process';
     import fs from 'node:fs';
     import assert from 'node:assert/strict';
@@ -185,21 +224,26 @@ test("inspector cleanup terminates its process group including a debuggee", asyn
       const state = '/proc/' + descendant + '/stat';
       assert.ok(!fs.existsSync(state) || /\\) Z /.test(fs.readFileSync(state, 'utf8')));
     } finally { await inspector.close(); }
-  `], options);
+  `,
+    ],
+    options,
+  );
   assert.ifError(result.error);
   assert.equal(result.status, 0, result.stderr);
 });
 
 /** @type {Array<"SIGINT"|"SIGTERM"|"fatal">} */
 const cliStops = ["SIGINT", "SIGTERM", "fatal"];
-cliStops.forEach(mode => {
-  test(`real CLI closes pending input on ${mode}`, async t => {
+cliStops.forEach((mode) => {
+  test(`real CLI closes pending input on ${mode}`, async (t) => {
     const { spawn } = await import("node:child_process");
     const options = await fixture(t);
     const args = [mainUrl.pathname, "--no-system-instruction"];
     if (mode === "fatal") {
       const preload = path.join(options.cwd, "fatal.mjs");
-      await fs.writeFile(preload, `
+      await fs.writeFile(
+        preload,
+        `
         const write = process.stdout.write.bind(process.stdout);
         let scheduled = false;
         process.stdout.write = (...args) => {
@@ -209,15 +253,20 @@ cliStops.forEach(mode => {
           }
           return write(...args);
         };
-      `);
+      `,
+      );
       args.unshift("--import", preload);
     }
     const child = spawn(process.execPath, args, options);
-    t.after(() => { if (child.exitCode === null) child.kill("SIGKILL"); });
+    t.after(() => {
+      if (child.exitCode === null) child.kill("SIGKILL");
+    });
     let stderr = "";
-    child.stderr.on("data", data => { stderr += data; });
+    child.stderr.on("data", (data) => {
+      stderr += data;
+    });
     let signaled = false;
-    child.stdout.on("data", data => {
+    child.stdout.on("data", (data) => {
       if (mode !== "fatal" && !signaled && data.toString().includes("> ")) {
         signaled = true;
         child.kill(mode);
@@ -234,8 +283,8 @@ cliStops.forEach(mode => {
   });
 });
 
-["/exit", ":q"].forEach(command => {
-  test(`${command} cancels an active model transport and drains the real CLI`, async t => {
+["/exit", ":q"].forEach((command) => {
+  test(`${command} cancels an active model transport and drains the real CLI`, async (t) => {
     const { spawn } = await import("node:child_process");
     const options = await fixture(t);
     if (command === ":q") {
@@ -255,27 +304,37 @@ cliStops.forEach(mode => {
         });
         setInterval(() => {}, 1000);
       `;
-      await fs.writeFile(path.join(directory, "mcp.json"), JSON.stringify({
-        mcpServers: { fixture: { command: process.execPath, args: ["-e", server] } },
-      }));
+      await fs.writeFile(
+        path.join(directory, "mcp.json"),
+        JSON.stringify({
+          mcpServers: { fixture: { command: process.execPath, args: ["-e", server] } },
+        }),
+      );
     }
     const preload = path.join(options.cwd, "offline.mjs");
     const axiosUrl = new URL("../node_modules/axios/index.js", import.meta.url).href;
-    await fs.writeFile(preload, `
+    await fs.writeFile(
+      preload,
+      `
       import axios from ${JSON.stringify(axiosUrl)};
       axios.defaults.adapter = config => new Promise((resolve, reject) => {
         config.signal.addEventListener('abort', () => reject(config.signal.reason), {once: true});
         process.stdout.write('request-started\\n');
       });
-    `);
+    `,
+    );
     const args = ["--import", preload, mainUrl.pathname, "--message", "go"];
     if (command === "/exit") args.push("--no-system-instruction");
     const child = spawn(process.execPath, args, options);
-    t.after(() => { if (child.exitCode === null) child.kill("SIGKILL"); });
+    t.after(() => {
+      if (child.exitCode === null) child.kill("SIGKILL");
+    });
     let stderr = "";
     let exiting = false;
-    child.stderr.on("data", data => { stderr += data; });
-    child.stdout.on("data", data => {
+    child.stderr.on("data", (data) => {
+      stderr += data;
+    });
+    child.stdout.on("data", (data) => {
       if (!exiting && data.toString().includes("request-started")) {
         exiting = true;
         child.stdin.write(`${command}\n`);
@@ -297,10 +356,15 @@ cliStops.forEach(mode => {
   });
 });
 
-test("tool reload and permanent shutdown share cleanup and reject late acquisitions", async t => {
+test("tool reload and permanent shutdown share cleanup and reject late acquisitions", async (t) => {
   const options = await fixture(t);
   const registryUrl = new URL("../src/infrastructure/registry.js", import.meta.url).href;
-  const result = spawnSync(process.execPath, ["--input-type=module", "-e", `
+  const result = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `
     import assert from 'node:assert/strict';
     import { getToolInstance, shutdownTools } from ${JSON.stringify(registryUrl)};
     const [first, second] = await Promise.all([getToolInstance('inspectTools'), getToolInstance('inspectTools')]);
@@ -315,16 +379,24 @@ test("tool reload and permanent shutdown share cleanup and reject late acquisiti
     assert.equal(closed, 1);
     assert.equal(shutdownTools(), reload);
     await assert.rejects(getToolInstance('inspectTools'), /shutting down/);
-  `], options);
+  `,
+    ],
+    options,
+  );
   assert.ifError(result.error);
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(await fs.readdir(options.cwd), []);
 });
 
-test("tool cleanup continues after synchronous and asynchronous close failures", async t => {
+test("tool cleanup continues after synchronous and asynchronous close failures", async (t) => {
   const options = await fixture(t);
   const registryUrl = new URL("../src/infrastructure/registry.js", import.meta.url).href;
-  const result = spawnSync(process.execPath, ["--input-type=module", "-e", `
+  const result = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `
     import assert from 'node:assert/strict';
     import { getToolInstance, shutdownTools } from ${JSON.stringify(registryUrl)};
     const events = [];
@@ -342,7 +414,10 @@ test("tool cleanup continues after synchronous and asynchronous close failures",
     assert.deepEqual(events, ['first', 'second', 'third']);
     assert.notEqual(await getToolInstance('inspectTools'), first);
     await shutdownTools(true);
-  `], options);
+  `,
+    ],
+    options,
+  );
   assert.ifError(result.error);
   assert.equal(result.status, 0, result.stderr);
 });

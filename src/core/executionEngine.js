@@ -19,12 +19,7 @@ class ExecutionEngine {
    * @param {ToolAttemptTracker|null} [options.tracker] - Tool attempt tracker.
    * @param {boolean} [options.pureMode] - If true, tool execution is disabled.
    */
-  constructor(
-    tools,
-    toolParser,
-    ui,
-    { tracker = null, pureMode = false } = {},
-  ) {
+  constructor(tools, toolParser, ui, { tracker = null, pureMode = false } = {}) {
     this.tools = tools;
     this.toolParser = toolParser;
     this.ui = ui;

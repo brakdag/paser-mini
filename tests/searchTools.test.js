@@ -9,7 +9,8 @@ import PathValidator from "../src/utils/pathValidator.js";
 const searchTools = new SearchTools();
 
 const GREP_TRUNCATED = "Truncated: showing 10 matches; more exist. Use a more specific query or path.";
-const GREP_LINE_LIMIT = "Search stopped after 50 matching lines; results are incomplete. Use a more specific query or path.";
+const GREP_LINE_LIMIT =
+  "Search stopped after 50 matching lines; results are incomplete. Use a more specific query or path.";
 
 /**
  * Creates a temporary project root with the given files, removed after the test.
@@ -20,9 +21,7 @@ const GREP_LINE_LIMIT = "Search stopped after 50 matching lines; results are inc
 async function createProject(t, files) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "search-tools-"));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
-  await Promise.all(
-    Object.entries(files).map(([name, content]) => fs.writeFile(path.join(root, name), content)),
-  );
+  await Promise.all(Object.entries(files).map(([name, content]) => fs.writeFile(path.join(root, name), content)));
   return new SearchTools({ pathValidator: new PathValidator({ root }) });
 }
 
@@ -57,10 +56,7 @@ describe("searchTools", () => {
       throw Object.assign(new Error("Directory disappeared"), { code: "ENOENT" });
     });
 
-    assert.deepStrictEqual(
-      JSON.parse(await searchTools.searchFilesPatternFixed("*.json")),
-      ["kept.json"],
-    );
+    assert.deepStrictEqual(JSON.parse(await searchTools.searchFilesPatternFixed("*.json")), ["kept.json"]);
   });
 
   it("propagates directory access errors", async (t) => {
@@ -68,10 +64,7 @@ describe("searchTools", () => {
       throw Object.assign(new Error("Access denied"), { code: "EACCES" });
     });
 
-    await assert.rejects(
-      () => searchTools.searchFilesPatternFixed("*.json"),
-      { code: "EACCES" },
-    );
+    await assert.rejects(() => searchTools.searchFilesPatternFixed("*.json"), { code: "EACCES" });
   });
 
   it("glob sorts matches and reports truncation beyond 10", async (t) => {
@@ -89,11 +82,7 @@ describe("searchTools", () => {
   it("glob shows no truncation notice at 10 or fewer matches", async (t) => {
     const tools = await createProject(t, { "a.txt": "x", "b.txt": "x", "c.txt": "x" });
 
-    assert.deepStrictEqual(JSON.parse(await tools.searchFilesPatternFixed("*.txt")), [
-      "a.txt",
-      "b.txt",
-      "c.txt",
-    ]);
+    assert.deepStrictEqual(JSON.parse(await tools.searchFilesPatternFixed("*.txt")), ["a.txt", "b.txt", "c.txt"]);
   });
 
   it("grep reports truncation beyond 10 matches", async (t) => {

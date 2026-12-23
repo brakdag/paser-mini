@@ -45,10 +45,24 @@ describe("all file output tools use the mutation policy", () => {
   const outputs = [
     {
       name: "binary extraction",
-      run(input) { return new BinaryTools().handleHexCommand("extract", "source.txt", 0, 3, undefined, "LE", { outputFile: input }); },
+      run(input) {
+        return new BinaryTools().handleHexCommand("extract", "source.txt", 0, 3, undefined, "LE", {
+          outputFile: input,
+        });
+      },
     },
-    { name: "JSON update", run(input) { return new JsonTools().updateJsonNode(input, "value", "changed"); } },
-    { name: "heap snapshot", run(input) { return new PerfTools().snapshot(input); } },
+    {
+      name: "JSON update",
+      run(input) {
+        return new JsonTools().updateJsonNode(input, "value", "changed");
+      },
+    },
+    {
+      name: "heap snapshot",
+      run(input) {
+        return new PerfTools().snapshot(input);
+      },
+    },
   ];
 
   outputs.forEach(({ name, run }) => {
@@ -62,7 +76,9 @@ describe("all file output tools use the mutation policy", () => {
 
   it("documentation refuses protected output before mkdir or external execution", async (t) => {
     await fixture(t);
-    t.mock.method(fs, "mkdir", async () => { throw new Error("must reject before creating output"); });
+    t.mock.method(fs, "mkdir", async () => {
+      throw new Error("must reject before creating output");
+    });
     const tools = new SystemTools();
     await assert.rejects(tools.generateDocs("source.txt", ".git"), /protected metadata/);
     await assert.rejects(tools.generateDocs("source.txt", "metadata-alias"), /protected metadata/);
@@ -75,10 +91,19 @@ describe("index and BrowserFS share project containment", () => {
     const tools = new EvalTools({ pathValidator: policy });
     const inputs = [path.join(outside, "secret.txt"), "escape/secret.txt", "bridge/../secret.txt"];
     for (let i = 0; i < inputs.length; i += 1) {
-      await assert.rejects(tools.executeJS(`return await BrowserFS.read(${JSON.stringify(inputs[i])});`), /SECURITY_ERR/);
+      await assert.rejects(
+        tools.executeJS(`return await BrowserFS.read(${JSON.stringify(inputs[i])});`),
+        /SECURITY_ERR/,
+      );
     }
-    await assert.rejects(tools.executeJS('await BrowserFS.write(".git/config.json", "changed");'), /protected metadata/);
-    await assert.rejects(tools.executeJS('await BrowserFS.delete("metadata-alias/config.json");'), /protected metadata/);
+    await assert.rejects(
+      tools.executeJS('await BrowserFS.write(".git/config.json", "changed");'),
+      /protected metadata/,
+    );
+    await assert.rejects(
+      tools.executeJS('await BrowserFS.delete("metadata-alias/config.json");'),
+      /protected metadata/,
+    );
     await tools.executeJS('await BrowserFS.write("ordinary.txt", "valid");');
     const result = JSON.parse(await tools.executeJS('return await BrowserFS.read("ordinary.txt");'));
     assert.equal(result.result, "valid");
@@ -135,7 +160,10 @@ describe("index and BrowserFS share project containment", () => {
       assert.equal(result.result, "source");
       writeSync(1, "stable-root-ok\\n");
     `;
-    const { stdout } = await execFileAsync(process.execPath, ["--input-type=module", "-e", script], { cwd: root, timeout: 5000 });
+    const { stdout } = await execFileAsync(process.execPath, ["--input-type=module", "-e", script], {
+      cwd: root,
+      timeout: 5000,
+    });
     assert.equal(stdout.trim(), "stable-root-ok");
   });
 });
