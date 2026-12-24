@@ -6,12 +6,12 @@ Las tareas D01 a D19 del [Diagnóstico.md](Diagnóstico.md) están terminadas. Q
 
 - [ ] **D20 · Nombres de archivo.** Conviven `TerminalRenderer.js` y `terminalUI.js`; elegir una convención.
 - [ ] **D21 · Actualización automática de dependencias.** Dependabot o Renovate, y `npm audit` en la CI.
-- [ ] **D22 · Contenido ajeno al código.** Decidir si `qms/` y la copia de la norma ISO 9001 deben estar en el repositorio, y revisar sus derechos.
 - [ ] **D23 · Versiones.** Etiquetar las versiones en Git; hoy no hay ninguna etiqueta.
 - [ ] **D24 · Excepciones de tamaño.** Reducir las de `eslint.limits.js` al tocar cada archivo.
 
 ## Completadas sin archivar
 
+- [x] **D22 · Contenido ajeno al código.** Se quitó la copia de la norma ISO 9001 (`docs/library/iso_9001_2015/`), que tiene derechos de autor; `qms/` se conserva y remite a una copia con licencia.
 - [x] **D01 · Fuga de la API key de Gemini.** La clave viaja en la cabecera `x-goog-api-key` y los errores fatales ya no imprimen la petición (`src/utils/describeError.js`).
 - [x] **D02 · Aviso de recorte en `glob` y `grep`.** Se mantiene el máximo de 10 resultados; el modelo recibe un aviso cuando hay más o la búsqueda se detuvo.
 - [x] **D03 · Modelo predeterminado de Groq.** Ahora es `openai/gpt-oss-20b`, con `openai/gpt-oss-120b` como respaldo.

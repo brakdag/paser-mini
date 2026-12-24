@@ -24,7 +24,7 @@ Before being finalized, documents must undergo a review process:
 - **Retention**: Obsolete versions are maintained in the Git history; only the current approved version is active in the main branch.
 
 ## 5. External Documents
-External standards (e.g., ISO 9001:2015) are stored in `docs/library/` and are reviewed annually for updates.
+External standards (e.g., ISO 9001:2015) are not stored in the repository, because their text is copyrighted. They are consulted from a licensed copy, referenced by title, edition and clause number, and reviewed annually for updates.
 
 ## 6. Approval
 - **Role**: Product Manager / UX Strategist
