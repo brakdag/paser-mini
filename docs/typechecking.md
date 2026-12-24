@@ -67,6 +67,9 @@ the `ExecutionEngine` tool contract is `=> unknown`, matching synchronous tools.
 Cohere `status` and `payload` fields were dropped because nothing read them. The
 inventory now contains **104 diagnostics** (0 in production, 104 in tests).
 
+Typing the simulated process and the assertion message in two tests (2026-12-23) leaves
+**97 diagnostics**, all in tests.
+
 ## Maintaining the inventory
 
 1. Run `npm run typecheck` and inspect each reported expression. Fix new errors;

@@ -136,7 +136,7 @@ describe("shared tool catalog contracts", () => {
         const [{ data, error }] = parser.extractToolCalls(`Ə${calls[i]}ə`);
         assert.equal(error, null);
         const result = await engine.executeToolCall(data.name, data.args);
-        assert.equal(result.success, true, result.result);
+        assert.equal(result.success, true, String(result.result));
       }
       assert.ok((await fs.stat(nested)).isDirectory());
       assert.equal(await fs.readFile(destination, "utf8"), "prefix source bytes");

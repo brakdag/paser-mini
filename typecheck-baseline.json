@@ -142,41 +142,6 @@
       "count": 1
     },
     {
-      "file": "tests/filePathPolicy.test.js",
-      "code": 2339,
-      "message": "Property 'kill' does not exist on type 'EventEmitter<DefaultEventMap>'.",
-      "source": "kill",
-      "count": 1
-    },
-    {
-      "file": "tests/filePathPolicy.test.js",
-      "code": 2339,
-      "message": "Property 'killed' does not exist on type 'EventEmitter<DefaultEventMap>'.",
-      "source": "killed",
-      "count": 1
-    },
-    {
-      "file": "tests/filePathPolicy.test.js",
-      "code": 2339,
-      "message": "Property 'stderr' does not exist on type 'EventEmitter<DefaultEventMap>'.",
-      "source": "stderr",
-      "count": 1
-    },
-    {
-      "file": "tests/filePathPolicy.test.js",
-      "code": 2339,
-      "message": "Property 'stdin' does not exist on type 'EventEmitter<DefaultEventMap>'.",
-      "source": "stdin",
-      "count": 1
-    },
-    {
-      "file": "tests/filePathPolicy.test.js",
-      "code": 2339,
-      "message": "Property 'stdout' does not exist on type 'EventEmitter<DefaultEventMap>'.",
-      "source": "stdout",
-      "count": 2
-    },
-    {
       "file": "tests/gitPathPolicy.test.js",
       "code": 2769,
       "message": "No overload matches this call.\n  Overload 1 of 2, '(block: Promise<unknown> | (() => Promise<unknown>), message?: string | Error): Promise<void>', gave the following error.\n    Argument of type 'string | RegExp' is not assignable to parameter of type 'string | Error'.\n      Type 'RegExp' is not assignable to type 'string | Error'.\n  Overload 2 of 2, '(block: Promise<unknown> | (() => Promise<unknown>), error: AssertPredicate, message?: string | Error): Promise<void>', gave the following error.\n    Argument of type 'string | RegExp' is not assignable to parameter of type 'AssertPredicate'.\n      Type 'string' is not assignable to type 'AssertPredicate'.",
@@ -357,13 +322,6 @@
       "message": "Property 'name' does not exist on type 'unknown'.",
       "source": "name",
       "count": 3
-    },
-    {
-      "file": "tests/toolCatalog.test.js",
-      "code": 2345,
-      "message": "Argument of type 'unknown' is not assignable to parameter of type 'string | Error'.",
-      "source": "result.result",
-      "count": 1
     },
     {
       "file": "tests/toolCatalog.test.js",
