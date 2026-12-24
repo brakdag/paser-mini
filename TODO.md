@@ -2,13 +2,13 @@
 
 ## Tareas pendientes
 
-Las tareas D01 a D19 del [Diagnóstico.md](Diagnóstico.md) están terminadas. Quedan detalles menores:
+Las tareas D01 a D23 del [Diagnóstico.md](Diagnóstico.md) están terminadas. Queda un detalle menor:
 
-- [ ] **D21 · Actualización automática de dependencias.** Dependabot o Renovate, y `npm audit` en la CI.
 - [ ] **D24 · Excepciones de tamaño.** Reducir las de `eslint.limits.js` al tocar cada archivo.
 
 ## Completadas sin archivar
 
+- [x] **D21 · Actualización automática de dependencias.** Dependabot revisa npm y GitHub Actions cada semana, y la CI ejecuta `npm audit` en un trabajo separado.
 - [x] **D20 · Nombres de archivo.** Todos los archivos de `src/` y `tests/` usan camelCase, incluso los que exportan una clase; los identificadores no cambian. La convención está en `docs/development.md`.
 - [x] **D23 · Versiones.** Versión 4.0.0, con su sección en `CHANGELOG.md` y la etiqueta `v4.0.0`; `CONTRIBUTING.md` explica cómo publicar las siguientes.
 - [x] **D22 · Contenido ajeno al código.** Se quitó la copia de la norma ISO 9001 (`docs/library/iso_9001_2015/`), que tiene derechos de autor; `qms/` se conserva y remite a una copia con licencia.

@@ -28,6 +28,10 @@ Prettier formats the JavaScript: run `npm run format` before committing;
 `npm run format:check` is part of `npm run check` and CI. To hide bulk formatting
 commits from blame, run `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 
+Dependabot (`.github/dependabot.yml`) proposes npm and GitHub Actions updates every week,
+with minor and patch versions grouped. CI runs `npm audit` in its own job, which fails on
+any known vulnerability.
+
 File names use camelCase, including modules that export a class: `mcpManager.js` exports
 `McpManager`. Identifiers keep the usual JavaScript conventions.
 
