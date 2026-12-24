@@ -104,6 +104,12 @@ export async function runProcess(work, lifecycle) {
    * @returns {void}
    */
   const fatal = (error) => stop(error || new Error("Unhandled failure"));
+  /**
+   * Ignores a closed stderr: reporting that failure would write to it again, forever.
+   * @returns {void}
+   */
+  const ignoreClosedStderr = () => {};
+  process.stderr.on("error", ignoreClosedStderr);
   process.on("SIGINT", signal);
   process.on("SIGTERM", signal);
   process.on("uncaughtException", fatal);
@@ -119,6 +125,7 @@ export async function runProcess(work, lifecycle) {
       exitCode = 1;
       console.error("Paser Mini shutdown error:", describeError(error));
     }
+    process.stderr.off("error", ignoreClosedStderr);
     process.off("SIGINT", signal);
     process.off("SIGTERM", signal);
     process.off("uncaughtException", fatal);

@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawn as spawnProcess, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import ApplicationLifecycle from "../src/core/applicationLifecycle.js";
 import { TerminalInput } from "../src/core/TerminalInput.js";
 
@@ -152,6 +153,39 @@ test("importing domain modules and the entry point creates no session files or h
     assert.match(log, /last cleanup 1\n$/);
     assert.doesNotMatch(log, /last cleanup 2/);
   });
+});
+
+test("a signal ends the process when its output pipes are closed", async (t) => {
+  const { cwd, env } = await fixture(t);
+  const child = spawnProcess(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `
+      import Lifecycle, { runProcess } from ${JSON.stringify(lifecycleUrl)};
+      const activeResource = setInterval(() => {}, 1000);
+      const owner = new Lifecycle();
+      owner.own(async () => {
+        process.stderr.write('direct write, not guarded by console');
+        await new Promise(resolve => setTimeout(resolve, 50));
+        clearInterval(activeResource);
+      });
+      process.exit(await runProcess(async () => {
+        console.log('ready');
+        await new Promise(() => {});
+      }, owner));
+    `,
+    ],
+    { cwd, env, timeout: 10000, killSignal: "SIGKILL" },
+  );
+  await once(child.stdout, "data");
+  const closed = Promise.all([once(child.stdout, "close"), once(child.stderr, "close")]);
+  child.stdout.destroy();
+  child.stderr.destroy();
+  await closed;
+  child.kill("SIGTERM");
+  assert.deepEqual(await once(child, "exit"), [130, null]);
 });
 
 test("real CLI closes a local MCP server and flushes the session on EOF", async (t) => {

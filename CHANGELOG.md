@@ -30,6 +30,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 
 - Messages such as `constructor` or `__proto__` are sent to the model instead of being taken for commands.
 - The retired Groq default model has been replaced.
+- Closing the terminal no longer leaves a process running at full CPU: a closed error output is ignored instead of being reported to itself.
 
 ### Security
 
