@@ -20,7 +20,7 @@ not require a refresh. New files have no exemptions. New or changed diagnostics,
 increased counts, and resolved diagnostics all fail the check. Syntax/configuration
 errors and unresolved imports cannot enter the baseline. The compiler version is
 pinned and also recorded in the inventory. Node types come from the locked
-`@types/node` 24 definitions, which remain the type baseline for the Node 26 runtime.
+`@types/node` 26 definitions, which match the Node 26 runtime.
 
 T13 resolves two entries: the communicator now accepts the array payload already
 used for tool results, and the command test explicitly types its partial manager
@@ -66,6 +66,9 @@ HTTP/OS metadata; `GitCommandError` in `gitTools.js` declares the git process fi
 the `ExecutionEngine` tool contract is `=> unknown`, matching synchronous tools. The
 Cohere `status` and `payload` fields were dropped because nothing read them. The
 inventory now contains **104 diagnostics** (0 in production, 104 in tests).
+
+Typing the simulated process and the assertion message in two tests (2026-12-23) leaves
+**97 diagnostics**, all in tests.
 
 ## Maintaining the inventory
 

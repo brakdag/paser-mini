@@ -20,18 +20,20 @@ function makeInspector(calls) {
   return new InspectTools({
     spawnProcess(executable, args) {
       calls.push({ executable, args });
-      const child = new EventEmitter();
-      child.stdout = new PassThrough();
-      child.stderr = new PassThrough();
-      child.stdin = new PassThrough();
-      /**
-       * Marks the simulated process as terminated.
-       * @returns {boolean} Successful termination.
-       */
-      child.kill = () => {
-        child.killed = true;
-        return true;
-      };
+      const child = Object.assign(new EventEmitter(), {
+        stdout: new PassThrough(),
+        stderr: new PassThrough(),
+        stdin: new PassThrough(),
+        killed: false,
+        /**
+         * Marks the simulated process as terminated.
+         * @returns {boolean} Successful termination.
+         */
+        kill() {
+          child.killed = true;
+          return true;
+        },
+      });
       queueMicrotask(() => child.stdout.emit("data", Buffer.from("debug> ")));
       return child;
     },

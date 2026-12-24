@@ -7,6 +7,10 @@ Earlier work is recorded in `docs/work-history-*.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- `--help` lists the short names `-si`, `-isi`, `-fsi` and `-nsi` as aliases in the option descriptions; they work as before.
+
 ## [4.0.0] - 2026-12-23
 
 This major version drops Node.js 24.

@@ -61,6 +61,21 @@ test("default and custom system instructions do not imply pure mode", () => {
   assert.equal(parseCliOptions(["node", "paser-mini", "-si", ""]).pureMode, false);
 });
 
+test("aliases of several letters are expanded only where an option is expected", () => {
+  /**
+   * @param {string[]} args - User arguments.
+   * @returns {object} Parsed options.
+   */
+  const parse = (...args) => parseCliOptions(["node", "paser-mini", ...args]);
+  assert.equal(parse("-fsi", "role.md").fileSystemInstruction, "role.md");
+  assert.equal(parse("-m", "-nsi").message, "-nsi");
+  assert.equal(parse("-m", "-nsi").pureMode, false);
+  assert.equal(parse("-si", "-isi").systemInstruction, "-isi");
+  assert.equal(parse("-m", "Hello", "-nsi").pureMode, true);
+  assert.equal(parse("--", "-nsi").pureMode, false);
+  assert.equal(parse("extra", "-nsi").pureMode, true);
+});
+
 test("the last system instruction option wins when positive and negative flags are combined", () => {
   const disabled = parseCliOptions(["node", "paser-mini", "-si", "Custom", "-nsi"]);
   assert.equal(disabled.pureMode, true);
