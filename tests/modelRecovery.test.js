@@ -2,11 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import readline from "node:readline";
-import ApiCommunicator from "../src/core/ApiCommunicator.js";
+import ApiCommunicator from "../src/core/apiCommunicator.js";
 import ChatManager from "../src/core/chatManager.js";
 import CommandHandler from "../src/core/commandHandler.js";
 import ModelCommands from "../src/core/commandHandlers/models.js";
-import input from "../src/core/TerminalInput.js";
+import input from "../src/core/terminalInput.js";
 import GeminiAdapter from "../src/infrastructure/gemini/adapter.js";
 import RetryHandler from "../src/utils/retryHandler.js";
 

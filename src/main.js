@@ -8,7 +8,7 @@ import TerminalUI from "./core/terminalUI.js";
 import createSession from "./core/sessionFactory.js";
 import ConfigManager from "./shared/configManager.js";
 import promptManager from "./core/systemPromptManager.js";
-import mcpManager from "./infrastructure/McpManager.js";
+import mcpManager from "./infrastructure/mcpManager.js";
 import { shutdownTools } from "./infrastructure/registry.js";
 import logger from "./shared/logger.js";
 import ApplicationLifecycle, { runProcess } from "./core/applicationLifecycle.js";

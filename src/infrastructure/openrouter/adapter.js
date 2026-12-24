@@ -82,7 +82,7 @@ export default class OpenRouterAdapter extends OpenAICompatibleAdapter {
 
   /**
    * Formats an API error into a standardized Error object.
-   * @param {import("../../shared/exceptions/ApiError.js").TransportError} error - The caught error object.
+   * @param {import("../../shared/exceptions/apiError.js").TransportError} error - The caught error object.
    * @returns {Error} A formatted Error object with name "APIError".
    */
   _handleApiError(error) {

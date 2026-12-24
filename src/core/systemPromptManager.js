@@ -4,7 +4,7 @@ import path from "path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { generateSystemInstruction, AVAILABLE_TOOLS } from "../infrastructure/registry.js";
-import mcpManager from "../infrastructure/McpManager.js";
+import mcpManager from "../infrastructure/mcpManager.js";
 import logger from "../shared/logger.js";
 
 const APP_ROOT = fileURLToPath(new URL("../../", import.meta.url));
@@ -207,7 +207,7 @@ export class SystemPromptManager {
     const dependencies = [
       path.join(APP_ROOT, "src/infrastructure/toolDefinitions.js"),
       path.join(APP_ROOT, "src/shared/schemas.js"),
-      path.join(APP_ROOT, "src/infrastructure/system_instruction.json"),
+      path.join(APP_ROOT, "src/infrastructure/systemInstruction.json"),
       path.join(".paser-mini", "config", "mcp.json"),
       ...(injectionFile ? [injectionFile] : []),
     ];

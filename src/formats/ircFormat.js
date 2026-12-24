@@ -1,4 +1,4 @@
-import FormatPlugin from "./FormatPlugin.js";
+import FormatPlugin from "./formatPlugin.js";
 import IRCFormatter from "../utils/ircFormatter.js";
 
 /**

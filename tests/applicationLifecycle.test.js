@@ -6,7 +6,7 @@ import path from "node:path";
 import { spawn as spawnProcess, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import ApplicationLifecycle from "../src/core/applicationLifecycle.js";
-import { TerminalInput } from "../src/core/TerminalInput.js";
+import { TerminalInput } from "../src/core/terminalInput.js";
 
 const mainUrl = new URL("../src/main.js", import.meta.url);
 const lifecycleUrl = new URL("../src/core/applicationLifecycle.js", import.meta.url).href;

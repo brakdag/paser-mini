@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { AxiosError } from "axios";
-import ApiCommunicator from "../src/core/ApiCommunicator.js";
+import ApiCommunicator from "../src/core/apiCommunicator.js";
 
 const providers = [
   "gemini",

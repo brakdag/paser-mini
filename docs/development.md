@@ -28,6 +28,9 @@ Prettier formats the JavaScript: run `npm run format` before committing;
 `npm run format:check` is part of `npm run check` and CI. To hide bulk formatting
 commits from blame, run `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 
+File names use camelCase, including modules that export a class: `mcpManager.js` exports
+`McpManager`. Identifiers keep the usual JavaScript conventions.
+
 ESLint limits the complexity, length, depth and parameters of each function, and rejects
 import cycles. `eslint.limits.js` lists the files that already exceeded a limit, with
 their worst value: lower or delete entries after simplifying, and never raise them.

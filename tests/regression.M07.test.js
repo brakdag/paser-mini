@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fsp from "node:fs/promises";
 import McpCommands from "../src/core/commandHandlers/mcp.js";
-import mcpManager from "../src/infrastructure/McpManager.js";
+import mcpManager from "../src/infrastructure/mcpManager.js";
 import promptManager from "../src/core/systemPromptManager.js";
 
 [true, false].forEach((connected) => {

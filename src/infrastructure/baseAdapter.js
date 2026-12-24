@@ -1,9 +1,9 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { randomUUID } from "node:crypto";
 import { providerContent } from "./contentBlocks.js";
-import IRCFormat from "../formats/IRCFormat.js";
-import CleanFormat from "../formats/CleanFormat.js";
-import FountainFormat from "../formats/FountainFormat.js";
+import IRCFormat from "../formats/ircFormat.js";
+import CleanFormat from "../formats/cleanFormat.js";
+import FountainFormat from "../formats/fountainFormat.js";
 import logger from "../shared/logger.js";
 import IRCFormatter from "../utils/ircFormatter.js";
 import RequestBudget from "../utils/requestBudget.js";

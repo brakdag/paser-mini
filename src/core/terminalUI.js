@@ -1,13 +1,13 @@
 import chalk from "chalk";
 import ora from "ora";
 import ResponsePreview from "./responsePreview.js";
-import renderer from "./TerminalRenderer.js";
+import renderer from "./terminalRenderer.js";
 import IRCFormatter from "../utils/ircFormatter.js";
-import { TerminalInput } from "./TerminalInput.js";
-import sessionLogger from "./SessionLogger.js";
-import IRCFormat from "../formats/IRCFormat.js";
-import CleanFormat from "../formats/CleanFormat.js";
-import FountainFormat from "../formats/FountainFormat.js";
+import { TerminalInput } from "./terminalInput.js";
+import sessionLogger from "./sessionLogger.js";
+import IRCFormat from "../formats/ircFormat.js";
+import CleanFormat from "../formats/cleanFormat.js";
+import FountainFormat from "../formats/fountainFormat.js";
 
 /**
  * Icon used for tool monitoring spinners.

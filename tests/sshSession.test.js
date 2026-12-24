@@ -144,7 +144,7 @@ test("SSH connection deadline releases a pending handshake", async () => {
 });
 
 test("terminal handoff keeps raw replies out of readline and restores chat input", { timeout: 15000 }, async (t) => {
-  const moduleUrl = new URL("../src/core/TerminalInput.js", import.meta.url).href;
+  const moduleUrl = new URL("../src/core/terminalInput.js", import.meta.url).href;
   const program = `
     import { TerminalInput } from ${JSON.stringify(moduleUrl)};
     const input = new TerminalInput();

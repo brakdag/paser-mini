@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { SystemPromptManager } from "../src/core/systemPromptManager.js";
-import mcpManager from "../src/infrastructure/McpManager.js";
+import mcpManager from "../src/infrastructure/mcpManager.js";
 import logger from "../src/shared/logger.js";
 
 test("prompt cache distinguishes instruction files with identical modification times", async (t) => {

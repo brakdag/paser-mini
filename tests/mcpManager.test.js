@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import mcpManager, { McpManager } from "../src/infrastructure/McpManager.js";
+import mcpManager, { McpManager } from "../src/infrastructure/mcpManager.js";
 import { SystemPromptManager } from "../src/core/systemPromptManager.js";
 import logger from "../src/shared/logger.js";
 

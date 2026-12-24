@@ -4,7 +4,7 @@ import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import CommandHandler from "../src/core/commandHandler.js";
-import mcpManager from "../src/infrastructure/McpManager.js";
+import mcpManager from "../src/infrastructure/mcpManager.js";
 import promptManager from "../src/core/systemPromptManager.js";
 
 /**

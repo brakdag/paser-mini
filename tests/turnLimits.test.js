@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import TurnLimitError from "../src/shared/exceptions/TurnLimitError.js";
+import TurnLimitError from "../src/shared/exceptions/turnLimitError.js";
 import TurnProcessor from "../src/core/turnProcessor.js";
 import ExecutionEngine from "../src/core/executionEngine.js";
 import SmartToolParser from "../src/core/smartParser.js";

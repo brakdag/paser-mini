@@ -1,4 +1,4 @@
-import FormatPlugin from "./FormatPlugin.js";
+import FormatPlugin from "./formatPlugin.js";
 import wrapText from "../utils/textUtils.js";
 
 /**

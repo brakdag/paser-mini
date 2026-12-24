@@ -1,12 +1,12 @@
 import { toolResultsContent } from "./toolResult.js";
 import logger from "../shared/logger.js";
 import { ModelSafetyError, ModelEmptyResponseError } from "../shared/exceptions.js";
-import ApiCommunicator from "./ApiCommunicator.js";
+import ApiCommunicator from "./apiCommunicator.js";
 import ThoughtExtractor from "./thoughtExtractor.js";
 import ToolExecutor from "./toolExecutor.js";
 
 import TurnControl from "./turnControl.js";
-import TurnLimitError from "../shared/exceptions/TurnLimitError.js";
+import TurnLimitError from "../shared/exceptions/turnLimitError.js";
 
 /**
  * Orchestrates the processing of a single turn, including input handling,

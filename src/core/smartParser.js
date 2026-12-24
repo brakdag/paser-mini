@@ -1,6 +1,6 @@
 import * as acorn from "acorn";
 import validator from "../infrastructure/schemaRegistry.js";
-import mcpManager from "../infrastructure/McpManager.js";
+import mcpManager from "../infrastructure/mcpManager.js";
 
 import TOOL_DEFINITIONS from "../infrastructure/toolDefinitions.js";
 import normalizeArgumentNames from "../shared/toolArguments.js";

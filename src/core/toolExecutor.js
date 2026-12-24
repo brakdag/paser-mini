@@ -1,5 +1,5 @@
 import { toolResultsContent } from "./toolResult.js";
-import TurnLimitError from "../shared/exceptions/TurnLimitError.js";
+import TurnLimitError from "../shared/exceptions/turnLimitError.js";
 import { UserInterruptException } from "../shared/exceptions.js";
 
 /**

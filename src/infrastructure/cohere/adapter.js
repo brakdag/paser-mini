@@ -235,7 +235,7 @@ class CohereAdapter extends BaseAdapter {
 
   /**
    * Formats an API error into a standardized Error object.
-   * @param {import("../../shared/exceptions/ApiError.js").TransportError} error - The caught error object.
+   * @param {import("../../shared/exceptions/apiError.js").TransportError} error - The caught error object.
    * @private
    * @returns {Error} A formatted Error object with name "APIError".
    */

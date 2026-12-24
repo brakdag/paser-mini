@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fsp from "node:fs/promises";
 import parseCliOptions from "../src/core/cliOptions.js";
 import { SystemPromptManager } from "../src/core/systemPromptManager.js";
-import mcpManager from "../src/infrastructure/McpManager.js";
+import mcpManager from "../src/infrastructure/mcpManager.js";
 
 ["--no-system-instruction", "-nsi"].forEach((flag) => {
   test(`${flag} selects pure mode and bypasses MCP and prompt files`, async (t) => {

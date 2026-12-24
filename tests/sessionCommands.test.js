@@ -8,7 +8,7 @@ import SessionCommands from "../src/core/commandHandlers/session.js";
 import GeminiAdapter from "../src/infrastructure/gemini/adapter.js";
 import { UserInterruptException } from "../src/shared/exceptions.js";
 import promptManager, { SystemPromptManager } from "../src/core/systemPromptManager.js";
-import mcpManager from "../src/infrastructure/McpManager.js";
+import mcpManager from "../src/infrastructure/mcpManager.js";
 import { SystemTools } from "../src/tools/systemTools.js";
 
 /**

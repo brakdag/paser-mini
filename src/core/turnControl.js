@@ -1,5 +1,5 @@
 import { performance } from "node:perf_hooks";
-import TurnLimitError from "../shared/exceptions/TurnLimitError.js";
+import TurnLimitError from "../shared/exceptions/turnLimitError.js";
 import { UserInterruptException } from "../shared/exceptions.js";
 
 /** Owns cancellation and optional scheduling limits for one turn. */

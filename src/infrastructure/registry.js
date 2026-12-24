@@ -123,7 +123,7 @@ export const AVAILABLE_TOOLS = createTools();
 
 const _S = "Ə";
 const _E = "ə";
-const systemInstrData = JSON.parse(fs.readFileSync(path.join(__dirname, "system_instruction.json"), "utf8"));
+const systemInstrData = JSON.parse(fs.readFileSync(path.join(__dirname, "systemInstruction.json"), "utf8"));
 
 /**
  * Generates system instructions for the LLM agent based on the available tools.

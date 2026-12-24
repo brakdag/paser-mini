@@ -1,4 +1,4 @@
-import FormatPlugin from "./FormatPlugin.js";
+import FormatPlugin from "./formatPlugin.js";
 
 /**
  * Formats messages in clean minimalist style: no timestamps, no prefixes.

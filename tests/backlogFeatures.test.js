@@ -6,7 +6,7 @@ import os from "node:os";
 import { Readable, PassThrough, Writable } from "node:stream";
 import { spawn } from "node:child_process";
 import readline from "node:readline";
-import { TerminalInput } from "../src/core/TerminalInput.js";
+import { TerminalInput } from "../src/core/terminalInput.js";
 import readPipelineInput from "../src/core/pipeline.js";
 import PipelineUI from "../src/core/pipelineUI.js";
 import CompatibleAdapter from "../src/infrastructure/compatible/adapter.js";

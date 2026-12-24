@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PassThrough } from "node:stream";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import mcpManager, { McpManager } from "../src/infrastructure/McpManager.js";
+import mcpManager, { McpManager } from "../src/infrastructure/mcpManager.js";
 import { generateSystemInstruction } from "../src/infrastructure/registry.js";
 import SmartToolParser from "../src/core/smartParser.js";
 

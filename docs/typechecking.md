@@ -61,7 +61,7 @@ occurrence. The new regression and feature tests introduce no inventory entries,
 mock debt stays inventoried for later batches.
 
 Production debt is cleared (2026-12-23). Provider and tool errors now share
-`ApiError` (`src/shared/exceptions/ApiError.js`) and the `TransportError` typedef for
+`ApiError` (`src/shared/exceptions/apiError.js`) and the `TransportError` typedef for
 HTTP/OS metadata; `GitCommandError` in `gitTools.js` declares the git process fields;
 the `ExecutionEngine` tool contract is `=> unknown`, matching synchronous tools. The
 Cohere `status` and `payload` fields were dropped because nothing read them. The

@@ -1,6 +1,6 @@
 import fsp from "fs/promises";
 import path from "path";
-import mcpManager from "../../infrastructure/McpManager.js";
+import mcpManager from "../../infrastructure/mcpManager.js";
 import reloadPrompt from "./reloadPrompt.js";
 
 const INVALID_INDEX = "Invalid index. Use /mcp to list available servers.";

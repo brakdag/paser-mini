@@ -4,12 +4,12 @@
 
 Las tareas D01 a D19 del [Diagnóstico.md](Diagnóstico.md) están terminadas. Quedan detalles menores:
 
-- [ ] **D20 · Nombres de archivo.** Conviven `TerminalRenderer.js` y `terminalUI.js`; elegir una convención.
 - [ ] **D21 · Actualización automática de dependencias.** Dependabot o Renovate, y `npm audit` en la CI.
 - [ ] **D24 · Excepciones de tamaño.** Reducir las de `eslint.limits.js` al tocar cada archivo.
 
 ## Completadas sin archivar
 
+- [x] **D20 · Nombres de archivo.** Todos los archivos de `src/` y `tests/` usan camelCase, incluso los que exportan una clase; los identificadores no cambian. La convención está en `docs/development.md`.
 - [x] **D23 · Versiones.** Versión 4.0.0, con su sección en `CHANGELOG.md` y la etiqueta `v4.0.0`; `CONTRIBUTING.md` explica cómo publicar las siguientes.
 - [x] **D22 · Contenido ajeno al código.** Se quitó la copia de la norma ISO 9001 (`docs/library/iso_9001_2015/`), que tiene derechos de autor; `qms/` se conserva y remite a una copia con licencia.
 - [x] **D01 · Fuga de la API key de Gemini.** La clave viaja en la cabecera `x-goog-api-key` y los errores fatales ya no imprimen la petición (`src/utils/describeError.js`).

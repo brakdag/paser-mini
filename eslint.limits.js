@@ -20,7 +20,7 @@ const LAYERS = [
  * Lower or delete entries after simplifying a file; never raise them or add new ones.
  */
 const DEBT = {
-  "src/core/TerminalRenderer.js": { lines: 75 },
+  "src/core/terminalRenderer.js": { lines: 75 },
   "src/core/chatManager.js": { lines: 56 },
   "src/core/commandHandlers/favorites.js": { lines: 64 },
   "src/core/commandHandlers/models.js": { complexity: 13 },

@@ -14,7 +14,7 @@ The "Brain" of the agent. It handles the conversation loop, state management, an
 
 The "Nerves". Decouples the core engine from external services.
 - **Multi-Provider**: Uses a factory pattern (`ProviderManager`) to seamlessly switch between LLMs (Gemini, OpenRouter, Groq, Cohere, etc.).
-- **Identity**: Hosts the `system_instruction.json` which defines the agent's persona, cognitive protocols, and tool usage rules.
+- **Identity**: Hosts the `systemInstruction.json` which defines the agent's persona, cognitive protocols, and tool usage rules.
 
 ### 💡 Toolbox (`src/tools/`)
 

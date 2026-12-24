@@ -268,7 +268,7 @@ class GeminiAdapter extends BaseAdapter {
   /**
    * Preserves domain/interruption errors and wraps transport errors with their cause.
    * @private
-   * @param {import("../../shared/exceptions/ApiError.js").TransportError} error - The original error.
+   * @param {import("../../shared/exceptions/apiError.js").TransportError} error - The original error.
    * @returns {Error} The original domain/interruption error or wrapped APIError.
    */
   _wrapApiError(error) {
