@@ -2,7 +2,7 @@
 
 Paser Mini 3.5.0, commit `a297a26`, 23 de diciembre de 2026. Alcance: `README.md`, `TODO.md`, `src/` y los controles de calidad. No se modificó ningún archivo de `src/` durante el diagnóstico.
 
-> **Actualización:** los hallazgos A1 a A4 y M1 a M7 ya están resueltos; quedan detalles menores. El resto del documento describe el estado inicial; el avance se lleva en [TODO.md](TODO.md).
+> **Actualización:** los hallazgos A1 a A4 y M1 a M7 y los detalles menores ya están resueltos. El resto del documento describe el estado inicial; lo hecho está en el [historial](docs/work-history-2026-12-23.md).
 
 ## Conclusión
 
