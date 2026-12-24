@@ -7,6 +7,10 @@ Earlier work is recorded in `docs/work-history-*.md`.
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-23
+
+This major version drops Node.js 24.
+
 ### Added
 
 - `! <command>` runs your own shell command and shares its output with the AI. `/run` remains as an alias.
@@ -25,6 +29,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - Node.js 24 support. Node.js 26 is required.
 - Unused helpers and the Cerebras metadata request sent at startup.
 - The fixed location from the session log header.
+- The copy of the ISO 9001 standard under `docs/library/`, which is copyrighted.
 
 ### Fixed
 
@@ -37,3 +42,6 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - Fixed a leak of the Gemini API key: it is now sent in the `x-goog-api-key` header.
 - Fatal error reports no longer include request data.
 - Updated transitive `semver` copies to resolve advisory GHSA-rfgr-cjwv-66j6.
+
+[Unreleased]: https://github.com/brakdag/paser-mini/compare/v4.0.0...HEAD
+[4.0.0]: https://github.com/brakdag/paser-mini/releases/tag/v4.0.0

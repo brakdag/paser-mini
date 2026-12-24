@@ -1,7 +1,7 @@
 {
   "name": "paser_mini",
-  "version": "3.5.0",
-  "versionCode": 33,
+  "version": "4.0.0",
+  "versionCode": 34,
   "license": "MIT",
   "type": "module",
   "engines": {
