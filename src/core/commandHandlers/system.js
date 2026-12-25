@@ -2,6 +2,7 @@ import SmartToolParser from "../smartParser.js";
 import { normalizeToolResult, toolResultsContent, toolResultText } from "../toolResult.js";
 import { SystemTools } from "../../tools/systemTools.js";
 import reloadPrompt from "./reloadPrompt.js";
+import { DEFAULT_THINKING_LEVEL, THINKING_LEVELS } from "../../infrastructure/gemini/thinking.js";
 
 /**
  * Handles system-level commands such as clearing the terminal,
@@ -137,6 +138,30 @@ class SystemCommands {
     }
     chatManager.configManager.save("rpm_limit", rpm);
     ui.displayInfo(`RPM limit set to: ${rpm}`);
+    return true;
+  }
+
+  /**
+   * Handles the /think command, which shows or sets how much Gemini models think.
+   * @param {object} chatManager The chat manager instance.
+   * @param {object} ui The terminal UI instance.
+   * @param {string} input The thinking level, or nothing to show the current one.
+   * @returns {Promise<boolean>} True if the operation succeeded.
+   */
+  static async handleThink(chatManager, ui, input) {
+    const level = input.trim().toLowerCase();
+    const levels = THINKING_LEVELS.join(", ");
+    if (!level) {
+      const current = chatManager.configManager.get("thinking_level", DEFAULT_THINKING_LEVEL);
+      ui.displayInfo(`Thinking level: ${current}. Available: ${levels}. Only Gemini uses it.`);
+      return true;
+    }
+    if (!THINKING_LEVELS.includes(level)) {
+      ui.displayError(`Unknown thinking level. Use one of: ${levels}.`);
+      return true;
+    }
+    chatManager.configManager.save("thinking_level", level);
+    ui.displayInfo(`Thinking level set to: ${level}. The output limit adjusts to it. Only Gemini uses it.`);
     return true;
   }
 

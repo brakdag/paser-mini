@@ -240,6 +240,17 @@ export const COMMANDS = [
     run: ({ cm, ui, payload }) => SystemCommands.handleRpm(cm, ui, payload),
   },
   {
+    names: ["/think"],
+    args: "optional",
+    help: [["/think [level]", "Gemini thinking: minimal, low, medium or high"]],
+    /**
+     * Shows or sets the thinking level.
+     * @param {CommandContext} context The command context.
+     * @returns {Promise<boolean>} Always true.
+     */
+    run: ({ cm, ui, payload }) => SystemCommands.handleThink(cm, ui, payload),
+  },
+  {
     names: ["/clear"],
     args: "none",
     help: [["/clear", "Clear terminal"]],

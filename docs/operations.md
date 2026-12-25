@@ -57,8 +57,8 @@ Global keys are `favorites`, `fetch_headers`, `unavailable_models`,
 legacy project values are readable until startup migrates them, and existing
 global values win. Other settings live in `.paser-mini/config/config.json`:
 `provider`, `model_name`, `default_temperature`, `rendering_mode`,
-`immersion_mode`, `execute_enabled`, `rpm_limit`, `context_window_limit` and
-`max_tokens`. Embedded callers can set temporary values without saving them.
+`immersion_mode`, `execute_enabled`, `rpm_limit`, `context_window_limit`,
+`thinking_level` and `max_tokens`. Embedded callers can set temporary values without saving them.
 Changing files externally does not reload an existing ConfigManager;
 `/reload` rebuilds the prompt/catalog, not this JSON configuration instance.
 `/mchk` stores `unavailable_models` as lists keyed by provider ID and replaces only
@@ -160,6 +160,14 @@ Provider limits and transport errors still apply; failed transport restores
 history removed or shortened during preparation. Already completed tool effects
 persist. `max_tokens` must be a positive integer; any nonnegative integer local
 budget is accepted, including values below the output reserve.
+
+Gemini counts thinking tokens against its output limit, so the limit follows
+`thinking_level`, set with `/think <level>`: 17408 tokens for `minimal`, 20480 for
+`low` and 32768 for `medium`, the default, and `high`. With `high`, some models
+think until 96% of the limit even to choose a simple tool call. A configured
+`max_tokens` replaces the automatic limit. The context reserve stays at 4096
+unless `max_tokens` is set. A response cut at the limit is kept and reported with
+the tokens used for thinking.
 
 `0` disables the local budget; the UI says so without a percentage against an
 invented model capacity. With a limit enabled, the UI includes the output and

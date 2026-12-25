@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import TurnProcessor from "../src/core/turnProcessor.js";
+import SystemCommands from "../src/core/commandHandlers/system.js";
 import SmartToolParser from "../src/core/smartParser.js";
 import RepetitionDetector from "../src/core/repetitionDetector.js";
 import GeminiAdapter from "../src/infrastructure/gemini/adapter.js";
@@ -425,4 +426,68 @@ test("a rejected call in another syntax resends the message", async (t) => {
   assert.deepEqual(h.calls, []);
   assert.equal(h.errors.length, 1);
   assert.equal(h.adapter.getHistory().at(-2).parts[0].text, "Current question");
+});
+
+[
+  { settings: {}, level: "medium", limit: 32768 },
+  { settings: { thinking_level: "minimal" }, level: "minimal", limit: 17408 },
+  { settings: { thinking_level: "low" }, level: "low", limit: 20480 },
+  { settings: { thinking_level: "medium" }, level: "medium", limit: 32768 },
+  { settings: { thinking_level: "high" }, level: "high", limit: 32768 },
+  { settings: { thinking_level: "extreme" }, level: "medium", limit: 32768 },
+  { settings: { thinking_level: "low", max_tokens: 2000 }, level: "low", limit: 2000 },
+].forEach(({ settings, level, limit }) => {
+  test(`Gemini output limit follows the thinking level: ${JSON.stringify(settings)}`, async (t) => {
+    const payloads = [];
+    const h = harness(t, async (_url, payload) => {
+      payloads.push(payload);
+      return reply("Answer");
+    });
+    const { get } = h.adapter.configManager;
+    t.mock.method(h.adapter.configManager, "get", (key, fallback) => settings[key] ?? get(key, fallback));
+
+    await h.processor.process("Current question");
+
+    const { maxOutputTokens, thinkingConfig } = payloads[0].generationConfig;
+    assert.equal(maxOutputTokens, limit);
+    assert.deepEqual(thinkingConfig, { thinkingLevel: level });
+    // The context reserve does not grow with the room given to thinking.
+    assert.equal(h.adapter.getMaxOutputTokens(), settings.max_tokens ?? 4096);
+  });
+});
+
+[
+  { input: "", saved: [], channel: "info", message: /Thinking level: medium\. Available: minimal, low, medium, high/ },
+  { input: " LOW ", saved: [["thinking_level", "low"]], channel: "info", message: /set to: low/ },
+  { input: "extreme", saved: [], channel: "error", message: /Unknown thinking level/ },
+].forEach(({ input, saved, channel, message }) => {
+  test(`/think handles ${JSON.stringify(input)}`, async (t) => {
+    const configManager = { get: t.mock.fn((_key, fallback) => fallback), save: t.mock.fn() };
+    const ui = { displayInfo: t.mock.fn(), displayError: t.mock.fn() };
+
+    await SystemCommands.handleThink({ configManager }, ui, input);
+
+    assert.deepEqual(
+      configManager.save.mock.calls.map((call) => call.arguments),
+      saved,
+    );
+    const [shown, silent] = channel === "info" ? [ui.displayInfo, ui.displayError] : [ui.displayError, ui.displayInfo];
+    assert.match(shown.mock.calls[0].arguments[0], message);
+    assert.equal(silent.mock.callCount(), 0);
+  });
+});
+
+test("a response cut at the output limit is kept and reported", async (t) => {
+  const h = harness(t, async () => ({
+    data: {
+      candidates: [{ finishReason: "MAX_TOKENS", content: { parts: [{ text: "Half an ans" }] } }],
+      usageMetadata: { thoughtsTokenCount: 16000 },
+    },
+  }));
+
+  await h.processor.process("Current question");
+
+  assert.deepEqual(h.messages, [{ nick: "agent", message: "Half an ans" }]);
+  assert.equal(h.errors.length, 1);
+  assert.match(h.errors[0], /cut the response at the output limit \(16000 tokens used for thinking\)/);
 });
