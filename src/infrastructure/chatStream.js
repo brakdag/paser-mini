@@ -1,15 +1,29 @@
 import { addAbortSignal } from "node:stream";
 
 /**
+ * Rejects an unusable finish reason and reports an accepted one.
+ * @param {string} reason - Finish reason sent by the provider.
+ * @param {object} options - Options of readChatStream.
+ * @param {string[]} [options.finishReasons] - Finish reasons accepted as a usable reply.
+ * @param {(reason: string) => void} [options.onFinish] - Receives the accepted reason.
+ */
+function finish(reason, { finishReasons = ["stop"], onFinish = () => {} }) {
+  if (!finishReasons.includes(reason)) throw new Error(`Incomplete chat stream: ${reason}`);
+  onFinish(reason);
+}
+
+/**
  * Reads SSE chat text without exposing incomplete arguments to the tool parser.
  * @param {import("node:stream").Readable} stream - Response body.
  * @param {object} [options] - Observer and cancellation.
  * @param {AbortSignal} [options.signal] - Cancels the response.
  * @param {(text: string) => void} [options.preview] - Transient accumulated text.
  * @param {string[]} [options.finishReasons] - Finish reasons accepted as a usable reply.
+ * @param {(reason: string) => void} [options.onFinish] - Receives the finish reason of the reply.
  * @returns {Promise<string>} Complete text after the completion sentinel.
  */
-export default async function readChatStream(stream, { signal, preview = () => {}, finishReasons = ["stop"] } = {}) {
+export default async function readChatStream(stream, options = {}) {
+  const { signal, preview = () => {} } = options;
   if (signal) addAbortSignal(signal, stream);
   const decoder = new TextDecoder();
   let pending = "";
@@ -37,8 +51,7 @@ export default async function readChatStream(stream, { signal, preview = () => {
     const choice = parsed.choices?.[0];
     if (choice?.delta?.tool_calls || choice?.delta?.function_call)
       throw new Error("Native tool streaming is unsupported; use text tools");
-    if (choice?.finish_reason && !finishReasons.includes(choice.finish_reason))
-      throw new Error(`Incomplete chat stream: ${choice.finish_reason}`);
+    if (choice?.finish_reason) finish(choice.finish_reason, options);
     const fragment = choice?.delta?.content;
     if (fragment != null && typeof fragment !== "string") throw new Error("Invalid chat text fragment");
     if (fragment) {

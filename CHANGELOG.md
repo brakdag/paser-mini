@@ -14,13 +14,15 @@ Earlier work is recorded in `docs/work-history-*.md`.
 
 ### Added
 
-- `/think [minimal|low|medium|high]` shows or sets how much Gemini models think. The output limit follows the level automatically.
+- `/think [minimal|low|medium|high]` shows or sets how much Gemini models and NVIDIA Nemotron 3.5 Super think. The output limit follows the level automatically.
 
 ### Fixed
 
 - Gemini: tool calls written with the schwa protocol that the API rejects as `MALFORMED_FUNCTION_CALL` are recovered and executed instead of being lost.
 - An empty model response no longer discards the user message or the tool results. The same message is sent again up to two times; only a confirmed safety block discards it.
 - Gemini: long responses are no longer cut. Thinking counts against the output limit, and the fixed 4096 tokens left almost no room for the answer. A cut response is now reported.
+- NVIDIA Nemotron 3.5 Super has room to think and answer: its output limit goes from 4096 to 32768 tokens.
+- NVIDIA, OpenRouter and the other compatible providers report a response cut at the output limit. If the model spent the whole limit thinking, the error explains it and the same request is no longer repeated.
 
 ## [4.0.0] - 2026-12-23
 

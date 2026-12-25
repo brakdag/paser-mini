@@ -2,6 +2,7 @@ import DEFAULT_MODELS from "../providerDefaults.js";
 import { contextSettings } from "../contextBudget.js";
 import OpenAICompatibleAdapter from "../openAICompatibleAdapter.js";
 import modelProfile from "./modelProfiles.js";
+import { thinkingLevel } from "../../shared/thinkingLevels.js";
 
 /**
  * Adapter for every chat model hosted by NVIDIA.
@@ -31,7 +32,11 @@ export default class NvidiaAdapter extends OpenAICompatibleAdapter {
    * @returns {object} Payload fields specific to the current model.
    */
   getPayloadExtras() {
-    return structuredClone(modelProfile(this.currentModel).extras);
+    const { extras, efforts } = modelProfile(this.currentModel);
+    return {
+      ...structuredClone(extras),
+      ...(efforts ? { reasoning_effort: efforts.get(thinkingLevel(this.configManager)) } : {}),
+    };
   }
 
   /**

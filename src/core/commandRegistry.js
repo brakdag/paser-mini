@@ -242,7 +242,7 @@ export const COMMANDS = [
   {
     names: ["/think"],
     args: "optional",
-    help: [["/think [level]", "Gemini thinking: minimal, low, medium or high"]],
+    help: [["/think [level]", "Model thinking: minimal, low, medium or high"]],
     /**
      * Shows or sets the thinking level.
      * @param {CommandContext} context The command context.

@@ -2,6 +2,7 @@ import axios from "axios";
 import BaseAdapter from "./baseAdapter.js";
 import { normalizeApiError, readErrorBody, requestChatText } from "./compatibleChat.js";
 import { normalizeContent, normalizeRole } from "./historyNormalizer.js";
+import { ApiError } from "../shared/exceptions.js";
 import logger from "../shared/logger.js";
 import IRCFormatter from "../utils/ircFormatter.js";
 import RetryHandler from "../utils/retryHandler.js";
@@ -118,17 +119,31 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
    */
   async #attempt(payload, signal) {
     try {
-      const text = this.normalizeResponseText(
-        await requestChatText(this, payload, { signal, finishReasons: this.finishReasons }),
-      );
+      const reply = await requestChatText(this, payload, { signal, finishReasons: this.finishReasons });
+      const text = this.normalizeResponseText(reply.text);
+      if (reply.cut) this.#reportCut(text, payload.max_tokens);
       if (!text) throw new Error(`Empty response from ${this.label}`);
       this.injectMessage("assistant", text);
       return text;
     } catch (error) {
+      if (error instanceof ApiError) throw error;
       await readErrorBody(error, signal);
       signal?.throwIfAborted();
       throw this._handleApiError(error);
     }
+  }
+
+  /**
+   * Reports a reply cut by the output limit, which otherwise looks complete.
+   * @param {string} text - Visible reply.
+   * @param {number} limit - Output limit sent with the request.
+   * @throws {ApiError} If nothing visible was left. Repeating the same request would fail again, so it is not retried.
+   */
+  #reportCut(text, limit) {
+    const cause = `${this.label} reached the output limit of ${limit} tokens`;
+    const advice = "Lower /think if the model uses it, or raise max_tokens.";
+    if (!text) throw new ApiError(`${cause} before answering, probably while thinking. ${advice}`);
+    this.ui?.displayError?.(`${cause} and the response is cut. ${advice}`);
   }
 
   /**
