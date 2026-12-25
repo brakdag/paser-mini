@@ -3,11 +3,12 @@ import { normalizeRole } from "../historyNormalizer.js";
 import DEFAULT_MODELS from "../providerDefaults.js";
 import { contentBlocks, describeBlock } from "../contentBlocks.js";
 import logger from "../../shared/logger.js";
+import { thinkingLevel } from "../../shared/thinkingLevels.js";
 import BaseAdapter from "../baseAdapter.js";
 import IRCFormatter from "../../utils/ircFormatter.js";
 import RetryHandler from "../../utils/retryHandler.js";
 import recoverRejectedCalls from "./rejectedCalls.js";
-import { DEFAULT_THINKING_LEVEL, thinkingSettings } from "./thinking.js";
+import thinkingSettings from "./thinking.js";
 import {
   ModelSafetyError,
   ModelEmptyResponseError,
@@ -100,7 +101,7 @@ class GeminiAdapter extends BaseAdapter {
         top_p: 0.95,
         top_k: 64,
         ...thinkingSettings(
-          this.configManager.get("thinking_level", DEFAULT_THINKING_LEVEL),
+          thinkingLevel(this.configManager),
           this.configManager.get("max_tokens", null) === null ? null : this.getMaxOutputTokens(),
         ),
       },

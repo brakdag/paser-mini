@@ -169,6 +169,12 @@ think until 96% of the limit even to choose a simple tool call. A configured
 unless `max_tokens` is set. A response cut at the limit is kept and reported with
 the tokens used for thinking.
 
+NVIDIA Nemotron 3.5 Super also follows `thinking_level`, through `reasoning_effort`:
+`none` for `minimal`, `low` for `low` and `high` for `medium` and `high`. Its output
+limit is 32768 tokens, thoughts included, unless `max_tokens` is set. Every provider
+that uses the chat-completions protocol reports a response cut at the limit. If
+nothing was left for the answer, the error says so and the request is not repeated.
+
 `0` disables the local budget; the UI says so without a percentage against an
 invented model capacity. With a limit enabled, the UI includes the output and
 protocol reserve in its estimate. Provider limits still apply. See the

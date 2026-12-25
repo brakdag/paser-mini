@@ -2,7 +2,9 @@ import SmartToolParser from "../smartParser.js";
 import { normalizeToolResult, toolResultsContent, toolResultText } from "../toolResult.js";
 import { SystemTools } from "../../tools/systemTools.js";
 import reloadPrompt from "./reloadPrompt.js";
-import { DEFAULT_THINKING_LEVEL, THINKING_LEVELS } from "../../infrastructure/gemini/thinking.js";
+import { THINKING_LEVELS, thinkingLevel } from "../../shared/thinkingLevels.js";
+
+const THINKING_SCOPE = "Gemini and NVIDIA Nemotron 3.5 Super use it.";
 
 /**
  * Handles system-level commands such as clearing the terminal,
@@ -142,7 +144,7 @@ class SystemCommands {
   }
 
   /**
-   * Handles the /think command, which shows or sets how much Gemini models think.
+   * Handles the /think command, which shows or sets how much the model thinks.
    * @param {object} chatManager The chat manager instance.
    * @param {object} ui The terminal UI instance.
    * @param {string} input The thinking level, or nothing to show the current one.
@@ -152,8 +154,8 @@ class SystemCommands {
     const level = input.trim().toLowerCase();
     const levels = THINKING_LEVELS.join(", ");
     if (!level) {
-      const current = chatManager.configManager.get("thinking_level", DEFAULT_THINKING_LEVEL);
-      ui.displayInfo(`Thinking level: ${current}. Available: ${levels}. Only Gemini uses it.`);
+      const current = thinkingLevel(chatManager.configManager);
+      ui.displayInfo(`Thinking level: ${current}. Available: ${levels}. ${THINKING_SCOPE}`);
       return true;
     }
     if (!THINKING_LEVELS.includes(level)) {
@@ -161,7 +163,7 @@ class SystemCommands {
       return true;
     }
     chatManager.configManager.save("thinking_level", level);
-    ui.displayInfo(`Thinking level set to: ${level}. The output limit adjusts to it. Only Gemini uses it.`);
+    ui.displayInfo(`Thinking level set to: ${level}. The output limit adjusts to it. ${THINKING_SCOPE}`);
     return true;
   }
 

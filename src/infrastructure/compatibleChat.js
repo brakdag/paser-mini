@@ -45,13 +45,23 @@ export async function readErrorBody(error, signal) {
 }
 
 /**
+ * Reads a reply delivered as one JSON body.
+ * @param {object} [data] - Response body.
+ * @returns {{text: string, cut: boolean}} Raw reply and whether the output limit cut it.
+ */
+function completeReply(data) {
+  const choice = data?.choices?.[0];
+  return { text: choice?.message?.content || "", cut: choice?.finish_reason === "length" };
+}
+
+/**
  * Performs one chat-completions attempt, streaming a transient preview when the UI supports it.
  * @param {object} adapter - Adapter providing client, configuration and UI.
  * @param {object} payload - Wire payload without the stream flag.
  * @param {object} [options] - Attempt policy.
  * @param {AbortSignal} [options.signal] - Cancels the request.
  * @param {string[]} [options.finishReasons] - Stream finish reasons accepted as a usable reply.
- * @returns {Promise<string>} Raw reply text, possibly empty.
+ * @returns {Promise<{text: string, cut: boolean}>} Raw reply, possibly empty, and whether the output limit cut it.
  */
 export async function requestChatText(adapter, payload, { signal, finishReasons } = {}) {
   const streaming =
@@ -70,7 +80,12 @@ export async function requestChatText(adapter, payload, { signal, finishReasons 
    * @returns {void} Updates the temporary terminal preview.
    */
   const preview = (text) => adapter.ui.previewResponse(text);
-  return streaming && response.data?.[Symbol.asyncIterator]
-    ? readChatStream(response.data, { signal, preview, finishReasons })
-    : response.data?.choices?.[0]?.message?.content || "";
+  if (!streaming || !response.data?.[Symbol.asyncIterator]) return completeReply(response.data);
+  let cut = false;
+  /** @param {string} reason - Finish reason of the reply. */
+  const onFinish = (reason) => {
+    cut = reason === "length";
+  };
+  const text = await readChatStream(response.data, { signal, preview, finishReasons, onFinish });
+  return { text, cut };
 }

@@ -79,6 +79,50 @@ models.forEach(([model, maxTokens, kwargs]) => {
   });
 });
 
+const NEMOTRON_SUPER = "nvidia/nemotron-3.5-super-vl-120b-a12b";
+[
+  { config: {}, effort: "high", limit: 32768 },
+  { config: { thinking_level: "minimal" }, effort: "none", limit: 32768 },
+  { config: { thinking_level: "low" }, effort: "low", limit: 32768 },
+  { config: { thinking_level: "high", max_tokens: 9000 }, effort: "high", limit: 9000 },
+].forEach(({ config, effort, limit }) => {
+  test(`Nemotron 3.5 Super maps the thinking level: ${JSON.stringify(config)}`, async () => {
+    const { adapter, payloads } = fixture(NEMOTRON_SUPER, () => stream([{ delta: { content: "ok" } }]), config);
+    await adapter.sendMessage("question");
+    assert.equal(payloads[0].reasoning_effort, effort);
+    assert.equal(payloads[0].max_tokens, limit);
+  });
+});
+
+/** @type {Array<[string, (content: string) => object]>} */
+const cutReplies = [
+  ["streamed", (content) => stream([{ delta: { content } }, { delta: {}, finish_reason: "length" }])],
+  ["complete", (content) => ({ data: { choices: [{ message: { content }, finish_reason: "length" }] } })],
+];
+cutReplies.forEach(([kind, reply]) => {
+  test(`a ${kind} reply cut by the output limit is kept and reported`, async (t) => {
+    const { adapter } = fixture(NEMOTRON_SUPER, () => reply("Half an ans"));
+    adapter.ui.displayError = t.mock.fn();
+    assert.equal(await adapter.sendMessage("question"), "Half an ans");
+    assert.match(adapter.ui.displayError.mock.calls[0].arguments[0], /limit of 32768 tokens and the response is cut/);
+  });
+
+  test(`a ${kind} reply spent on thinking explains the cause and is not retried`, async () => {
+    const { adapter, payloads } = fixture(NEMOTRON_SUPER, () => reply(""));
+    adapter.retryHandler.maxRetries = 3;
+    adapter.retryHandler.maxDelay = 0;
+    await assert.rejects(adapter.sendMessage("question"), {
+      name: "APIError",
+      message: /reached the output limit of 32768 tokens before answering/,
+    });
+    assert.equal(payloads.length, 1);
+    assert.deepEqual(
+      adapter.getHistory().map((entry) => entry.role),
+      ["system"],
+    );
+  });
+});
+
 test("NVIDIA honors a configured max_tokens for every model", () => {
   assert.equal(
     fixture("minimaxai/minimax-m3.1-flash", () => ({}), { max_tokens: 2000 }).adapter.getMaxOutputTokens(),

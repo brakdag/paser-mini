@@ -266,7 +266,7 @@ test("help: /help shows the exact rows of the help panel", async (t) => {
         ["/c", "Ask AI to read session log for context"],
         ["/mchk", "Check configured models"],
         ["/rpm <n>", "Set RPM (Requests Per Minute) limit"],
-        ["/think [level]", "Gemini thinking: minimal, low, medium or high"],
+        ["/think [level]", "Model thinking: minimal, low, medium or high"],
         ["/clear", "Clear terminal"],
         ["/tools", "List all available tools (Native + MCP)"],
         ["/mcp", "List configured MCP servers"],
