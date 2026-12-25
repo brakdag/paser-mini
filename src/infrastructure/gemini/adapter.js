@@ -6,6 +6,7 @@ import logger from "../../shared/logger.js";
 import BaseAdapter from "../baseAdapter.js";
 import IRCFormatter from "../../utils/ircFormatter.js";
 import RetryHandler from "../../utils/retryHandler.js";
+import recoverRejectedCalls from "./rejectedCalls.js";
 import {
   ModelSafetyError,
   ModelEmptyResponseError,
@@ -249,12 +250,14 @@ class GeminiAdapter extends BaseAdapter {
       throw new ModelSafetyError("Response blocked by safety filters.");
     }
 
-    const { content } = candidate;
-    if (!content || !content.parts || content.parts.length === 0) {
+    const parts = candidate.content?.parts ?? [];
+    const recovered = recoverRejectedCalls(candidate);
+    if (parts.length === 0 && !recovered) {
       throw new ModelEmptyResponseError("No content parts returned.");
     }
 
-    let textContent = content.parts.map((p) => p.text).join("");
+    const generated = parts.map((p) => p.text).join("");
+    let textContent = recovered ? `${generated.trimEnd()}\n${recovered}` : generated;
     textContent = this.normalizeResponseText(this._filterThoughts(textContent));
 
     if (textContent) {
@@ -262,7 +265,7 @@ class GeminiAdapter extends BaseAdapter {
       return textContent;
     }
 
-    throw new ModelEmptyResponseError("Empty response");
+    throw new ModelEmptyResponseError("Empty response.");
   }
 
   /**
