@@ -48,7 +48,7 @@
     "minimatch": "^11.0.22"
   },
   "devDependencies": {
-    "@stylistic/eslint-plugin": "^5.10.0",
+    "@stylistic/eslint-plugin": "^6.1.0",
     "@types/node": "^26.6.12",
     "eslint-config-airbnb-extended": "^3.3.0",
     "eslint-config-prettier": "^10.2.0",
