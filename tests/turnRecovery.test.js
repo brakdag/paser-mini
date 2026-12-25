@@ -27,6 +27,7 @@ function harness(t, post) {
       messages.push({ nick, message });
     },
     displayInfo() {},
+    displayThought() {},
   };
   const adapter = new GeminiAdapter({
     ui,
@@ -110,7 +111,13 @@ const invalidResponses = [
         expectedPrefix.map(({ role, parts }) => ({ role, parts })),
       );
       assert.equal(history.length, expectedPrefix.length + 2);
-      assert.match(history.at(-2).parts[0].text, /Model Error.*[Pp]lease rephrase/);
+      if (ErrorType === ModelSafetyError) {
+        assert.match(history.at(-2).parts[0].text, /Model Error.*[Pp]lease rephrase/);
+      } else {
+        // An empty response says nothing about the message, so the same one is sent again.
+        assert.deepEqual(payloads.at(-1).contents, payloads.at(-2).contents);
+        assert.match(history.at(-2).parts[0].text, afterTools ? /Tool result/ : /^Current question$/);
+      }
       assert.equal(history.at(-1).parts[0].text, "Recovered answer");
       assert.equal(h.transport.mock.callCount(), afterTools ? 3 : 2);
       assert.equal(h.errors.length, 1);
@@ -122,6 +129,20 @@ const invalidResponses = [
       assert.ok(failedCall.error instanceof ErrorType);
       assert.equal(payloads.at(-1).contents.length, expectedPrefix.length + 1);
     });
+  });
+
+  test(`${phase}: repeated empty responses stop after two resends`, { timeout: 2000 }, async (t) => {
+    let step = 0;
+    const h = harness(t, async () => {
+      step += 1;
+      return afterTools && step === 1 ? reply(TOOL_CALL) : reply(" ");
+    });
+
+    await assert.rejects(h.processor.process("Current question"), ModelEmptyResponseError);
+
+    assert.equal(h.transport.mock.callCount(), afterTools ? 4 : 3);
+    assert.equal(h.errors.length, 2);
+    assert.deepEqual(h.messages, []);
   });
 
   test(`${phase}: exhausted network failures preserve cause and history`, { timeout: 2000 }, async (t) => {
@@ -325,4 +346,83 @@ test("independent turns do not inherit repetition history", async (t) => {
     { nick: "agent", message: "same answer" },
   ]);
   assert.deepEqual(h.processor.repetitionDetector.buffer, ["same", "answer"]);
+});
+
+/**
+ * Creates the response Gemini sends when it rejects a schwa call as a malformed native call.
+ * @param {string} finishMessage - The provider message holding the rejected call.
+ * @param {string} [text] - Text generated before the call.
+ * @returns {object} The HTTP response.
+ */
+function malformed(finishMessage, text = "") {
+  const candidate = { finishReason: "MALFORMED_FUNCTION_CALL", finishMessage, content: { parts: [{ text }] } };
+  return { data: { candidates: [candidate] } };
+}
+
+// The first four messages were captured from gemini-3.1-flash-lite and gemini-3.5-flash-lite.
+[
+  { call: 'call:Əlist(".")', names: ["list"] },
+  { call: 'call:list(".")ə', names: ["list"] },
+  { call: 'call:Əglob(".paser-mini/**/*")\n', names: ["glob"] },
+  { call: 'call:list(".")ə call:read("carta_vecinos.txt")ə', names: ["list", "read"] },
+  { call: 'call:Əwrite("notes.txt", "ask: call:read(1)")ə', names: ["write"] },
+].forEach(({ call, names }) => {
+  test(`Gemini recovers the rejected call ${call.trim()}`, { timeout: 2000 }, async (t) => {
+    let step = 0;
+    const h = harness(t, async () => {
+      step += 1;
+      return step === 1 ? malformed(`Malformed function call: ${call}`) : reply("Done");
+    });
+
+    await h.processor.process("Current question");
+
+    assert.deepEqual(
+      h.calls.map(({ name }) => name),
+      names,
+    );
+    assert.equal(h.transport.mock.callCount(), 2);
+    assert.deepEqual(h.errors, []);
+    assert.deepEqual(h.messages, [{ nick: "agent", message: "Done" }]);
+    assert.equal(h.adapter.getHistory()[2].parts[0].text, "Current question");
+  });
+});
+
+test("Gemini keeps the text written before a rejected call", async (t) => {
+  let step = 0;
+  const h = harness(t, async () => {
+    step += 1;
+    return step === 1 ? malformed('Malformed function call: call:Əlist(".")ə', "Let me look.") : reply("Done");
+  });
+
+  await h.processor.process("Current question");
+
+  assert.equal(h.adapter.getHistory()[3].parts[0].text, 'Let me look.\nƏlist(".")ə');
+  assert.equal(h.calls.length, 1);
+});
+
+test("a rejected call cut in half is reported to the model and never executed", async (t) => {
+  let step = 0;
+  const h = harness(t, async () => {
+    step += 1;
+    return step === 1 ? malformed('Malformed function call: call:Əwrite("notes.txt", "half of the') : reply("Done");
+  });
+
+  await h.processor.process("Current question");
+
+  assert.deepEqual(h.calls, []);
+  assert.deepEqual(h.messages, [{ nick: "agent", message: "Done" }]);
+});
+
+test("a rejected call in another syntax resends the message", async (t) => {
+  let step = 0;
+  const h = harness(t, async () => {
+    step += 1;
+    return step === 1 ? malformed('Malformed function call: call:default_api:list{path:"."}') : reply("Done");
+  });
+
+  await h.processor.process("Current question");
+
+  assert.deepEqual(h.calls, []);
+  assert.equal(h.errors.length, 1);
+  assert.equal(h.adapter.getHistory().at(-2).parts[0].text, "Current question");
 });

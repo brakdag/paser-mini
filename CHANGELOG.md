@@ -11,6 +11,11 @@ Earlier work is recorded in `docs/work-history-*.md`.
 
 - `--help` lists the short names `-si`, `-isi`, `-fsi` and `-nsi` as aliases in the option descriptions; they work as before.
 
+### Fixed
+
+- Gemini: tool calls written with the schwa protocol that the API rejects as `MALFORMED_FUNCTION_CALL` are recovered and executed instead of being lost.
+- An empty model response no longer discards the user message or the tool results. The same message is sent again up to two times; only a confirmed safety block discards it.
+
 ## [4.0.0] - 2026-12-23
 
 This major version drops Node.js 24.

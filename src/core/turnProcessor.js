@@ -8,6 +8,8 @@ import ToolExecutor from "./toolExecutor.js";
 import TurnControl from "./turnControl.js";
 import TurnLimitError from "../shared/exceptions/turnLimitError.js";
 
+const MAX_EMPTY_RESENDS = 2;
+
 /**
  * Orchestrates the processing of a single turn, including input handling,
  * tool execution loops, and repetition detection.
@@ -139,17 +141,36 @@ class TurnProcessor {
   }
 
   /**
-   * Sends the initial processed input to the API and handles safety/empty response errors.
+   * Sends a message, repeating it unchanged when the model returns nothing.
+   * The adapter already rolled the history back, so each resend is identical to the first request.
+   * @param {string|Array} message The content to send.
+   * @param {string} context The phase named in the error shown to the user.
+   * @returns {Promise<string>} The model response.
+   * @throws {ModelEmptyResponseError} If every attempt is empty.
+   */
+  async #sendUntilAnswered(message, context) {
+    for (let resend = 1; ; resend += 1) {
+      try {
+        return await this.#send(message, { role: "user" });
+      } catch (e) {
+        if (!(e instanceof ModelEmptyResponseError) || resend > MAX_EMPTY_RESENDS) throw e;
+        this.ui.displayError(`${context}: ${e.message} Resending the message (${resend}/${MAX_EMPTY_RESENDS}).`);
+      }
+    }
+  }
+
+  /**
+   * Sends the initial processed input to the API. Only a confirmed safety block discards the message.
    * @param {string} processedInput The input to send to the API.
    * @returns {Promise<string>} The response from the API.
    */
   async #sendInitialRequest(processedInput) {
     try {
-      return await this.#send(processedInput);
+      return await this.#sendUntilAnswered(processedInput, "Model Error");
     } catch (e) {
-      if (e instanceof ModelSafetyError || e instanceof ModelEmptyResponseError) {
+      if (e instanceof ModelSafetyError) {
         this.ui.displayError(`Model Error: ${e.message}. Last message removed.`);
-        return this.#send("Model Error: Safety or Empty response. Please rephrase.", { role: "user" });
+        return this.#send("Model Error: Response blocked by safety filters. Please rephrase.", { role: "user" });
       }
       throw e;
     }
@@ -182,9 +203,9 @@ class TurnProcessor {
    */
   async #sendToolResults(resultsPayload) {
     try {
-      return await this.#send(resultsPayload, { role: "user" });
+      return await this.#sendUntilAnswered(resultsPayload, "Model Error during tool execution");
     } catch (e) {
-      if (e instanceof ModelSafetyError || e instanceof ModelEmptyResponseError) {
+      if (e instanceof ModelSafetyError) {
         this.ui.displayError(`Model Error during tool execution: ${e.message}`);
         return this.#send("Model Error during tool execution. Please rephrase.", { role: "user" });
       }
