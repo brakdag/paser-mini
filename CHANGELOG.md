@@ -10,11 +10,17 @@ Earlier work is recorded in `docs/work-history-*.md`.
 ### Changed
 
 - `--help` lists the short names `-si`, `-isi`, `-fsi` and `-nsi` as aliases in the option descriptions; they work as before.
+- Gemini: the default thinking level is now `medium` instead of a fixed `high`, which could think up to the output limit even for a simple tool call. `high` made fewer mistakes in a long calculation; use `/think high` for that kind of work.
+
+### Added
+
+- `/think [minimal|low|medium|high]` shows or sets how much Gemini models think. The output limit follows the level automatically.
 
 ### Fixed
 
 - Gemini: tool calls written with the schwa protocol that the API rejects as `MALFORMED_FUNCTION_CALL` are recovered and executed instead of being lost.
 - An empty model response no longer discards the user message or the tool results. The same message is sent again up to two times; only a confirmed safety block discards it.
+- Gemini: long responses are no longer cut. Thinking counts against the output limit, and the fixed 4096 tokens left almost no room for the answer. A cut response is now reported.
 
 ## [4.0.0] - 2026-12-23
 

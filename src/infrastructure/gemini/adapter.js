@@ -7,6 +7,7 @@ import BaseAdapter from "../baseAdapter.js";
 import IRCFormatter from "../../utils/ircFormatter.js";
 import RetryHandler from "../../utils/retryHandler.js";
 import recoverRejectedCalls from "./rejectedCalls.js";
+import { DEFAULT_THINKING_LEVEL, thinkingSettings } from "./thinking.js";
 import {
   ModelSafetyError,
   ModelEmptyResponseError,
@@ -98,10 +99,10 @@ class GeminiAdapter extends BaseAdapter {
         temperature: this.temperature,
         top_p: 0.95,
         top_k: 64,
-        maxOutputTokens: this.getMaxOutputTokens(),
-        thinkingConfig: {
-          thinkingLevel: "high", // Also "low" or "medium".
-        },
+        ...thinkingSettings(
+          this.configManager.get("thinking_level", DEFAULT_THINKING_LEVEL),
+          this.configManager.get("max_tokens", null) === null ? null : this.getMaxOutputTokens(),
+        ),
       },
     };
 
@@ -233,6 +234,17 @@ class GeminiAdapter extends BaseAdapter {
   }
 
   /**
+   * Tells the user that the output limit cut the response, which otherwise looks complete.
+   * @private
+   * @param {{thoughtsTokenCount?: number}} [usage] - Token usage reported by Gemini.
+   */
+  _reportCut({ thoughtsTokenCount = 0 } = {}) {
+    this.ui?.displayError?.(
+      `Gemini cut the response at the output limit (${thoughtsTokenCount} tokens used for thinking). Lower /think or raise max_tokens if it is configured.`,
+    );
+  }
+
+  /**
    * Processes the raw API response and extracts the text content.
    * @private
    * @param {object} data - The raw response data from the API.
@@ -250,6 +262,7 @@ class GeminiAdapter extends BaseAdapter {
       throw new ModelSafetyError("Response blocked by safety filters.");
     }
 
+    if (candidate.finishReason === "MAX_TOKENS") this._reportCut(data.usageMetadata);
     const parts = candidate.content?.parts ?? [];
     const recovered = recoverRejectedCalls(candidate);
     if (parts.length === 0 && !recovered) {
