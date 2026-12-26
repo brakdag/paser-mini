@@ -39,7 +39,6 @@ const DEBT = {
   "src/infrastructure/compatible/adapter.js": { complexity: 18 },
   "src/infrastructure/openrouter/adapter.js": { complexity: 20 },
   "src/infrastructure/toolDefinitions.js": { params: 5 },
-  "src/main.js": { lines: 60 },
   "src/tools/binaryTools.js": { complexity: 19, params: 7 },
   "src/tools/evalTools.js": { lines: 92 },
   "src/tools/fileTools.js": { lines: 51 },

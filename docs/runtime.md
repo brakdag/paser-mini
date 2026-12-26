@@ -65,7 +65,9 @@ Local stdio servers in `.paser-mini/config/mcp.json` can define an `env` object:
 }
 ```
 
-Values such as `${MY_MCP_API_KEY}` resolve from the Paser Mini process environment.
+Each server needs your [approval](operations.md#project-trust) before it is started for the first time.
+Values such as `${MY_MCP_API_KEY}` resolve from the Paser Mini process environment, or from the
+project's `.env` once the server is approved.
 The MCP SDK adds its default inherited variables (including `PATH`); explicit
 `env` entries override those defaults for the child process only. Omitting `env`
 keeps the SDK defaults. Unset references remain literal and emit a diagnostic
@@ -105,6 +107,7 @@ contract, resource handling and Fountain/QR behavior.
 | `--file-system-instruction` | `-fsi` | Path to file for system instruction injection |
 | `--no-system-instruction` | `-nsi` | Pure chat: no system prompt, tools or MCP startup |
 | `--github-mode` | | Run in GitHub mode (process issues with #ai-assistance) |
+| `--trust-project` | | Use everything that [needs approval](operations.md#project-trust) in the project, only in this run |
 
 `--no-system-instruction` skips prompt injections and MCP initialization. Tool
 syntax in replies is displayed as text. An explicitly empty custom prompt
@@ -131,7 +134,8 @@ are paginated.
 Sessions use the configured provider, model, temperature and identities; without
 `model_name`, the selected provider's bundled default is used. Tool contexts are
 initialized as in terminal mode. `--no-system-instruction` also disables tools
-in GitHub mode. No terminal input is requested.
+in GitHub mode. No terminal input is requested, so add `--trust-project` if the repository
+defines MCP servers, an endpoint or a role that the run needs.
 
 Comments finish publishing before the processing label is removed. Success adds
 a completion receipt based on the issue title/body and comments from accounts

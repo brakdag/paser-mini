@@ -211,7 +211,7 @@ test("real CLI closes a local MCP server and flushes the session on EOF", async 
       mcpServers: { fixture: { command: process.execPath, args: ["-e", server] } },
     }),
   );
-  const result = spawnSync(process.execPath, [mainUrl.pathname], { ...options, input: "" });
+  const result = spawnSync(process.execPath, [mainUrl.pathname, "--trust-project"], { ...options, input: "" });
   assert.ifError(result.error);
   assert.equal(result.status, 0, result.stderr);
   const pid = Number(await fs.readFile(path.join(options.cwd, "server.pid"), "utf8"));
@@ -357,7 +357,7 @@ cliStops.forEach((mode) => {
       });
     `,
     );
-    const args = ["--import", preload, mainUrl.pathname, "--message", "go"];
+    const args = ["--import", preload, mainUrl.pathname, "--trust-project", "--message", "go"];
     if (command === "/exit") args.push("--no-system-instruction");
     const child = spawn(process.execPath, args, options);
     t.after(() => {

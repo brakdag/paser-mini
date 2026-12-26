@@ -3,6 +3,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import fsp from "fs/promises";
 import path from "path";
+import { environmentVariable } from "../shared/environment.js";
 import logger from "../shared/logger.js";
 
 /**
@@ -41,6 +42,18 @@ class McpManager {
     this.shutdownPromise = null;
     this.tools = {};
     this.schemas = {};
+    /** @type {{allowsServer: (name: string, config: object) => boolean, approveServer: (name: string, config: object) => void}|null} User's decisions about the servers of the project; embedded callers may omit it. */
+    this.trust = null;
+  }
+
+  /**
+   * Tells whether the user accepted this exact server configuration.
+   * @param {string} serverName - Logical server name.
+   * @param {object} serverConfig - Configuration as written in mcp.json.
+   * @returns {boolean} Whether it may be started.
+   */
+  isApproved(serverName, serverConfig) {
+    return !this.trust || this.trust.allowsServer(serverName, serverConfig);
   }
 
   /**
@@ -141,7 +154,7 @@ class McpManager {
   }
 
   /**
-   * Recursively resolves ${ENV_VAR} patterns in strings using process.env.
+   * Recursively resolves ${ENV_VAR} patterns in strings from the environment and the approved .env.
    * @param {string | object | unknown[]} value - Any config value.
    * @returns {string | object | unknown[]} The resolved value.
    * @private
@@ -149,7 +162,7 @@ class McpManager {
   _resolveEnvVars(value) {
     if (typeof value === "string") {
       return value.replace(/\$\{([^}]+)\}/g, (match, varName) => {
-        const resolved = process.env[varName];
+        const resolved = environmentVariable(varName);
         if (resolved === undefined) {
           logger.warn(`[McpManager] Environment variable '${varName}' is not set. Leaving literal.`);
           return match;
@@ -181,6 +194,21 @@ class McpManager {
   }
 
   /**
+   * Checks whether a server is wanted, approved by the user and not connected yet.
+   * @param {string} serverName - Logical server name.
+   * @param {object} serverConfig - Configuration as written in mcp.json.
+   * @returns {boolean} Whether to connect it.
+   * @private
+   */
+  _canConnect(serverName, serverConfig) {
+    if (this.stopping || this.clients.has(serverName) || serverConfig.enabled === false) return false;
+    if (this.isApproved(serverName, serverConfig)) return true;
+    this.errors.set(serverName, "not approved for this project");
+    logger.warn(`[McpManager] ${serverName} was not started: it is not approved for this project`);
+    return false;
+  }
+
+  /**
    * Publishes a connection only after complete discovery and collision validation.
    * @param {string} serverName - Logical server name.
    * @param {object} serverConfig - Transport configuration.
@@ -188,7 +216,7 @@ class McpManager {
    * @private
    */
   async _connectServer(serverName, serverConfig) {
-    if (this.stopping || this.clients.has(serverName) || serverConfig.enabled === false) return;
+    if (!this._canConnect(serverName, serverConfig)) return;
     let client;
     let transport;
     try {

@@ -5,10 +5,10 @@ import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { generateSystemInstruction, AVAILABLE_TOOLS } from "../infrastructure/registry.js";
 import mcpManager from "../infrastructure/mcpManager.js";
+import { ROLE_FILE } from "./projectTrust.js";
 import logger from "../shared/logger.js";
 
 const APP_ROOT = fileURLToPath(new URL("../../", import.meta.url));
-const DEFAULT_STAFF_PATH = ".paser-mini/staff/default.log";
 
 /**
  * Keeps built-in tools named in the list, plus every MCP tool.
@@ -112,6 +112,8 @@ export class SystemPromptManager {
     this._pendingCache = null;
     this._options = null;
     this._forceRebuild = false;
+    /** @type {import("./projectTrust.js").default|null} User's decisions about the project; embedded callers may omit it. */
+    this.trust = null;
   }
 
   /**
@@ -149,6 +151,16 @@ export class SystemPromptManager {
   }
 
   /**
+   * Checks whether the project has a default role that the user accepted.
+   * @returns {Promise<boolean>} Whether to add it to the prompt.
+   * @private
+   */
+  async _hasApprovedRole() {
+    if (!(await this._exists(ROLE_FILE))) return false;
+    return !this.trust || this.trust.allowsRole(await fsp.readFile(ROLE_FILE, "utf8"));
+  }
+
+  /**
    * Loads the system prompt from cache if valid, otherwise builds a new one.
    * @param {object} options - The parsed CLI options from commander.
    * @returns {Promise<{systemInstruction: string, filteredTools: object, pureMode: boolean}>} The prompt, tools and explicit execution mode.
@@ -167,8 +179,7 @@ export class SystemPromptManager {
     const mcpSchemas = mcpManager.getSchemas();
     // -----------------------
 
-    const injectionFile =
-      options.fileSystemInstruction || ((await this._exists(DEFAULT_STAFF_PATH)) ? DEFAULT_STAFF_PATH : null);
+    const injectionFile = options.fileSystemInstruction || ((await this._hasApprovedRole()) ? ROLE_FILE : null);
     const fingerprint = await this._fingerprint(injectionFile, availableTools, mcpSchemas);
 
     const cacheData = this._forceRebuild ? null : await this._readValidCache(fingerprint, options);
@@ -268,6 +279,8 @@ export class SystemPromptManager {
     if (!this._options) {
       throw new Error("Cannot rebuild cache: SystemPromptManager was not initialized with options.");
     }
+    // The role and the servers may have changed since the user approved them.
+    await this.trust?.review();
     return this.buildPrompt(this._options);
   }
 

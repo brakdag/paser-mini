@@ -42,6 +42,9 @@ paser-mini --message "Explain this project"
 paser-mini --no-system-instruction  # Pure chat
 ```
 
+If a project brings its own MCP servers, endpoint, shell access, role or `.env` credentials,
+Paser Mini asks before using them. See [project trust](docs/operations.md#project-trust).
+
 | Command | Purpose |
 | --- | --- |
 | `/models` | Cancel a pending request and list models |

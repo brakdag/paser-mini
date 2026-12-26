@@ -34,6 +34,7 @@ Infrastructure and tools never import `core`, and shared modules never import th
 ### 🛡️ Containment & Security Strategy
 
 Containment depends on the tool; the application as a whole is not sandboxed:
+- **Project Trust**: What the files of a project would activate is reviewed before anything else (`src/core/projectTrust.js`). MCP servers, endpoints, shell access, the role and `.env` are ignored until the user approves them. See [project trust](operations.md#project-trust).
 - **Path Policy**: File tools are restricted to the project root and cannot modify `.git`, `.paser-mini`, `.codex`, `.agents` or `.aws` (`src/utils/pathValidator.js`).
 - **JavaScript Execution**: The `run` tool uses Bubblewrap with separate namespaces, no network, resource limits and a five-second deadline. The project remains writable.
 - **Shell Access**: `execute`, `eslint` and `inspect` are disabled until the user enables them with `/execute`; they run with the user's permissions, outside any sandbox.

@@ -31,8 +31,8 @@ with local fakes. Tests still need Git, GNU grep and permission to start local
 subprocesses. A sandbox blocking `spawnSync` can produce `EPERM`; that failure
 alone does not indicate a filesystem mounted read-only or a damaged device.
 
-Credentials are read from the launch environment; `dotenv/config` also reads
-the project `.env` at startup. Keep credentials out of version control.
+Credentials are read from the launch environment, and then from the project `.env` if you
+[approve it](#project-trust). Keep credentials out of version control.
 
 A provider whose required variables are missing still starts, but its requests fail locally with a `Missing credentials` error that names the variables, before any request is sent; `/connect` keeps the current provider in that case.
 
@@ -83,6 +83,36 @@ execution; old saved values are left untouched. Shell execution is gated by
 `execute_enabled`; pure mode disables tool execution. Neither flag creates an
 operating-system sandbox. Persistence and concurrent-writer limitations are
 documented in the [runtime reference](runtime.md#configuration-persistence); use one writer process per project.
+
+## Project trust
+
+A project can come from anyone, so opening it is not enough to use everything in it. Paser Mini
+lists what its files would activate and asks first:
+
+| File | What needs approval |
+| --- | --- |
+| `.paser-mini/config/mcp.json` | Each enabled server, because it runs a command or contacts an address |
+| `.paser-mini/config/config.json` | `execute_enabled`, `compatible_base_url`, `compatible_api_key_env`, `zai_base_url` and `fetch_headers` |
+| `.paser-mini/staff/default.log` | The role, because it is added to the system prompt |
+| `.env` | Each credential that Paser Mini would use, and `ZAI_BASE_URL` |
+| Links inside `.paser-mini` | The ones that lead out of the project, because logs and settings are written there |
+
+Other settings, such as the model or the thinking level, only affect the project and need no approval.
+Text shortcuts are only sent when you type them.
+
+Approvals are kept in `~/.paser-mini/config.json` for each project path and exact content. If something
+changes, only that is asked again. What you decline is ignored for the session, except a link out
+of the project, which prevents the start. `/execute on`, `/custom` and `/mcp on <n>` approve what you
+enable with them, and `/reload` asks about files that changed.
+
+Without a terminal there is nobody to ask. `--pipeline` and `--github-mode` ignore what is not approved
+and report it on stderr. They stop with an error if the project's own endpoint is not approved, because
+the conversation would go to another provider. `--trust-project` accepts everything for one run and
+remembers nothing.
+
+The variables of `.env` do not enter the environment, so commands and other subprocesses do not inherit
+them. Only credentials and the names used by an approved item are read. Set anything else, such as a
+proxy, `NODE_OPTIONS` or `PASER_MINI_LOG_LEVEL`, in the launch environment.
 
 ## Argument names and compatibility
 

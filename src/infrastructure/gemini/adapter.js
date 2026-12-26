@@ -3,6 +3,7 @@ import { normalizeRole } from "../historyNormalizer.js";
 import DEFAULT_MODELS from "../providerDefaults.js";
 import { contentBlocks, describeBlock } from "../contentBlocks.js";
 import logger from "../../shared/logger.js";
+import { environmentVariable } from "../../shared/environment.js";
 import { thinkingLevel } from "../../shared/thinkingLevels.js";
 import BaseAdapter from "../baseAdapter.js";
 import IRCFormatter from "../../utils/ircFormatter.js";
@@ -33,7 +34,7 @@ class GeminiAdapter extends BaseAdapter {
    */
   constructor({ ui, configManager, userNickname = "user", agentNickname = "assistant" }) {
     super({ ui, configManager, userNickname, agentNickname });
-    this.apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+    this.apiKey = environmentVariable("GEMINI_API_KEY") || environmentVariable("GOOGLE_API_KEY");
     if (!this.apiKey) this.missingCredentials = ["GEMINI_API_KEY or GOOGLE_API_KEY"];
     this.history = [];
     this.currentModel = DEFAULT_MODELS.GEMINI;

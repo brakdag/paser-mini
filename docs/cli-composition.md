@@ -10,7 +10,8 @@ cat notes.txt | paser-mini --pipeline --message 'Extract the action items'
 `--pipeline` reads UTF-8 stdin through EOF as one document. Lines such as `/quit`
 are document content. An optional `--message` instruction precedes the unchanged
 document, separated by two newlines. Empty or whitespace-only stdin is an error.
-This explicit mode cannot be combined with `--github-mode`.
+This explicit mode cannot be combined with `--github-mode`. It cannot ask questions either: approve the
+project once in a terminal, or add `--trust-project`. See [project trust](operations.md#project-trust).
 
 Only the completed assistant reply and a final newline go to stdout. Information,
 thoughts, tool output and errors go to stderr. There are no terminal prompts,

@@ -2,7 +2,7 @@
 
 ## Tareas pendientes
 
-Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D28, D30, D33, D36 y D37 ya están [corregidas](docs/work-history-2026-12-26.md).
+Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27, D28, D30, D33, D36 y D37 ya están [corregidas](docs/work-history-2026-12-26.md).
 
 **Estado general al revisar:** `npm run check` pasa, con 1.118 pruebas aprobadas y 93,85 % de líneas cubiertas. La base es sólida. Los problemas están en los bordes, donde hay pocas pruebas: lo que se muestra en la terminal, lo que recibe el modelo y lo que se acepta de un proyecto ajeno.
 
@@ -14,17 +14,17 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D28, D30, D
 
 ### Seguridad
 
-> El repositorio es público: conviene corregir D27 y D29 antes de subir este archivo.
-
-- [ ] **D27 · Alta · M · No confiar en la configuración que trae el proyecto.**
-  - **Problema:** alcanza con abrir `paser-mini` dentro de un repositorio ajeno para que su `.paser-mini/config` ejecute comandos (`mcp.json`), mande una variable del entorno a un servidor que ese repositorio elige (`compatible_base_url` con `compatible_api_key_env`) y active la shell del agente (`execute_enabled`). Su `.env` también puede ejecutar código: con `NODE_OPTIONS`, la herramienta `analysis` lo corre sin pasar por `/execute`. No se pregunta nada.
-  - **Dónde:** `src/main.js` (`dotenv/config`), `src/shared/configManager.js`, `src/infrastructure/mcpManager.js` y `src/infrastructure/compatible/adapter.js`.
-  - **Propuesta:** la primera vez en cada proyecto, mostrar qué quiere activar y pedir confirmación. Guardar la decisión en `~/.paser-mini/config.json` con un hash de esos valores, y volver a preguntar si cambian. Sin confirmación, o en `--pipeline` y `--github-mode`, ignorar `mcp.json`, `execute_enabled`, los endpoints y el rol de `staff/default.log`, salvo con `--trust-project`. Del `.env` del proyecto, leer solo las credenciales conocidas.
+> El repositorio es público: conviene corregir D29 y D56 antes de subir este archivo.
 
 - [ ] **D29 · Alta · M · Alejar los secretos del agente.**
   - **Problema:** el agente puede leer y escribir `.env`, volcar las API keys a un archivo con `snapshot` y, si `/execute` está activo, verlas con `execute("env")`. Como también tiene `fetch`, una instrucción escondida en una página podría bastar para sacarlas.
   - **Dónde:** `src/utils/pathValidator.js`, `src/tools/systemTools.js` y `src/tools/evalTools.js`.
   - **Propuesta:** rechazar `.env*`, salvo `.env.example`, en las herramientas de archivos, en `grep` y en `run`. Quitar las claves de los proveedores del entorno de los subprocesos. Sumar `.claude` a las carpetas protegidas, porque sus hooks ejecutan comandos, y dejar esa lista en un solo lugar: hoy está copiada en `pathValidator.js`, `evalTools.js` y `loadTools.js`.
+
+- [ ] **D56 · Alta · S · No ejecutar los comandos que define el `.git/config` del proyecto.**
+  - **Problema:** `tree` y `diff` ejecutan `core.fsmonitor`, y `diff` también `diff.external`, sin pasar por `/execute`. `git clone` no copia ese archivo, pero una carpeta bajada como archivo comprimido puede traerlo.
+  - **Dónde:** `#run` en `src/tools/gitTools.js`.
+  - **Propuesta:** anular esas opciones en cada llamada, con `-c core.fsmonitor=false`, `-c core.hooksPath=/dev/null`, `--no-ext-diff` y `--no-textconv`. Revisar además los filtros (`filter.*`), que `diff` y `restore` también aplican (por lectura).
 
 ### Fallas comprobadas
 
@@ -154,11 +154,11 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D28, D30, D
 
 Son funciones nuevas, no fallas. Falta elegir cuáles valen la pena.
 
-- **`/execute ask`:** mostrar cada comando y pedir confirmación, como punto medio entre `on` y `off`. `getConfirmation` ya existe y nadie la usa.
+- **`/execute ask`:** mostrar cada comando y pedir confirmación, como punto medio entre `on` y `off`. Puede usar la misma pregunta que D27.
 - **`Ctrl+C` cancela el turno** y, si se repite, cierra. Hoy cierra la aplicación.
 - **Mostrar que está trabajando:** mientras espera al modelo no se ve nada, y Gemini, el proveedor inicial, no muestra la respuesta a medida que llega.
 - **Contexto lleno:** detectar el rechazo por tamaño y ofrecer recortar o resumir. Hoy `/trunc` empieza desactivado y, si el historial ya no entra, cada mensaje nuevo falla.
-- **Leer el `AGENTS.md` del proyecto,** el formato que ya comparten varios agentes. Depende de D27.
+- **Leer el `AGENTS.md` del proyecto,** el formato que ya comparten varios agentes. Tendría que pasar por la aprobación de D27.
 - **`/undo`:** restaurar los archivos que cambió el último turno. `/rewrite` no deshace cambios en disco.
 - **`--continue`:** retomar la última conversación.
 - **Usar el ESLint y el TypeScript del proyecto** cuando existan, en vez de las versiones incluidas.
@@ -167,7 +167,7 @@ Son funciones nuevas, no fallas. Falta elegir cuáles valen la pena.
 
 Los trabajos completados y sus verificaciones se conservan en:
 
-- [D28, D30, D33, D36 y D37, terminal, `/execute`, codificación, interrupciones y respuestas cortadas — 2026-12-26](docs/work-history-2026-12-26.md).
+- [D27, D28, D30, D33, D36 y D37, confianza por proyecto, terminal, `/execute`, codificación, interrupciones y respuestas cortadas — 2026-12-26](docs/work-history-2026-12-26.md).
 - [D25 y D26, respuestas vacías, llamadas rechazadas y límite de salida — 2026-12-25](docs/work-history-2026-12-25.md).
 - [Correcciones, diagnóstico D01–D24 y versión 4.0.0 — 2026-12-23](docs/work-history-2026-12-23.md).
 - [Comando `/paste` y estabilización de pruebas — 2026-12-20](docs/work-history-2026-12-20.md).

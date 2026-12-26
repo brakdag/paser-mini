@@ -94,16 +94,6 @@ class GitHubUI {
   }
 
   /**
-   * Requests confirmation from the user. In GitHub mode, this always defaults to true.
-   * @param {string} message - The confirmation message.
-   * @returns {Promise<boolean>} A promise that resolves to true.
-   */
-  async getConfirmation(message) {
-    logger.info(`[GitHubUI] [CONFIRMATION REQUEST] [Issue ${this.issueNumber}] ${message} -> Defaulting to True`);
-    return true;
-  }
-
-  /**
    * Logs the start of tool monitoring to the console.
    * @param {string} toolName - The name of the tool being monitored.
    * @param {string} [detail] - Additional details about the tool.
