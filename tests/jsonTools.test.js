@@ -60,3 +60,15 @@ test("JSON tools propagate malformed JSON and missing file errors", async (t) =>
   assert.equal(await fs.readFile(file, "utf8"), "{invalid");
   await assert.rejects(tools.getJsonNode(path.join(dir, "missing.json"), ""), { code: "ENOENT" });
 });
+
+test("update refuses JSON in another encoding and leaves it readable", async (t) => {
+  const dir = await fs.mkdtemp(path.join(process.cwd(), "tests/tmp-json-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "latin1.json");
+  const original = Buffer.from('{"name":"Muñoz","total":1}', "latin1");
+  await fs.writeFile(file, original);
+  const tools = new JsonTools();
+  await assert.rejects(tools.updateJsonNode(file, "total", 2), /not UTF-8 and was not changed/);
+  assert.deepEqual(await fs.readFile(file), original);
+  assert.equal(await tools.getJsonNode(file, "total"), "1");
+});

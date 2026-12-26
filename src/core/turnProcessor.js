@@ -1,6 +1,6 @@
-import { toolResultsContent } from "./toolResult.js";
+import { interruptedBatchNote, toolResultsContent } from "./toolResult.js";
 import logger from "../shared/logger.js";
-import { ModelSafetyError, ModelEmptyResponseError } from "../shared/exceptions.js";
+import { ModelSafetyError, ModelEmptyResponseError, UserInterruptException } from "../shared/exceptions.js";
 import ApiCommunicator from "./apiCommunicator.js";
 import ThoughtExtractor from "./thoughtExtractor.js";
 import ToolExecutor from "./toolExecutor.js";
@@ -15,6 +15,9 @@ const MAX_EMPTY_RESENDS = 2;
  * tool execution loops, and repetition detection.
  */
 class TurnProcessor {
+  /** @type {{results: Array, pending: Array}|null} Last batch of calls, until the model receives its results. */
+  #unread = null;
+
   /**
    * Initializes the TurnProcessor with necessary system components.
    * @param {object} assistant The assistant instance managing conversation state.
@@ -70,17 +73,28 @@ class TurnProcessor {
     this.engine.toolTracker.reset();
     this.repetitionDetector.reset();
     this.control = new TurnControl(this.ui, this.limits);
+    this.#unread = null;
     try {
       this.assistant.beginContextTurn?.();
       await this.#processTurn(userInput);
     } catch (error) {
-      if (!(error instanceof TurnLimitError)) throw error;
-      this.ui.displayError(error.message);
+      if (error instanceof UserInterruptException) this.#keepUnreadBatch();
+      if (error instanceof TurnLimitError) this.ui.displayError(error.message);
       throw error;
     } finally {
       this.assistant.endContextTurn?.();
       this.control = null;
     }
+  }
+
+  /**
+   * Leaves in the history what the interrupted batch did, so that the model does not repeat or assume it.
+   * The reset tool also stops the turn, but it clears the history: then no call is waiting for an answer.
+   */
+  #keepUnreadBatch() {
+    const last = this.assistant.getHistory?.()?.at(-1);
+    if (!this.#unread || !["assistant", "model"].includes(last?.role)) return;
+    this.assistant.injectMessage("user", interruptedBatchNote(this.#unread.results, this.#unread.pending));
   }
 
   /** Cancels pending requests and prevents the next action, including during tool execution. */
@@ -110,7 +124,7 @@ class TurnProcessor {
         currentResponse = ThoughtExtractor.extract(currentResponse, this.ui);
         const toolCalls = this.parser.extractToolCalls(currentResponse);
         if (toolCalls.length === 0) break;
-        const executionResult = await ToolExecutor.execute(
+        const batch = await ToolExecutor.execute(
           toolCalls,
           this.engine,
           this.ui,
@@ -118,8 +132,10 @@ class TurnProcessor {
           this.parser,
           this.control,
         );
-        if (executionResult.terminate) return;
-        currentResponse = await this.#sendToolResults(this.#buildResultsPayload(executionResult.results));
+        if (batch.terminate) return;
+        this.#unread = { results: batch.results, pending: toolCalls.slice(batch.results.length) };
+        if (batch.interruption) throw batch.interruption;
+        currentResponse = await this.#sendToolResults(this.#buildResultsPayload(batch.results));
       }
     }
     this.control.check();
@@ -136,6 +152,8 @@ class TurnProcessor {
   async #send(message, options = {}) {
     this.control.beforeRequest();
     const response = await this.api.send(message, options);
+    const pending = this.engine.strictPureMode ? [] : this.parser.extractToolCalls(response);
+    this.#unread = pending.length ? { results: [], pending } : null;
     this.control.check();
     return response;
   }
@@ -207,6 +225,8 @@ class TurnProcessor {
     } catch (e) {
       if (e instanceof ModelSafetyError) {
         this.ui.displayError(`Model Error during tool execution: ${e.message}`);
+        // The results may have caused the block: keeping them would block every later message.
+        this.#unread = null;
         return this.#send("Model Error during tool execution. Please rephrase.", { role: "user" });
       }
       throw e;

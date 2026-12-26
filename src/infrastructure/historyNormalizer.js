@@ -18,6 +18,27 @@ export function normalizeRole(role, userNickname, agentNickname) {
 }
 
 /**
+ * Joins consecutive messages of one role, such as a command output and the question about it.
+ * Some models only accept alternating roles and would reject every later request.
+ * @param {Array<{role: string, content: string|Array<object>}>} messages - Wire messages.
+ * @returns {Array<{role: string, content: string|Array<object>}>} Messages with alternating roles.
+ */
+export function joinConsecutiveRoles(messages) {
+  /**
+   * @param {string|Array<object>} content - Wire content.
+   * @returns {Array<object>} The same content as parts.
+   */
+  const parts = (content) => (typeof content === "string" ? [{ type: "text", text: content }] : content);
+  return messages.reduce((joined, { role, content }) => {
+    const previous = joined.at(-1);
+    if (previous?.role !== role) joined.push({ role, content });
+    else if (typeof previous.content === "string" && typeof content === "string") previous.content += `\n\n${content}`;
+    else previous.content = [...parts(previous.content), ...parts(content)];
+    return joined;
+  }, []);
+}
+
+/**
  * Normalizes message content for the API, handling objects, arrays, and thought filtering.
  * @param {string|object|Array} content - The raw content.
  * @param {string} apiRole - The normalized API role.

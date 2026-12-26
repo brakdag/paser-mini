@@ -16,7 +16,8 @@ Only the completed assistant reply and a final newline go to stdout. Information
 thoughts, tool output and errors go to stderr. There are no terminal prompts,
 banners, spinners or renderer escape sequences in stdout. Streaming previews are
 disabled in this mode, so failed or incomplete turns publish no reply. Tool side
-effects already performed are retained. The mode exits with 0 after completion;
+effects already performed are retained. Terminal control sequences are disarmed in stderr, and in
+stdout only when it is a terminal: a redirected reply is not modified. The mode exits with 0 after completion;
 startup failures, turn limits, an output pipe closing early, and interruptions
 exit nonzero. SIGINT and SIGTERM request cleanup and return 130.
 
@@ -83,12 +84,11 @@ one complete reply. Failed attempts clear the preview before retrying.
 Set `"streaming_enabled": false` in configuration if the server needs full JSON
 responses. Adapters with a different transport continue to use complete replies.
 Streaming providers are those extending `OpenAICompatibleAdapter`, except Z.AI: COMPATIBLE, Cerebras,
-Cloudflare, Groq, HuggingFace, NVIDIA, OpenRouter and ZenMux. NVIDIA and OpenRouter
-also accept replies cut by `max_tokens` (finish reason `length`), as they do for
-complete responses. NVIDIA parameters that vary by model, such as reasoning options,
+Cloudflare, Groq, HuggingFace, NVIDIA, OpenRouter and ZenMux. A reply cut by
+`max_tokens` (finish reason `length`) is kept and reported, as in complete responses. NVIDIA parameters that vary by model, such as reasoning options,
 live in `src/infrastructure/nvidia/modelProfiles.js`; unlisted models get the base schema.
 
-SSE text deltas must end with `data: [DONE]`. UTF-8 bytes and SSE lines can be
+SSE text deltas must end with a `stop` or `length` finish reason or with `data: [DONE]`. UTF-8 bytes and SSE lines can be
 split between network chunks. Truncation, error events, unsupported native tool
 calls, and an unaccepted finish reason fail the request without committing a reply.
 Tools are parsed only after the complete response, never from preview fragments.

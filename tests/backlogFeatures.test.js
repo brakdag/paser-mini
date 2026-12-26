@@ -199,7 +199,7 @@ test("F03 fragmented Unicode and schwa are previewed before completion and store
   );
 });
 
-["truncated", "error", "length", "native-tools", "cancel"].forEach((ending) => {
+["truncated", "error", "native-tools", "cancel"].forEach((ending) => {
   test(`F03 ${ending} rolls back history and clears the partial preview`, async () => {
     const previews = [];
     const a = adapter(
@@ -229,7 +229,6 @@ test("F03 fragmented Unicode and schwa are previewed before completion and store
       setImmediate(resolve);
     });
     if (ending === "error") body.destroy(new Error("stream broke"));
-    else if (ending === "length") body.end('data: {"choices":[{"finish_reason":"length"}]}\n\ndata: [DONE]\n\n');
     else if (ending === "native-tools")
       body.end('data: {"choices":[{"delta":{"tool_calls":[{}]}}]}\n\ndata: [DONE]\n\n');
     else {

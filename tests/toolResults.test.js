@@ -9,7 +9,7 @@ import ToolExecutor from "../src/core/toolExecutor.js";
 import TurnProcessor from "../src/core/turnProcessor.js";
 import RepetitionDetector from "../src/core/repetitionDetector.js";
 import TerminalUI from "../src/core/terminalUI.js";
-import { normalizeToolResult, toolResultsContent } from "../src/core/toolResult.js";
+import { interruptedBatchNote, normalizeToolResult, toolResultsContent } from "../src/core/toolResult.js";
 import { normalizeContent } from "../src/infrastructure/historyNormalizer.js";
 
 const image = { type: "image", mimeType: "image/png", data: "YWJj" };
@@ -135,6 +135,51 @@ test("two MCP tools retain block order and remote errors through the real turn a
     ...rich,
     { type: "text", text: '[Tool metadata] {"structuredContent":{"reason":"remote failure"}}' },
   ]);
+});
+
+/**
+ * @param {string} name - Tool name.
+ * @param {unknown} value - Raw tool return.
+ * @param {boolean} [success] - Execution status.
+ * @returns {object} Executed result, as ToolExecutor collects it.
+ */
+const executed = (name, value, success = true) => ({ name, outcome: normalizeToolResult(value, success), success });
+
+test("the note of an interrupted batch keeps each status and the text, and only names media", () => {
+  const note = interruptedBatchNote(
+    [executed("write", undefined), executed("img", [image, "caption"]), executed("read", "ENOENT", false), "ERR: bad"],
+    [{ data: { name: "list" } }, { data: null }],
+  );
+  assert.equal(
+    note,
+    [
+      "[The user interrupted the turn]",
+      "[write] ✓ OK",
+      "[img] ✓ OK",
+      "[image omitted]",
+      "caption",
+      "[read] ✗ ERROR",
+      "ENOENT",
+      "ERR: bad",
+      "Not executed: list, invalid call.",
+    ].join("\n\n"),
+  );
+});
+
+test("the note of an interrupted batch stays small and still shows every tool", () => {
+  const huge = interruptedBatchNote([executed("url", `start${"x".repeat(5_000_000)}end`)], []);
+  assert.ok(huge.length < 21_000, String(huge.length));
+  assert.match(
+    huge,
+    /^\[The user interrupted the turn\]\n\n\[url\] ✓ OK\n\nstartx+\n\[\.\.\. \d+ characters omitted \.\.\.\]\nx+end$/,
+  );
+  const names = Array.from({ length: 40 }, (_, index) => `tool${index}`);
+  const many = interruptedBatchNote(
+    names.map((name) => executed(name, "y".repeat(100_000))),
+    [],
+  );
+  assert.ok(many.length < 25_000, String(many.length));
+  names.forEach((name) => assert.ok(many.includes(`[${name}] ✓ OK`), name));
 });
 
 ["success", "remote error", "exception"].forEach((status) => {

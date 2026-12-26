@@ -4,7 +4,7 @@ import { SystemTools } from "../../tools/systemTools.js";
 import reloadPrompt from "./reloadPrompt.js";
 import { THINKING_LEVELS, thinkingLevel } from "../../shared/thinkingLevels.js";
 
-const THINKING_SCOPE = "Gemini and NVIDIA Nemotron 3.5 Super use it.";
+const THINKING_SCOPE = "Gemini, OpenRouter, Z.AI, GPT-OSS on Groq and NVIDIA Nemotron 3.5 Super use it.";
 
 /**
  * Handles system-level commands such as clearing the terminal,
@@ -48,6 +48,7 @@ class SystemCommands {
 
   /**
    * Toggles or sets the state of bash execution, persisting it to the configuration.
+   * Other arguments change nothing: a typing mistake must not enable shell access.
    * @param {object} chatManager The chat manager instance.
    * @param {object} ui The terminal UI instance.
    * @param {string} args The arguments ('on', 'off', or empty for toggle).
@@ -55,13 +56,12 @@ class SystemCommands {
    */
   static async handleExecute(chatManager, ui, args) {
     const currentStatus = ui.bashEnabled;
-    let targetStatus = !currentStatus; // Default to toggle
-
-    if (args) {
-      const lowerArgs = args.toLowerCase();
-      if (lowerArgs === "on") targetStatus = true;
-      else if (lowerArgs === "off") targetStatus = false;
+    const action = args.toLowerCase();
+    if (!["", "on", "off"].includes(action)) {
+      ui.displayError("Usage: /execute [on|off]");
+      return true;
     }
+    const targetStatus = action ? action === "on" : !currentStatus;
 
     if (targetStatus === currentStatus) {
       ui.displayInfo(`Bash execution is already ${targetStatus ? "ENABLED" : "DISABLED"}.`);

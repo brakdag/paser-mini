@@ -2,13 +2,17 @@ import DEFAULT_MODELS from "../providerDefaults.js";
 import OpenAICompatibleAdapter from "../openAICompatibleAdapter.js";
 import logger from "../../shared/logger.js";
 import { ApiError } from "../../shared/exceptions.js";
+import { thinkingLevel } from "../../shared/thinkingLevels.js";
+
+/**
+ * Output limit of a request, twice the common one: at the default level about half of it goes to
+ * thinking. The context reserve keeps the common value, so that /trunc works as with other providers.
+ */
+const OUTPUT_LIMIT = 8192;
 
 /** Adapter for OpenRouter, which relays models from many upstream providers. */
 export default class OpenRouterAdapter extends OpenAICompatibleAdapter {
   supportsImageParts = true;
-
-  /** Replies cut by max_tokens stay usable, as in complete JSON responses. */
-  finishReasons = ["stop", "length"];
 
   /**
    * @param {object} session - Session dependencies; see OpenAICompatibleAdapter.
@@ -75,8 +79,8 @@ export default class OpenRouterAdapter extends OpenAICompatibleAdapter {
       model: this.currentModel,
       messages: payloadMessages,
       temperature: this.temperature,
-      reasoning: { effort: "medium" },
-      max_tokens: this.getMaxOutputTokens(),
+      reasoning: { effort: thinkingLevel(this.configManager) },
+      max_tokens: this.configManager.get("max_tokens", null) === null ? OUTPUT_LIMIT : this.getMaxOutputTokens(),
     };
   }
 

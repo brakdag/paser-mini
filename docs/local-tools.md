@@ -62,6 +62,12 @@ must be at least 2048/1024 and depth cannot exceed 128. Public tool arguments ar
 unchanged. Persistence supports one writer process per project; configuration
 writers sharing a global file must also be coordinated by the caller.
 
+## Text encoding
+
+`replace`, `sed` and `update` only edit UTF-8 files. They refuse any other encoding
+without changing the file, because rewriting it would lose its accented letters.
+`read` shows such a file as Windows-1252, after a warning, and rejects binary files.
+
 ## Local tool call contract
 
 Tool calls need only an opening marker: `Əread("README.md")`. The closing

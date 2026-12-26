@@ -54,6 +54,37 @@ describe("fileTools", () => {
     await assert.rejects(() => fileTools.replace(filePath, "dup", "x"), /Multiple results/);
   });
 
+  /** @type {Array<[string, (file: string) => Promise<void>]>} */
+  const edits = [
+    ["replace", (file) => fileTools.replace(file, "total: 1", "total: 2")],
+    ["sed", (file) => fileTools.sed(file, "total: \\d", "total: 2")],
+  ];
+  edits.forEach(([name, edit]) => {
+    test(`${name} refuses a file in another encoding instead of damaging its accents`, async () => {
+      const file = path.join(testDir, `latin1_${name}.txt`);
+      const original = Buffer.from("Año del señor\ntotal: 1\n", "latin1");
+      await fs.writeFile(file, original);
+      await assert.rejects(() => edit(rel(`latin1_${name}.txt`)), /not UTF-8 and was not changed/);
+      assert.deepEqual(await fs.readFile(file), original);
+    });
+
+    test(`${name} keeps every other byte of a UTF-8 file, including its BOM`, async () => {
+      const file = path.join(testDir, `utf8_${name}.txt`);
+      await fs.writeFile(file, "\ufeffAño 🦊\r\ntotal: 1\r\n");
+      await edit(rel(`utf8_${name}.txt`));
+      assert.deepEqual(await fs.readFile(file), Buffer.from("\ufeffAño 🦊\r\ntotal: 2\r\n"));
+    });
+  });
+
+  test("read shows text in another encoding with a warning and rejects binary files", async () => {
+    await fs.writeFile(path.join(testDir, "latin1.txt"), Buffer.from("Año del señor\n", "latin1"));
+    const text = await fileTools.read(rel("latin1.txt"));
+    assert.match(text, /^\[warning\] Not UTF-8/);
+    assert.ok(text.endsWith("\nAño del señor\n"));
+    await fs.writeFile(path.join(testDir, "image.png"), Buffer.from("89504e470d0a1a0a0000000d", "hex"));
+    await assert.rejects(() => fileTools.read(rel("image.png")), /Binary file/);
+  });
+
   test("concat appends source file contents and leaves source intact", async () => {
     const filePath = rel("concat_test.txt");
     const sourcePath = rel("concat_source.txt");

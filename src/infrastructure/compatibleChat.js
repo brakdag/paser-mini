@@ -60,10 +60,9 @@ function completeReply(data) {
  * @param {object} payload - Wire payload without the stream flag.
  * @param {object} [options] - Attempt policy.
  * @param {AbortSignal} [options.signal] - Cancels the request.
- * @param {string[]} [options.finishReasons] - Stream finish reasons accepted as a usable reply.
  * @returns {Promise<{text: string, cut: boolean}>} Raw reply, possibly empty, and whether the output limit cut it.
  */
-export async function requestChatText(adapter, payload, { signal, finishReasons } = {}) {
+export async function requestChatText(adapter, payload, { signal } = {}) {
   const streaming =
     adapter.supportsStreaming &&
     adapter.configManager.get("streaming_enabled", true) === true &&
@@ -86,6 +85,6 @@ export async function requestChatText(adapter, payload, { signal, finishReasons 
   const onFinish = (reason) => {
     cut = reason === "length";
   };
-  const text = await readChatStream(response.data, { signal, preview, finishReasons, onFinish });
+  const text = await readChatStream(response.data, { signal, preview, onFinish });
   return { text, cut };
 }

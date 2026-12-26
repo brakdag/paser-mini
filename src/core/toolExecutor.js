@@ -15,62 +15,98 @@ const FOUNTAIN_INJECTION_TYPE = "FOUNTAIN_INJECTION";
 const QR_DISPLAY_TYPE = "QR_DISPLAY";
 
 /**
+ * Reads the local action requested by a successful tool.
+ * @param {object} execution The engine result.
+ * @returns {{type?: string, content?: string}} The action, or an empty object.
+ */
+function localAction(execution) {
+  if (execution.success === false) return {};
+  return (execution.outcome ? execution.outcome.action : execution.result) || {};
+}
+
+/**
  * Handles the execution of tool calls and manages their interaction with the system.
  */
 class ToolExecutor {
   /**
    * Executes a set of tool calls and handles their results.
+   * An interruption by the user is returned with the results obtained so far, so that they are not lost.
    * @param {Array} toolCalls The list of tool calls to execute.
    * @param {object} engine The execution engine.
    * @param {object} ui The UI instance.
    * @param {object} assistant The assistant instance.
    * @param {object} parser The parser instance.
    * @param {import("./turnControl.js").default} [control] The active turn budget.
-   * @returns {Promise<{results: Array, errorCount: number, executionErrorCount: number, terminate: boolean}>} The execution results.
+   * @returns {Promise<{results: Array, errorCount: number, executionErrorCount: number, terminate: boolean, interruption?: Error}>} The execution results.
    */
   static async execute(toolCalls, engine, ui, assistant, parser, control) {
-    const toolResults = [];
-    let errorCount = 0;
-    let executionErrorCount = 0;
-
-    for (let i = 0; i < toolCalls.length; i += 1) {
-      control?.beforeAction();
-      if (ui.inputQueue?.length) throw new UserInterruptException();
-      const call = toolCalls[i];
-      if (call.data) {
-        const executionResult = await engine.executeToolCall(call.data.name, call.data.args);
-        const { response, result, outcome, success, terminate } = executionResult;
-        const action = outcome?.action || (!outcome && result);
-        control?.check();
-        if (terminate) throw new TurnLimitError(String(result));
-        if (success === false) executionErrorCount += 1;
-        control?.recordResult(success !== false);
-
-        if (success !== false && action && action.type === FOUNTAIN_INJECTION_TYPE) {
-          if (toolResults.length) assistant.injectMessage("user", toolResultsContent(toolResults));
-          ui.displayChatMessage("system", action.content);
-          assistant.injectMessage("user", action.content);
-          assistant.injectMessage("user", parser.formatToolResponse("OK", "OK", true));
-          return { results: [], errorCount: 0, executionErrorCount: 0, terminate: true };
+    const batch = { results: [], errorCount: 0, executionErrorCount: 0, terminate: false };
+    try {
+      for (let i = 0; i < toolCalls.length; i += 1) {
+        control?.beforeAction();
+        if (ui.inputQueue?.length) throw new UserInterruptException();
+        const call = toolCalls[i];
+        if (call.data) {
+          const execution = await engine.executeToolCall(call.data.name, call.data.args);
+          const action = localAction(execution);
+          const isScene = action.type === FOUNTAIN_INJECTION_TYPE;
+          if (!isScene) batch.results.push(ToolExecutor.#collect(call.data.name, execution, action, { ui, parser }));
+          control?.check();
+          if (execution.terminate) throw new TurnLimitError(String(execution.result));
+          if (execution.success === false) batch.executionErrorCount += 1;
+          control?.recordResult(execution.success !== false);
+          if (isScene) {
+            ToolExecutor.#injectScene(action.content, batch.results, { ui, assistant, parser });
+            return { results: [], errorCount: 0, executionErrorCount: 0, terminate: true };
+          }
+        } else if (call.error) {
+          batch.errorCount += 1;
+          batch.results.push(`ERR: ${call.error}`);
+          control?.recordResult(false);
         }
-
-        if (success !== false && action && action.type === QR_DISPLAY_TYPE) {
-          ui.displayRawMessage(action.content);
-          toolResults.push({
-            response: parser.formatToolResponse("qr", "QR code displayed successfully on user terminal.", true),
-            result: null,
-            success,
-          });
-        } else {
-          toolResults.push({ name: call.data.name, response, result, outcome, success });
-        }
-      } else if (call.error) {
-        errorCount += 1;
-        toolResults.push(`ERR: ${call.error}`);
-        control?.recordResult(false);
       }
+    } catch (error) {
+      if (!(error instanceof UserInterruptException)) throw error;
+      return { ...batch, interruption: error };
     }
-    return { results: toolResults, errorCount, executionErrorCount, terminate: false };
+    return batch;
+  }
+
+  /**
+   * Builds the result that the model receives, drawing QR codes only in the user's terminal.
+   * @param {string} name The tool name.
+   * @param {object} execution The engine result.
+   * @param {{type?: string, content?: string}} action The local action, if any.
+   * @param {object} session The terminal interface and the parser.
+   * @param {object} session.ui The UI instance.
+   * @param {object} session.parser The parser instance.
+   * @returns {object} The collected result.
+   */
+  static #collect(name, execution, action, { ui, parser }) {
+    const { response, result, outcome, success } = execution;
+    if (action.type !== QR_DISPLAY_TYPE) return { name, response, result, outcome, success };
+    ui.displayRawMessage(action.content);
+    return {
+      response: parser.formatToolResponse("qr", "QR code displayed successfully on user terminal.", true),
+      result: null,
+      success,
+    };
+  }
+
+  /**
+   * Adds a Fountain scene to the conversation, after the results of the tools that preceded it.
+   * @param {string} content The scene.
+   * @param {Array} results The previous results.
+   * @param {object} session The session that receives the scene.
+   * @param {object} session.ui The UI instance.
+   * @param {object} session.assistant The assistant instance.
+   * @param {object} session.parser The parser instance.
+   */
+  static #injectScene(content, results, { ui, assistant, parser }) {
+    if (results.length) assistant.injectMessage("user", toolResultsContent(results));
+    ui.displayChatMessage("system", content);
+    assistant.injectMessage("user", content);
+    assistant.injectMessage("user", parser.formatToolResponse("OK", "OK", true));
   }
 }
 

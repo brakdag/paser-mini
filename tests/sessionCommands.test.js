@@ -156,6 +156,52 @@ test("/help and /config describe actual reset and context behavior", async (t) =
   assert.doesNotMatch(config, /Infinite|Instance Timeout/);
 });
 
+/** @type {Array<[boolean, string]>} */
+const unknownExecuteArguments = [
+  [false, "/execute of"],
+  [false, "/execute on please"],
+  [true, "/execute status"],
+  [true, "/execute constructor"],
+];
+unknownExecuteArguments.forEach(([enabled, command]) => {
+  test(`${command} shows the usage and keeps shell access ${enabled ? "enabled" : "disabled"}`, async (t) => {
+    const h = harness(t);
+    h.manager.ui.setBashEnabled(enabled);
+    const save = t.mock.method(h.manager.configManager, "save");
+    const inject = t.mock.method(h.assistant, "injectMessage");
+
+    assert.equal(await h.manager.commandHandler.handle(command), true);
+
+    assert.match(h.errors.at(-1), /Usage: \/execute \[on\|off\]/);
+    assert.equal(h.manager.ui.bashEnabled, enabled);
+    assert.equal(save.mock.callCount(), 0);
+    assert.equal(inject.mock.callCount(), 0);
+  });
+});
+
+test("/execute sets the requested state, toggles without arguments and saves each change", async (t) => {
+  const h = harness(t);
+  const saves = [];
+  t.mock.method(h.manager.configManager, "save", (key, value) => saves.push([key, value]));
+  /**
+   * @param {string} text - System message.
+   * @returns {string} The same text, without decoration.
+   */
+  h.manager.ui.formatSystemMessage = (text) => text;
+  const steps = ["/execute on", "/execute ON", "/execute", "/execute", "/execute Off"];
+  const states = [];
+  for (let i = 0; i < steps.length; i += 1) {
+    await h.manager.commandHandler.handle(steps[i]);
+    states.push(h.manager.ui.bashEnabled);
+  }
+  assert.deepEqual(states, [true, true, false, true, false]);
+  assert.deepEqual(
+    saves,
+    [true, false, true, false].map((value) => ["execute_enabled", value]),
+  );
+  assert.deepEqual(h.errors, []);
+});
+
 ["/fav +", "/fav+"].forEach((command) => {
   test(`${command} saves the current model temperature`, async (t) => {
     const h = harness(t);

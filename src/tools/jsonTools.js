@@ -1,5 +1,6 @@
 import fs from "fs/promises";
 import PathValidator from "../utils/pathValidator.js";
+import { readEditableText } from "../utils/textFile.js";
 
 /**
  * Provides utilities for manipulating JSON files.
@@ -147,7 +148,7 @@ export default class JsonTools {
    * @returns {Promise<void>} Success is implicit.
    */
   async updateJsonNode(filePath, pathStr, value) {
-    const data = await this.#loadJson(filePath);
+    const data = JSON.parse(await readEditableText(PathValidator.getSafePath(filePath)));
     const parts = this.#parsePath(pathStr);
     const updatedData = this.#setByPathImmutable(data, parts, value);
     const safePath = PathValidator.getSafeMutationPath(filePath);

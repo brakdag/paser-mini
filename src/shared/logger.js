@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import terminalText from "../utils/terminalText.js";
 
 /**
  * Replacer function for JSON.stringify that detects and replaces circular references.
@@ -204,7 +205,8 @@ class Logger {
       hour12: false,
     });
     const nick = this.agentNickname || "agent";
-    const logEntry = `[${time}] <${nick}> * thought: ${msg}\n`;
+    // The log is read in a terminal, where control sequences would act.
+    const logEntry = `[${time}] <${terminalText(nick)}> * thought: ${terminalText(msg)}\n`;
     this.sessionStream.write(logEntry);
   }
 

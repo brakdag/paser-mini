@@ -3,6 +3,7 @@ import ora from "ora";
 import ResponsePreview from "./responsePreview.js";
 import renderer from "./terminalRenderer.js";
 import IRCFormatter from "../utils/ircFormatter.js";
+import terminalText from "../utils/terminalText.js";
 import { TerminalInput } from "./terminalInput.js";
 import sessionLogger from "./sessionLogger.js";
 import IRCFormat from "../formats/ircFormat.js";
@@ -17,7 +18,8 @@ const TOOL_ICON = "🛠️";
 
 /**
  * Manages the terminal user interface, including message display,
- * tool monitoring, and input handling.
+ * tool monitoring, and input handling. Every display method filters its
+ * arguments with terminalText, because they may come from a model or a file.
  */
 class TerminalUI {
   /**
@@ -154,26 +156,26 @@ class TerminalUI {
    */
   displayChatMessage(nickname, text, timestamp = null) {
     this._prepareOutput();
-    const plainText = text.trim();
+    const sender = terminalText(nickname);
+    const plainText = terminalText(text).trim();
     const ts = timestamp || IRCFormatter.getTimestamp();
 
     // 1. Colored format for the terminal (with timestamp)
-    const terminalText = IRCFormatter.formatTerminalMessage(nickname, plainText, this.model.nickname, ts);
-    const renderedText = renderer.formatMarkdown(terminalText);
-    process.stdout.write(`${renderedText}\n`);
+    const line = IRCFormatter.formatTerminalMessage(sender, plainText, this.model.nickname, ts);
+    process.stdout.write(`${renderer.formatMarkdown(line)}\n`);
 
     // 2. Plain format for the log (with timestamp)
-    const logText = this.activePlugin.formatMessage(nickname, plainText, ts);
+    const logText = this.activePlugin.formatMessage(sender, plainText, ts);
     this.writeToLog(logText);
   }
 
   /**
-   * Displays a plain message in the terminal.
+   * Displays a plain message in the terminal, such as the output of a command with its colours.
    * @param {string} text The message to display.
    */
   displayMessage(text) {
     this.preview.clear();
-    process.stdout.write(`${renderer.formatMarkdown(text)}\n`);
+    process.stdout.write(`${renderer.formatMarkdown(terminalText(text, { keepStyles: true }))}\n`);
   }
 
   /**
@@ -182,8 +184,9 @@ class TerminalUI {
    */
   displayRawMessage(text) {
     this._prepareOutput();
-    process.stdout.write(`${text}\n`);
-    this.writeToLog(this.activePlugin.formatSystem(text));
+    const plainText = terminalText(text);
+    process.stdout.write(`${plainText}\n`);
+    this.writeToLog(this.activePlugin.formatSystem(plainText));
   }
 
   /**
@@ -192,7 +195,7 @@ class TerminalUI {
    */
   displayThought(text) {
     this._prepareOutput();
-    process.stdout.write(`${chalk.green.italic(`🗬  ${text}`)}\n`);
+    process.stdout.write(`${chalk.green.italic(`🗬  ${terminalText(text)}`)}\n`);
   }
 
   /**
@@ -201,8 +204,9 @@ class TerminalUI {
    */
   displayInfo(text) {
     this._prepareOutput();
-    process.stdout.write(`${chalk.blue("ℹ ") + chalk.cyan(text)}\n`);
-    this.writeToLog(this.activePlugin.formatSystem(`INFO: ${text}`));
+    const plainText = terminalText(text);
+    process.stdout.write(`${chalk.blue("ℹ ") + chalk.cyan(plainText)}\n`);
+    this.writeToLog(this.activePlugin.formatSystem(`INFO: ${plainText}`));
   }
 
   /**
@@ -211,8 +215,9 @@ class TerminalUI {
    */
   displayError(text) {
     this._prepareOutput();
-    process.stdout.write(`${chalk.red("✖ ") + chalk.red.bold(text)}\n`);
-    this.writeToLog(this.activePlugin.formatSystem(`ERROR: ${text}`));
+    const plainText = terminalText(text);
+    process.stdout.write(`${chalk.red("✖ ") + chalk.red.bold(plainText)}\n`);
+    this.writeToLog(this.activePlugin.formatSystem(`ERROR: ${plainText}`));
   }
 
   /**
@@ -229,7 +234,8 @@ class TerminalUI {
    * @param {Array<[string, string]>} data The key-value pairs to display.
    */
   displayInfoPanel(title, data) {
-    const renderedPanel = renderer.renderInfoPanel(title, data);
+    const rows = data.map(([key, value]) => /** @type {[string, string]} */ ([terminalText(key), terminalText(value)]));
+    const renderedPanel = renderer.renderInfoPanel(terminalText(title), rows);
     this.preview.clear();
     process.stdout.write(renderedPanel);
   }
@@ -240,7 +246,10 @@ class TerminalUI {
    * @param {string[]} items The list of options to display.
    */
   displayMenu(title, items) {
-    const renderedMenu = renderer.renderMenu(title, items);
+    const renderedMenu = renderer.renderMenu(
+      terminalText(title),
+      items.map((item) => terminalText(item)),
+    );
     this.preview.clear();
     process.stdout.write(renderedMenu);
   }
@@ -272,19 +281,15 @@ class TerminalUI {
     const statusColor = success ? chalk.green : chalk.red;
     const ts = IRCFormatter.getTimestamp();
 
-    const actionText = `* ${name} (${detail})`;
+    const nickname = terminalText(this.model.nickname);
+    const actionText = `* ${terminalText(name)} (${terminalText(detail)})`;
 
     // 1. Colored message for the terminal (with timestamp and status)
-    const terminalText = IRCFormatter.formatTerminalAction(
-      this.model.nickname,
-      actionText,
-      statusColor(statusIcon),
-      ts,
-    );
-    process.stdout.write(`${terminalText}\n`);
+    const line = IRCFormatter.formatTerminalAction(nickname, actionText, statusColor(statusIcon), ts);
+    process.stdout.write(`${line}\n`);
 
     // 2. Plain message for the log (with timestamp and status)
-    this.writeToLog(this.activePlugin.formatAction(this.model.nickname, `${actionText} ${statusIcon}`));
+    this.writeToLog(this.activePlugin.formatAction(nickname, `${actionText} ${statusIcon}`));
   }
 
   /**

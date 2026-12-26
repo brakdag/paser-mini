@@ -1,9 +1,20 @@
 import DEFAULT_MODELS from "../providerDefaults.js";
 import OpenAICompatibleAdapter from "../openAICompatibleAdapter.js";
+import { contextSettings } from "../contextBudget.js";
+import { thinkingLevel } from "../../shared/thinkingLevels.js";
 
 const CODING_URL = "https://api.z.ai/api/coding/paas/v4";
 const STANDARD_URL = "https://api.z.ai/api/paas/v4";
 const MAX_TOKENS = 8192;
+const DEFAULT_EFFORT = "low";
+
+/** Effort for each thinking level: since GLM-5.3 only low, high and max are accepted, and thinking cannot stop. */
+const EFFORTS = new Map([
+  ["minimal", "low"],
+  ["low", "low"],
+  ["medium", "high"],
+  ["high", "high"],
+]);
 
 /**
  * Chooses the endpoint: explicit URL, coding plan or standard API.
@@ -56,14 +67,17 @@ export default class ZaiAdapter extends OpenAICompatibleAdapter {
    * @returns {object} Reasoning settings and explicit non-streaming mode.
    */
   getPayloadExtras() {
-    return { thinking: { type: "enabled" }, reasoning_effort: "low", stream: false };
+    // The effort stays low until the user sets a level, instead of using the common default.
+    const configured = this.configManager.get("thinking_level", null) !== null;
+    const effort = configured ? EFFORTS.get(thinkingLevel(this.configManager)) : DEFAULT_EFFORT;
+    return { thinking: { type: "enabled" }, reasoning_effort: effort, stream: false };
   }
 
   /**
-   * @returns {number} Fixed output reserve.
+   * @returns {number} Configured output limit, or the default for Z.AI.
    */
   getMaxOutputTokens() {
-    return MAX_TOKENS;
+    return contextSettings(0, this.configManager.get("max_tokens", MAX_TOKENS), this.getCharsPerToken()).output;
   }
 
   /**
