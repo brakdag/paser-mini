@@ -1,6 +1,7 @@
 import axios from "axios";
 import DEFAULT_MODELS from "../providerDefaults.js";
 import OpenAICompatibleAdapter from "../openAICompatibleAdapter.js";
+import { environmentVariable } from "../../shared/environment.js";
 
 const FALLBACK_MODELS = [
   "@cf/meta/llama-3.1-8b-instruct",
@@ -21,7 +22,7 @@ export default class CloudflareAdapter extends OpenAICompatibleAdapter {
    * @param {string} [session.agentNickname] - The agent's nickname.
    */
   constructor(session) {
-    const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+    const accountId = environmentVariable("CLOUDFLARE_ACCOUNT_ID");
     const accountURL = `https://api.cloudflare.com/client/v4/accounts/${accountId || ""}/ai`;
     super(session, {
       label: "Cloudflare",

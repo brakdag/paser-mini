@@ -1,5 +1,6 @@
 import axios from "axios";
 import { ApiError } from "../../shared/exceptions.js";
+import { environmentVariable } from "../../shared/environment.js";
 import DEFAULT_MODELS from "../providerDefaults.js";
 import { contentBlocks } from "../contentBlocks.js";
 import BaseAdapter from "../baseAdapter.js";
@@ -26,7 +27,7 @@ class CohereAdapter extends BaseAdapter {
    */
   constructor({ ui, configManager, userNickname = "user", agentNickname = "assistant" }) {
     super({ ui, configManager, userNickname, agentNickname });
-    this.apiKey = process.env.COHERE_API_KEY;
+    this.apiKey = environmentVariable("COHERE_API_KEY");
     if (!this.apiKey) this.missingCredentials = ["COHERE_API_KEY"];
     this.history = [];
     this.currentModel = DEFAULT_MODELS.COHERE;

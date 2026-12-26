@@ -2,6 +2,7 @@ import axios from "axios";
 import BaseAdapter from "./baseAdapter.js";
 import { normalizeApiError, readErrorBody, requestChatText } from "./compatibleChat.js";
 import { joinConsecutiveRoles, normalizeContent, normalizeRole } from "./historyNormalizer.js";
+import { environmentVariable } from "../shared/environment.js";
 import { ApiError } from "../shared/exceptions.js";
 import logger from "../shared/logger.js";
 import IRCFormatter from "../utils/ircFormatter.js";
@@ -38,7 +39,7 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
   constructor(session, { label, baseURL, defaultModel, apiKey, apiKeyEnv, headers = {}, fallbackModels = [] }) {
     super(session);
     this.label = label;
-    this.apiKey = apiKeyEnv ? process.env[apiKeyEnv] : apiKey;
+    this.apiKey = apiKeyEnv ? environmentVariable(apiKeyEnv) : apiKey;
     if (apiKeyEnv && !this.apiKey) this.missingCredentials = [apiKeyEnv];
     this.currentModel = defaultModel;
     this.fallbackModels = fallbackModels;

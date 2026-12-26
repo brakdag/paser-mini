@@ -443,6 +443,7 @@ async function pipelineFixture(t) {
       preload,
       new URL("../src/main.js", import.meta.url).pathname,
       "--pipeline",
+      "--trust-project",
       "--no-system-instruction",
       "--message",
       "Summarize",

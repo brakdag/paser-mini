@@ -1,6 +1,7 @@
 import DEFAULT_MODELS from "../providerDefaults.js";
 import OpenAICompatibleAdapter from "../openAICompatibleAdapter.js";
 import { contextSettings } from "../contextBudget.js";
+import { environmentVariable } from "../../shared/environment.js";
 import { thinkingLevel } from "../../shared/thinkingLevels.js";
 
 const CODING_URL = "https://api.z.ai/api/coding/paas/v4";
@@ -22,10 +23,11 @@ const EFFORTS = new Map([
  * @returns {string} API root.
  */
 function resolveBaseURL(configManager) {
-  if (process.env.ZAI_BASE_URL) return process.env.ZAI_BASE_URL.trim();
+  const variable = environmentVariable("ZAI_BASE_URL");
+  if (variable) return variable.trim();
   const configured = configManager?.get?.("zai_base_url");
   if (configured && typeof configured === "string") return configured.trim();
-  const codingPlan = process.env.ZAI_CODING_PLAN || configManager?.get?.("zai_coding_plan");
+  const codingPlan = environmentVariable("ZAI_CODING_PLAN") || configManager?.get?.("zai_coding_plan");
   return [true, "true", "1"].includes(codingPlan) ? CODING_URL : STANDARD_URL;
 }
 

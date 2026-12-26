@@ -50,6 +50,7 @@ export default function parseCliOptions(argv = process.argv) {
     .option("--file-system-instruction <path>", "Path to file for system instruction injection (alias: -fsi)")
     .option("--no-system-instruction", "Pure chat without system instructions, tools or MCP startup (alias: -nsi)")
     .option("--github-mode", "Run in GitHub mode: process issues with #ai-assistance")
+    .option("--trust-project", "Use the project's MCP servers, endpoints, shell access, role and .env in this run")
     .allowExcessArguments();
   program.parse(expandAliases(argv, program));
 

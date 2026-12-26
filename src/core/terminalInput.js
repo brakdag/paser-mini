@@ -11,6 +11,8 @@ export class TerminalInput {
     this.rl = null;
     this.inputQueue = [];
     this.inputResolver = null;
+    /** @type {((answer: string|null) => void)|null} Receives the next line, before commands and the queue. */
+    this.confirmationResolver = null;
     this.commandHandler = null;
     this.closed = false;
   }
@@ -33,11 +35,15 @@ export class TerminalInput {
     });
     this.rl.once("close", () => {
       this.closed = true;
-      const resolve = this.inputResolver;
-      this.inputResolver = null;
-      resolve?.(null);
+      this.#resolvePending();
     });
     this.rl.on("line", async (line) => {
+      if (this.confirmationResolver) {
+        const answer = this.confirmationResolver;
+        this.confirmationResolver = null;
+        answer(line);
+        return;
+      }
       const trimmed = line.trim();
       if (!trimmed) return;
       // Command handlers normalize built-ins; personal shortcuts retain their literal payload.
@@ -135,20 +141,31 @@ export class TerminalInput {
     this.closed = true;
     this.inputQueue.length = 0;
     this.commandHandler = null;
-    const resolve = this.inputResolver;
-    this.inputResolver = null;
-    resolve?.(null);
+    this.#resolvePending();
     this.rl?.close();
   }
 
+  /** Ends every pending read when no more input can arrive. */
+  #resolvePending() {
+    const pending = [this.inputResolver, this.confirmationResolver];
+    this.inputResolver = null;
+    this.confirmationResolver = null;
+    pending.forEach((resolve) => resolve?.(null));
+  }
+
   /**
-   * Requests a yes/no confirmation from the user.
+   * Requests a yes/no confirmation. It waits for a new line, because a message typed earlier is not
+   * an answer, and only an explicit yes accepts: an empty line or a closed input declines.
    * @param {string} message - The confirmation message to display.
-   * @returns {Promise<boolean>} A promise that resolves to true if the user answered 'y', false otherwise.
+   * @returns {Promise<boolean>} Whether the user accepted.
    */
   async getConfirmation(message) {
-    const answer = await this.requestInput(`${message} [y/N] \u276f `);
-    return answer?.toLowerCase() === "y";
+    if (this.closed) return false;
+    process.stdout.write(`${message} [y/N] \u276f `);
+    const answer = await new Promise((resolve) => {
+      this.confirmationResolver = resolve;
+    });
+    return /^\s*y(?:es)?\s*$/i.test(answer ?? "");
   }
 
   /**

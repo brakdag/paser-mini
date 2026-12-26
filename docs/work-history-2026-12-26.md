@@ -1,5 +1,15 @@
 # Historial del TODO archivado — 2026-12-26
 
+**D27 · No confiar en la configuración que trae el proyecto.** Terminada.
+
+- **Pregunta:** antes de usar nada del proyecto, `src/core/projectTrust.js` muestra qué quiere activar y pide permiso: servidores MCP, shell, endpoints, cabeceras web, rol y credenciales del `.env`. La respuesta predeterminada es no.
+- **Por elemento:** cada cosa se aprueba por su contenido exacto y se recuerda en la configuración personal, que el proyecto no puede modificar. Si algo cambia, solo se pregunta por eso. `/execute on`, `/custom` y `/mcp on` cuentan como aprobación.
+- **Enlaces, una vía que no estaba en la propuesta:** un `session.log` o una caché enlazados hacia afuera hacían que abrir `paser-mini` escribiera en cualquier archivo del usuario. Ahora también necesitan aprobación, y el registro no se abre antes de la decisión.
+- **`.env`:** sus variables quedan aparte y no entran al entorno, así que ningún subproceso las hereda. Solo se leen las credenciales conocidas y las que nombra algo aprobado; `NODE_OPTIONS`, nunca.
+- **Sin terminal:** `--pipeline` y `--github-mode` ignoran lo que no está aprobado y lo avisan. La excepción es el endpoint del propio proyecto: ahí se corta con un error. Ignorarlo mandaba la conversación a otro proveedor, algo grave para quien usa un modelo local. `--trust-project` acepta todo en esa corrida.
+- **Pruebas:** 41, y se comprobó que detectan seis protecciones rotas a propósito. También se repitieron los ataques originales y se probó la pregunta en un pseudoterminal.
+- **Sin cubrir:** los comandos que define el `.git/config` del proyecto, que pasaron a D56.
+
 **D28 · Filtrar las secuencias de control antes de escribir en la terminal.** Terminada.
 
 - **Alcance:** ninguno de los diez métodos de `TerminalUI` que escriben filtraba el texto, tampoco el apodo del agente ni el detalle de cada herramienta.

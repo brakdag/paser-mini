@@ -363,7 +363,7 @@ class TerminalUI {
    * @returns {Promise<boolean>} True if confirmed, false otherwise.
    */
   async getConfirmation(message) {
-    return this.input.getConfirmation(message);
+    return this.input.getConfirmation(terminalText(message));
   }
 
   /**

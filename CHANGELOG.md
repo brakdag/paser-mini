@@ -12,6 +12,8 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - `--help` lists the short names `-si`, `-isi`, `-fsi` and `-nsi` as aliases in the option descriptions; they work as before.
 - Gemini: the default thinking level is now `medium` instead of a fixed `high`, which could think up to the output limit even for a simple tool call. `high` made fewer mistakes in a long calculation; use `/think high` for that kind of work.
 - OpenRouter: the default output limit goes from 4096 to 8192 tokens, because thinking takes about half of it. Z.AI now honors `max_tokens`.
+- `--pipeline` and `--github-mode` ignore project settings that are not approved, and stop if the project's own endpoint is one of them. Approve the project once in a terminal, or use the new `--trust-project` option.
+- Only credentials are read from the project's `.env`, and commands no longer inherit them. Set proxies and other variables in the launch environment.
 
 ### Added
 
@@ -31,6 +33,8 @@ Earlier work is recorded in `docs/work-history-*.md`.
 
 ### Security
 
+- Opening a project no longer runs its MCP servers, sends credentials to its endpoint, enables shell access or uses its role and `.env` without asking. Each thing is approved once, and asked again only if it changes.
+- Logs and settings are no longer written through links that lead out of the project.
 - Text from models, tools and files can no longer send control sequences to the terminal, which could write to the clipboard, change the title or erase the screen.
 - `/execute` with an unknown argument, such as a typing mistake, shows its usage instead of enabling shell access.
 

@@ -1,6 +1,7 @@
 import axios from "axios";
 import axiosRetry from "axios-retry";
 import GitTools from "./gitTools.js";
+import { environmentVariable } from "../shared/environment.js";
 
 /**
  * Retries idempotent requests and rate limits, never a write with an unknown outcome.
@@ -54,7 +55,7 @@ export default class GithubTools {
    * @throws {Error} If GITHUB_TOKEN is not configured.
    */
   async #getHeaders() {
-    const token = process.env.GITHUB_TOKEN;
+    const token = environmentVariable("GITHUB_TOKEN");
     if (!token) {
       throw new Error("GITHUB_TOKEN is not configured.");
     }

@@ -85,7 +85,8 @@ class McpCommands {
     ui.displayInfo("--- MCP Servers ---");
     serverNames.forEach((name, i) => {
       const server = config.mcpServers[name];
-      const status = server.enabled === false ? "[OFF]" : "[ON]";
+      let status = mcpManager.isApproved(name, server) ? "[ON]" : "[NOT APPROVED]";
+      if (server.enabled === false) status = "[OFF]";
       const connectionInfo = server.type === "http" ? server.url : `${server.command} ${(server.args || []).join(" ")}`;
       ui.displayMessage(`[${i + 1}] ${status} ${name} (${connectionInfo})`);
     });
@@ -93,7 +94,20 @@ class McpCommands {
   }
 
   /**
+   * Checks whether a server already has the requested state. An enabled server without approval does not.
+   * @param {string} name The server name.
+   * @param {object} config The server configuration.
+   * @param {boolean} desiredState True to enable, false to disable.
+   * @returns {boolean} Whether there is nothing to change.
+   */
+  static isSettled(name, config, desiredState) {
+    const isEnabled = config.enabled !== false;
+    return isEnabled === desiredState && (!desiredState || mcpManager.isApproved(name, config));
+  }
+
+  /**
    * Enables or disables one server by its 1-based index, persists it and reconnects or disconnects it.
+   * Enabling it also approves its current configuration for this project.
    * @param {McpState} state The command state.
    * @param {boolean} desiredState True to enable, false to disable.
    * @param {string[]} args The arguments after the action; the first is the index.
@@ -112,8 +126,7 @@ class McpCommands {
     }
 
     const targetConfig = config.mcpServers[targetServer];
-    const isCurrentlyEnabled = targetConfig.enabled !== false;
-    if (isCurrentlyEnabled === desiredState) {
+    if (McpCommands.isSettled(targetServer, targetConfig, desiredState)) {
       ui.displayInfo(`MCP server '${targetServer}' is already ${desiredState ? "ENABLED" : "DISABLED"}.`);
       return;
     }
@@ -122,6 +135,7 @@ class McpCommands {
     try {
       await McpCommands.writeConfig(state);
       if (desiredState) {
+        mcpManager.trust?.approveServer(targetServer, targetConfig);
         await mcpManager.connectServer(targetServer, targetConfig);
       } else {
         await mcpManager.disconnectServer(targetServer);

@@ -9,12 +9,24 @@ import { randomUUID } from "crypto";
  */
 const GLOBAL_KEYS = new Set(["favorites", "fetch_headers", "unavailable_models", "user_nickname", "agent_nickname"]);
 
+/** What the user approved in each project. It is only read from the user's file: a project could include its own. */
+const APPROVALS_KEY = "approved_projects";
+
 /**
  * Manages the application configuration, providing layered persistence:
  * 1. Global (User home ~/.paser-mini/config.json)
  * 2. Local (Current project ./.paser-mini/config/config.json)
  */
 class ConfigManager {
+  /**
+   * Keys that the user did not approve in each project file, shared by every manager of that file.
+   * @type {Map<string, Set<string>>}
+   */
+  static #ignoredKeys = new Map();
+
+  /** @type {((key: string) => void)|null} Receives each project key saved by a command. */
+  onProjectSave = null;
+
   #fs;
 
   /**
@@ -143,6 +155,46 @@ class ConfigManager {
   }
 
   /**
+   * Stops using these keys of the project until a command sets them again. The file is not changed.
+   * @param {string[]} keys - Keys without approval.
+   */
+  ignoreProjectKeys(keys) {
+    ConfigManager.#ignoredKeys.set(this.localPath, new Set(keys));
+  }
+
+  /**
+   * @param {string} key - Configuration key.
+   * @returns {boolean} Whether the project defines the key and may use it.
+   */
+  #projectHas(key) {
+    return key in this.localConfig && !ConfigManager.#ignoredKeys.get(this.localPath)?.has(key);
+  }
+
+  /**
+   * Reads what the user approved in a project.
+   * @param {string} project - Real path of the project.
+   * @returns {string[]} Identifiers of the approved requests.
+   */
+  approvedRequests(project) {
+    const approved = this.globalConfig[APPROVALS_KEY]?.[project];
+    return Array.isArray(approved) ? approved : [];
+  }
+
+  /**
+   * Replaces what the user approved in a project.
+   * @param {string} project - Real path of the project.
+   * @param {string[]} ids - Identifiers of the approved requests.
+   */
+  saveApprovedRequests(project, ids) {
+    const updated = {
+      ...this.globalConfig,
+      [APPROVALS_KEY]: { ...this.globalConfig[APPROVALS_KEY], [project]: ids },
+    };
+    this._saveConfig(this.globalPath, updated);
+    this.globalConfig = updated;
+  }
+
+  /**
    * Retrieves a configuration value by its key.
    * Global keys are always read from the global layer.
    * Local keys are read from the local layer.
@@ -156,10 +208,10 @@ class ConfigManager {
     if (isGlobal) {
       if (key in this.globalConfig) return this.globalConfig[key];
       // Preserve legacy values until the caller explicitly migrates storage.
-      return key in this.localConfig ? this.localConfig[key] : defaultValue;
+      return this.#projectHas(key) ? this.localConfig[key] : defaultValue;
     }
 
-    if (key in this.localConfig) return this.localConfig[key];
+    if (this.#projectHas(key)) return this.localConfig[key];
     if (key in this.globalConfig) return this.globalConfig[key];
 
     return defaultValue;
@@ -175,6 +227,7 @@ class ConfigManager {
     const isGlobal = GLOBAL_KEYS.has(key);
     const config = isGlobal ? this.globalConfig : this.localConfig;
     config[key] = value;
+    if (!isGlobal) ConfigManager.#ignoredKeys.get(this.localPath)?.delete(key);
   }
 
   /**
@@ -191,8 +244,13 @@ class ConfigManager {
 
     const updated = { ...config, [key]: value };
     this._saveConfig(configPath, updated);
-    if (isGlobal) this.globalConfig = updated;
-    else this.localConfig = updated;
+    if (isGlobal) {
+      this.globalConfig = updated;
+      return;
+    }
+    this.localConfig = updated;
+    ConfigManager.#ignoredKeys.get(this.localPath)?.delete(key);
+    this.onProjectSave?.(key);
   }
 }
 
