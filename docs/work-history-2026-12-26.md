@@ -8,7 +8,7 @@
 - **`.env`:** sus variables quedan aparte y no entran al entorno, así que ningún subproceso las hereda. Solo se leen las credenciales conocidas y las que nombra algo aprobado; `NODE_OPTIONS`, nunca.
 - **Sin terminal:** `--pipeline` y `--github-mode` ignoran lo que no está aprobado y lo avisan. La excepción es el endpoint del propio proyecto: ahí se corta con un error. Ignorarlo mandaba la conversación a otro proveedor, algo grave para quien usa un modelo local. `--trust-project` acepta todo en esa corrida.
 - **Pruebas:** 41, y se comprobó que detectan seis protecciones rotas a propósito. También se repitieron los ataques originales y se probó la pregunta en un pseudoterminal.
-- **Sin cubrir:** los comandos que define el `.git/config` del proyecto, que pasaron a D56.
+- **Sin cubrir:** los comandos que define el `.git` del proyecto, que se corrigieron en D56.
 
 **D28 · Filtrar las secuencias de control antes de escribir en la terminal.** Terminada.
 
@@ -38,6 +38,18 @@
 - **Respuestas cortadas:** se conservan y se avisan en los ocho proveedores que reciben la respuesta por partes. También se acepta una respuesta terminada aunque falte `[DONE]`.
 - **Límite de salida:** solo subió el de OpenRouter, de 4096 a 8192, que aceptan sus 14 modelos gratuitos. En los demás sigue en 4096: [Cerebras descuenta del cupo](https://inference-docs.cerebras.ai/support/rate-limits) el límite completo, y el modelo predeterminado de HuggingFace tiene 8.000 tokens de contexto. El aviso indica dónde cambiar `max_tokens`, que Z.AI antes ignoraba.
 - **`/think`:** ahora vale para OpenRouter, Z.AI y los modelos GPT-OSS de Groq, con los valores que documenta cada uno. Z.AI sigue en `low` hasta que se elija un nivel.
+
+**D56 · No ejecutar los comandos que define el `.git` del proyecto.** Terminada, con más alcance que la propuesta.
+
+- **Alcance real:** la propuesta nombraba `tree` y `diff`. Al probar 19 vías aparecieron 46 combinaciones que ejecutaban algo, también en `patch` y `restore`: filtros, hooks, clones parciales y submódulos. En septiembre [se informó la misma falla en otros agentes](https://labs.cloudsecurityalliance.org/wp-content/uploads/2026/09/CSA_research_note_gitspawn_ai_coding_agent_rce_20260903-csa-styled.pdf).
+- **`git clone` no alcanzaba,** al contrario de lo que decía la propuesta: una carpeta común puede esconder un repositorio, y el clon la copia. Bastaba con abrir `paser-mini` desde ahí.
+- **Cómo se evita:** `src/utils/gitSafety.js` apaga en cada llamada las opciones de nombre fijo. Los filtros y hooks tienen nombre libre, así que primero se busca cuáles define el repositorio y se anulan solo esos. Los de la configuración personal, como Git LFS, siguen funcionando aunque el repositorio los redefina.
+- **Filtros que solo define el repositorio,** como los de `nbstripout` o `git-crypt`: `diff` avisa, `restore` se niega y `patch` usa el archivo tal como está. Para usarlos hay que copiarlos a la configuración global.
+- **Archivos de afuera, que tampoco estaban en la propuesta:** con un índice de git editado a mano, `diff` mostraba archivos ajenos al proyecto, y `restore` de una carpeta los escribía. Ahora se rechaza. También se corrigió `gitDiffAll()` sin ruta, que obedecía a `core.worktree`; la aplicación siempre le pasa una.
+- **Archivos perdidos:** git borra el archivo antes de leer lo que va a escribir. Si ese contenido falta, `restore` ahora se detiene antes.
+- **Pruebas:** cada trampa se dispara primero con git sin protección, para saber que funciona. Se rompieron a propósito 26 protecciones, y las pruebas las detectaron todas. Verificado con git 2.30, 2.47 y 2.55, con 61 usos legítimos y con la aplicación real en un pseudoterminal.
+- **Costo:** cada `diff` tarda unos 27 ms más.
+- **Sin cubrir:** un `.git` que apunta a otro repositorio, que pasó a D57.
 
 **Verificación:** formato, lint y tipos sin errores y la suite completa aprobada. Se repitieron las reproducciones originales y se interrumpió la aplicación real en un pseudoterminal, con un servidor local que simula el modelo.
 

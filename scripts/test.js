@@ -43,6 +43,7 @@ const SLOW_FILES = {
   "systemTools.test.js": 16,
   "evalTools.test.js": 8,
   "evalTools.isolation.test.js": 8,
+  "gitSafety.test.js": 7,
   "typecheck.test.js": 6,
   "evalTools.deadline.test.js": 5,
   "auditBacklog.test.js": 3,

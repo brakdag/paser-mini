@@ -181,13 +181,37 @@ so recursive parent creation does not create directories discarded by `..`.
 Git `diff(path)` and `restore(path)` accept literal paths, including names with
 wildcards; Git pathspec expressions are not expanded. Patches are parsed by Git
 and their source/destination paths are validated before applying any changes.
-Metadata changes and paths outside a project started in a repository subdirectory
-are rejected. Git's own repository bookkeeping remains managed by Git.
+Metadata changes, paths outside a project started in a repository subdirectory and
+an index that names files outside the project are rejected. Git's own repository
+bookkeeping remains managed by Git.
 
 This policy checks filesystem paths before use. It does not provide operating
 system isolation against concurrent path changes or inode aliases such as hard
 links. Application-owned persistence writes its own state directly. Shell commands, debugger commands and code launched by analysis/documentation
 tools still run with the user's permissions.
+
+## Git repository policy
+
+A project can bring its own `.git` folder, for example inside a ZIP file. Its
+configuration and hooks name commands that ordinary Git operations run, so the Git
+tools do not obey them:
+
+| What the repository defines | What the tools do |
+| --- | --- |
+| `core.fsmonitor` and hooks | Never run |
+| External diff and `textconv` programs | Never run, also when they come from your configuration |
+| Filters (`filter.<name>`) | Not run. `diff` warns that some changes may not be real, `restore` refuses because it would write other contents, and `patch` uses the file as it is |
+| Submodules | Compared by commit. Changes inside them that are not committed are not reported |
+| Missing objects of a partial clone | Not downloaded. The operation fails and the files stay as they are |
+| A repository hidden in an ordinary folder, which `git clone` copies | Refused. Git before 2.38 cannot refuse it, but its commands do not run either |
+
+The filters in your global or system configuration, such as those of Git LFS, work as
+usual, even if the repository redefines them. To use a filter that only the repository
+defines, such as those of `nbstripout` or `git-crypt`, copy it to your global
+configuration.
+
+This needs Git 2.26 or later. It covers the tools, not the Git commands that you or
+`execute` run in a shell.
 
 ## Run execution policy
 

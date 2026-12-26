@@ -15,7 +15,7 @@ model names are currently offered by a provider; select an available model using
 | Feature | Required executable or configuration |
 | --- | --- |
 | CLI and installer | Node 26, npm; installer also uses Bash, `readlink -f`, `dirname`, `mkdir`, `ln`, `chmod` |
-| Git tools and test fixtures | `git` |
+| Git tools and test fixtures | `git` 2.26 or later. See the [Git repository policy](local-tools.md#git-repository-policy) |
 | Text search | GNU `grep`; globs are handled in JavaScript |
 | Web search and HTML rendering | `elinks`; search queries contact DuckDuckGo with Brave fallback |
 | PDF text extraction | `pdftotext` (Debian package `poppler-utils`) |

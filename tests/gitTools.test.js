@@ -43,7 +43,7 @@ describe("gitTools", () => {
 
   it("should report no changes for a clean tree", async () => {
     const result = await gitTools.gitDiffAll();
-    assert.strictEqual(result, "No changes found in the repository.");
+    assert.strictEqual(result, "No changes found.");
   });
 
   it("should list tracked files", async () => {
@@ -105,6 +105,19 @@ index 0000000..f7db191
     await git(repoDir, ["restore", "--", "base.txt", "other.txt"]);
   });
 
+  it("should report the operation and the reason, without the options or the help of Git", async (t) => {
+    await assert.rejects(
+      gitTools.restoreFile("missing.txt"),
+      /^Error: Git error \(restore\): error: pathspec '.*missing\.txt' did not match/,
+    );
+    const outside = await fs.mkdtemp(path.join(os.tmpdir(), "paser-no-git-"));
+    t.after(() => fs.rm(outside, { recursive: true, force: true }));
+    await assert.rejects(
+      new GitTools({ cwd: outside }).gitDiffAll(),
+      /^Error: Git error \(diff\): warning: Not a git repository[^\n]*$/,
+    );
+  });
+
   it("should terminate an unresponsive executable when the timeout expires", async () => {
     const scriptPath = path.join(repoDir, "unresponsive-process.mjs");
     await fs.writeFile(scriptPath, "process.stdin.resume();\nsetInterval(() => {}, 1000);\n", "utf8");
@@ -118,6 +131,7 @@ index 0000000..f7db191
     await assert.rejects(
       () => timeoutTools.applyPatch("ignored patch data"),
       (error) => {
+        assert.match(String(error), /Git error \(apply\): no answer in 0\.1 s$/);
         assert.strictEqual(error.code, "ETIMEDOUT");
         assert.strictEqual(error.cause.code, "ETIMEDOUT");
         assert.ok(error.cause.cause);

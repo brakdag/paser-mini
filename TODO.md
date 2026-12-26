@@ -2,7 +2,7 @@
 
 ## Tareas pendientes
 
-Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27, D28, D30, D33, D36 y D37 ya están [corregidas](docs/work-history-2026-12-26.md).
+Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27, D28, D30, D33, D36, D37 y D56 ya están [corregidas](docs/work-history-2026-12-26.md).
 
 **Estado general al revisar:** `npm run check` pasa, con 1.118 pruebas aprobadas y 93,85 % de líneas cubiertas. La base es sólida. Los problemas están en los bordes, donde hay pocas pruebas: lo que se muestra en la terminal, lo que recibe el modelo y lo que se acepta de un proyecto ajeno.
 
@@ -14,17 +14,17 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27, D28, D
 
 ### Seguridad
 
-> El repositorio es público: conviene corregir D29 y D56 antes de subir este archivo.
+> El repositorio es público: conviene corregir D29 antes de subir este archivo.
 
 - [ ] **D29 · Alta · M · Alejar los secretos del agente.**
   - **Problema:** el agente puede leer y escribir `.env`, volcar las API keys a un archivo con `snapshot` y, si `/execute` está activo, verlas con `execute("env")`. Como también tiene `fetch`, una instrucción escondida en una página podría bastar para sacarlas.
   - **Dónde:** `src/utils/pathValidator.js`, `src/tools/systemTools.js` y `src/tools/evalTools.js`.
   - **Propuesta:** rechazar `.env*`, salvo `.env.example`, en las herramientas de archivos, en `grep` y en `run`. Quitar las claves de los proveedores del entorno de los subprocesos. Sumar `.claude` a las carpetas protegidas, porque sus hooks ejecutan comandos, y dejar esa lista en un solo lugar: hoy está copiada en `pathValidator.js`, `evalTools.js` y `loadTools.js`.
 
-- [ ] **D56 · Alta · S · No ejecutar los comandos que define el `.git/config` del proyecto.**
-  - **Problema:** `tree` y `diff` ejecutan `core.fsmonitor`, y `diff` también `diff.external`, sin pasar por `/execute`. `git clone` no copia ese archivo, pero una carpeta bajada como archivo comprimido puede traerlo.
-  - **Dónde:** `#run` en `src/tools/gitTools.js`.
-  - **Propuesta:** anular esas opciones en cada llamada, con `-c core.fsmonitor=false`, `-c core.hooksPath=/dev/null`, `--no-ext-diff` y `--no-textconv`. Revisar además los filtros (`filter.*`), que `diff` y `restore` también aplican (por lectura).
+- [ ] **D57 · Baja · S · `diff` sigue un `.git` que apunta a otro repositorio.**
+  - **Problema:** si el `.git` del proyecto es un archivo o tiene enlaces hacia otro repositorio del usuario, `diff` muestra los archivos de ese repositorio. Quien prepare el proyecto tiene que adivinar la ruta, y el contenido solo llega al modelo.
+  - **Dónde:** `gitDiffAll` en `src/tools/gitTools.js`.
+  - **Propuesta:** aceptar un índice de afuera solo si reconoce al proyecto, como ocurre en los worktrees enlazados y en los submódulos. Probarlo con contenedores, donde cambian las rutas absolutas.
 
 ### Fallas comprobadas
 
@@ -167,7 +167,7 @@ Son funciones nuevas, no fallas. Falta elegir cuáles valen la pena.
 
 Los trabajos completados y sus verificaciones se conservan en:
 
-- [D27, D28, D30, D33, D36 y D37, confianza por proyecto, terminal, `/execute`, codificación, interrupciones y respuestas cortadas — 2026-12-26](docs/work-history-2026-12-26.md).
+- [D27, D28, D30, D33, D36, D37 y D56, confianza por proyecto, repositorios git, terminal, `/execute`, codificación, interrupciones y respuestas cortadas — 2026-12-26](docs/work-history-2026-12-26.md).
 - [D25 y D26, respuestas vacías, llamadas rechazadas y límite de salida — 2026-12-25](docs/work-history-2026-12-25.md).
 - [Correcciones, diagnóstico D01–D24 y versión 4.0.0 — 2026-12-23](docs/work-history-2026-12-23.md).
 - [Comando `/paste` y estabilización de pruebas — 2026-12-20](docs/work-history-2026-12-20.md).
