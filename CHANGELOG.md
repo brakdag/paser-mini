@@ -14,6 +14,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - OpenRouter: the default output limit goes from 4096 to 8192 tokens, because thinking takes about half of it. Z.AI now honors `max_tokens`.
 - `--pipeline` and `--github-mode` ignore project settings that are not approved, and stop if the project's own endpoint is one of them. Approve the project once in a terminal, or use the new `--trust-project` option.
 - Only credentials are read from the project's `.env`, and commands no longer inherit them. Set proxies and other variables in the launch environment.
+- `diff` no longer reports uncommitted changes inside submodules.
 
 ### Added
 
@@ -29,12 +30,16 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - Interrupting a turn no longer loses the results of the tools that already ran: the model receives them with the next message, along with the calls that did not run.
 - `replace`, `sed` and `update` refuse files that are not UTF-8 instead of damaging their accented letters. `read` shows them with a warning.
 - Consecutive messages of one role, such as the output of `!` and the question about it, are joined in the request, because some models reject them.
+- `restore` keeps the file when Git cannot read the contents to restore. Git deletes it before finding out.
+- Git errors give the reason without the help text of the command.
 - NVIDIA, OpenRouter and the other compatible providers report a response cut at the output limit. If the model spent the whole limit thinking, the error explains it and the same request is no longer repeated.
 
 ### Security
 
 - Opening a project no longer runs its MCP servers, sends credentials to its endpoint, enables shell access or uses its role and `.env` without asking. Each thing is approved once, and asked again only if it changes.
 - Logs and settings are no longer written through links that lead out of the project.
+- The Git tools no longer run commands defined by the repository, such as `core.fsmonitor`, hooks, external diff programs and filters. Filters in your own Git configuration still work.
+- `diff` and `restore` no longer read or write files outside the project when a prepared repository points to them.
 - Text from models, tools and files can no longer send control sequences to the terminal, which could write to the clipboard, change the title or erase the screen.
 - `/execute` with an unknown argument, such as a typing mistake, shows its usage instead of enabling shell access.
 

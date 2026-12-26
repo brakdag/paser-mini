@@ -17,6 +17,7 @@ Paser Mini is a terminal agent that runs with your user permissions. Its protect
 
 - **Projects are not trusted by default**: MCP servers, endpoints, shell access, a role or `.env` credentials that come with a project are ignored until you approve them. Links that lead out of the project are not written. See [project trust](docs/operations.md#project-trust).
 - **File tools** are limited to the project root and cannot modify `.git`, `.paser-mini`, `.codex`, `.agents` or `.aws`. See the [path policy](docs/local-tools.md#project-path-policy).
+- **Git tools** do not run the commands that a repository defines, such as hooks and filters, because its `.git` folder can come from anyone. See the [Git repository policy](docs/local-tools.md#git-repository-policy).
 - **`run`** (JavaScript execution) is the only tool isolated by a sandbox: it uses Bubblewrap with no network access, resource limits and a time limit. See the [run execution policy](docs/local-tools.md#run-execution-policy).
 - **Shell access**: `execute`, `eslint` and `inspect` stay disabled until you enable them with `/execute`. They then run with your permissions and outside any sandbox. `!` and `/ssh` are commands you type yourself.
 - **Terminal output**: control sequences in text from models, tools and files are disarmed before they are shown, so they cannot write to the clipboard, change the title or erase the screen. The output of `/ssh` is not filtered.
