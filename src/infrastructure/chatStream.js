@@ -1,15 +1,33 @@
 import { addAbortSignal } from "node:stream";
 
+/** Finish reasons of a usable reply: complete, or cut by the output limit. */
+const USABLE_FINISH_REASONS = new Set(["stop", "length"]);
+const MAX_EVENT_BYTES = 1024 * 1024;
+
 /**
- * Rejects an unusable finish reason and reports an accepted one.
- * @param {string} reason - Finish reason sent by the provider.
- * @param {object} options - Options of readChatStream.
- * @param {string[]} [options.finishReasons] - Finish reasons accepted as a usable reply.
- * @param {(reason: string) => void} [options.onFinish] - Receives the accepted reason.
+ * Interprets the data of one SSE event.
+ * @param {string} value - Joined data fields.
+ * @returns {{fragment: string, reason: string|undefined}} Reply text and finish reason, if any.
+ * @throws {Error} If the provider reports a failure or the reply cannot be used.
  */
-function finish(reason, { finishReasons = ["stop"], onFinish = () => {} }) {
-  if (!finishReasons.includes(reason)) throw new Error(`Incomplete chat stream: ${reason}`);
-  onFinish(reason);
+function parseEvent(value) {
+  if (Buffer.byteLength(value, "utf8") > MAX_EVENT_BYTES) throw new Error("Chat stream event too large");
+  const parsed = JSON.parse(value);
+  if (parsed.error) {
+    // Mid-stream failures arrive after HTTP 200; expose them like an ordinary error response.
+    const status = Number(parsed.error.code) || undefined;
+    throw Object.assign(new Error("Chat stream returned an error"), {
+      response: { status, data: { error: parsed.error } },
+    });
+  }
+  const choice = parsed.choices?.[0];
+  if (choice?.delta?.tool_calls || choice?.delta?.function_call)
+    throw new Error("Native tool streaming is unsupported; use text tools");
+  const reason = choice?.finish_reason;
+  if (reason && !USABLE_FINISH_REASONS.has(reason)) throw new Error(`Incomplete chat stream: ${reason}`);
+  const fragment = choice?.delta?.content;
+  if (fragment != null && typeof fragment !== "string") throw new Error("Invalid chat text fragment");
+  return { fragment: fragment || "", reason };
 }
 
 /**
@@ -18,42 +36,32 @@ function finish(reason, { finishReasons = ["stop"], onFinish = () => {} }) {
  * @param {object} [options] - Observer and cancellation.
  * @param {AbortSignal} [options.signal] - Cancels the response.
  * @param {(text: string) => void} [options.preview] - Transient accumulated text.
- * @param {string[]} [options.finishReasons] - Finish reasons accepted as a usable reply.
  * @param {(reason: string) => void} [options.onFinish] - Receives the finish reason of the reply.
- * @returns {Promise<string>} Complete text after the completion sentinel.
+ * @returns {Promise<string>} Complete text, once the provider marks its end.
  */
 export default async function readChatStream(stream, options = {}) {
-  const { signal, preview = () => {} } = options;
+  const { signal, preview = () => {}, onFinish = () => {} } = options;
   if (signal) addAbortSignal(signal, stream);
   const decoder = new TextDecoder();
   let pending = "";
   let text = "";
   let data = [];
   let done = false;
+  let finished = false;
   /** Consumes one SSE event, including multi-line data fields. */
   const event = () => {
     if (!data.length) return;
     const value = data.join("\n");
     data = [];
-    if (Buffer.byteLength(value, "utf8") > 1024 * 1024) throw new Error("Chat stream event too large");
     if (value === "[DONE]") {
       done = true;
       return;
     }
-    const parsed = JSON.parse(value);
-    if (parsed.error) {
-      // Mid-stream failures arrive after HTTP 200; expose them like an ordinary error response.
-      const status = Number(parsed.error.code) || undefined;
-      throw Object.assign(new Error("Chat stream returned an error"), {
-        response: { status, data: { error: parsed.error } },
-      });
+    const { fragment, reason } = parseEvent(value);
+    if (reason) {
+      finished = true;
+      onFinish(reason);
     }
-    const choice = parsed.choices?.[0];
-    if (choice?.delta?.tool_calls || choice?.delta?.function_call)
-      throw new Error("Native tool streaming is unsupported; use text tools");
-    if (choice?.finish_reason) finish(choice.finish_reason, options);
-    const fragment = choice?.delta?.content;
-    if (fragment != null && typeof fragment !== "string") throw new Error("Invalid chat text fragment");
     if (fragment) {
       text += fragment;
       preview(text);
@@ -72,8 +80,10 @@ export default async function readChatStream(stream, options = {}) {
         else if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
         if (done) return text;
       }
-      if (pending.length + data.join("").length > 1024 * 1024) throw new Error("Chat stream event too large");
+      if (pending.length + data.join("").length > MAX_EVENT_BYTES) throw new Error("Chat stream event too large");
     }
+    // Some servers close after the finish reason without [DONE], or without its final blank line.
+    if (finished) return text;
     throw new Error("Chat stream ended before [DONE]");
   } finally {
     // Async iteration closes the source on early return or failure.

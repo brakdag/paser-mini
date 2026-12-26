@@ -11,10 +11,11 @@ Earlier work is recorded in `docs/work-history-*.md`.
 
 - `--help` lists the short names `-si`, `-isi`, `-fsi` and `-nsi` as aliases in the option descriptions; they work as before.
 - Gemini: the default thinking level is now `medium` instead of a fixed `high`, which could think up to the output limit even for a simple tool call. `high` made fewer mistakes in a long calculation; use `/think high` for that kind of work.
+- OpenRouter: the default output limit goes from 4096 to 8192 tokens, because thinking takes about half of it. Z.AI now honors `max_tokens`.
 
 ### Added
 
-- `/think [minimal|low|medium|high]` shows or sets how much Gemini models and NVIDIA Nemotron 3.5 Super think. The output limit follows the level automatically.
+- `/think [minimal|low|medium|high]` shows or sets how much the model thinks in Gemini, OpenRouter, Z.AI, GPT-OSS on Groq and NVIDIA Nemotron 3.5 Super. In Gemini the output limit follows the level automatically.
 
 ### Fixed
 
@@ -22,7 +23,16 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - An empty model response no longer discards the user message or the tool results. The same message is sent again up to two times; only a confirmed safety block discards it.
 - Gemini: long responses are no longer cut. Thinking counts against the output limit, and the fixed 4096 tokens left almost no room for the answer. A cut response is now reported.
 - NVIDIA Nemotron 3.5 Super has room to think and answer: its output limit goes from 4096 to 32768 tokens.
+- Groq, Cerebras, HuggingFace, ZenMux, Cloudflare and custom endpoints no longer discard a streamed response that was cut at the output limit, or whose stream closes without `[DONE]`.
+- Interrupting a turn no longer loses the results of the tools that already ran: the model receives them with the next message, along with the calls that did not run.
+- `replace`, `sed` and `update` refuse files that are not UTF-8 instead of damaging their accented letters. `read` shows them with a warning.
+- Consecutive messages of one role, such as the output of `!` and the question about it, are joined in the request, because some models reject them.
 - NVIDIA, OpenRouter and the other compatible providers report a response cut at the output limit. If the model spent the whole limit thinking, the error explains it and the same request is no longer repeated.
+
+### Security
+
+- Text from models, tools and files can no longer send control sequences to the terminal, which could write to the clipboard, change the title or erase the screen.
+- `/execute` with an unknown argument, such as a typing mistake, shows its usage instead of enabling shell access.
 
 ## [4.0.0] - 2026-12-23
 

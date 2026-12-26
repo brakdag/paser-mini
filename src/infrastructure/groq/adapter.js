@@ -1,5 +1,9 @@
 import DEFAULT_MODELS from "../providerDefaults.js";
 import OpenAICompatibleAdapter from "../openAICompatibleAdapter.js";
+import { thinkingLevel } from "../../shared/thinkingLevels.js";
+
+/** Models that accept low, medium and high efforts and cannot stop thinking; the others use different values. */
+const GPT_OSS = /^openai\/gpt-oss-\d+b$/;
 
 /** Adapter for the Groq chat-completions API. */
 export default class GroqAdapter extends OpenAICompatibleAdapter {
@@ -18,5 +22,14 @@ export default class GroqAdapter extends OpenAICompatibleAdapter {
       defaultModel: DEFAULT_MODELS.GROQ,
       fallbackModels: ["openai/gpt-oss-20b", "openai/gpt-oss-120b"],
     });
+  }
+
+  /**
+   * @returns {object} Effort of the current model, if it accepts the levels of /think.
+   */
+  getPayloadExtras() {
+    if (!GPT_OSS.test(this.currentModel)) return {};
+    const level = thinkingLevel(this.configManager);
+    return { reasoning_effort: level === "minimal" ? "low" : level };
   }
 }

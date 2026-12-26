@@ -1,7 +1,7 @@
 import axios from "axios";
 import BaseAdapter from "./baseAdapter.js";
 import { normalizeApiError, readErrorBody, requestChatText } from "./compatibleChat.js";
-import { normalizeContent, normalizeRole } from "./historyNormalizer.js";
+import { joinConsecutiveRoles, normalizeContent, normalizeRole } from "./historyNormalizer.js";
 import { ApiError } from "../shared/exceptions.js";
 import logger from "../shared/logger.js";
 import IRCFormatter from "../utils/ircFormatter.js";
@@ -19,9 +19,6 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
   systemInstructionInHistory = true;
 
   supportsStreaming = true;
-
-  /** @type {string[]|undefined} Stream finish reasons accepted as a usable reply. */
-  finishReasons;
 
   /**
    * @param {object} session - Session dependencies accepted by BaseAdapter.
@@ -90,6 +87,7 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
     this.injectMessage(role, message);
     this._enforceContextLimit();
     const payload = this._buildPayload();
+    payload.messages = joinConsecutiveRoles(payload.messages);
     this._validateContextPayload(payload);
     this.lastPayload = payload;
     await this._applyRateLimit(signal);
@@ -119,7 +117,7 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
    */
   async #attempt(payload, signal) {
     try {
-      const reply = await requestChatText(this, payload, { signal, finishReasons: this.finishReasons });
+      const reply = await requestChatText(this, payload, { signal });
       const text = this.normalizeResponseText(reply.text);
       if (reply.cut) this.#reportCut(text, payload.max_tokens);
       if (!text) throw new Error(`Empty response from ${this.label}`);
@@ -141,7 +139,7 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
    */
   #reportCut(text, limit) {
     const cause = `${this.label} reached the output limit of ${limit} tokens`;
-    const advice = "Lower /think if the model uses it, or raise max_tokens.";
+    const advice = "Lower /think if the model uses it, or raise max_tokens in .paser-mini/config/config.json.";
     if (!text) throw new ApiError(`${cause} before answering, probably while thinking. ${advice}`);
     this.ui?.displayError?.(`${cause} and the response is cut. ${advice}`);
   }

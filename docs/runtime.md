@@ -207,6 +207,9 @@ Queued input or explicit turn cancellation prevents the next tool or model
 exchange. `/models` also cancels active provider transports and their waits.
 Each model request has the separate [transport deadline](#request-retries-and-deadlines);
 `run` has its own [OS termination policy](local-tools.md#run-execution-policy). Completed tool effects are not rolled
-back when a turn stops. Programmatic callers can explicitly opt into finite limits
+back when a turn stops. If the user interrupts before the model receives the results of its
+tools, the history keeps a note with what each one returned and the calls that did not run.
+The note holds about 20,000 characters: longer results are shortened and media is only named.
+Programmatic callers can explicitly opt into finite limits
 using positive integers as the final `TurnProcessor` constructor argument;
 `Infinity` disables each limit. Normal CLI sessions do not enable these limits.

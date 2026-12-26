@@ -169,11 +169,23 @@ think until 96% of the limit even to choose a simple tool call. A configured
 unless `max_tokens` is set. A response cut at the limit is kept and reported with
 the tokens used for thinking.
 
-NVIDIA Nemotron 3.5 Super also follows `thinking_level`, through `reasoning_effort`:
-`none` for `minimal`, `low` for `low` and `high` for `medium` and `high`. Its output
-limit is 32768 tokens, thoughts included, unless `max_tokens` is set. Every provider
-that uses the chat-completions protocol reports a response cut at the limit. If
-nothing was left for the answer, the error says so and the request is not repeated.
+Other models follow `thinking_level` with the efforts they accept:
+
+| Models | `minimal` | `low` | `medium` | `high` | Output limit |
+| --- | --- | --- | --- | --- | --- |
+| NVIDIA Nemotron 3.5 Super | `none` | `low` | `high` | `high` | 32768 |
+| OpenRouter | `minimal` | `low` | `medium` | `high` | 8192 |
+| GPT-OSS on Groq | `low` | `low` | `medium` | `high` | 4096 |
+| Z.AI | `low` | `low` | `high` | `high` | 8192 |
+
+Z.AI stays at `low` until a level is set. The limits include thoughts, and `max_tokens`
+replaces them; OpenRouter keeps the 4096 context reserve, like Gemini. The other
+compatible providers request 4096 tokens: some of them count the whole limit against the
+quota, and some models have only 8000 tokens of context.
+
+Every provider that uses the chat-completions protocol keeps a response cut at the limit
+and reports it. If nothing was left for the answer, the error says so and the request is
+not repeated.
 
 `0` disables the local budget; the UI says so without a percentage against an
 invented model capacity. With a limit enabled, the UI includes the output and
@@ -222,7 +234,9 @@ first accepted write open it, and await `shutdownStreams()` when done.
 
 Providers using the OpenAI chat-completions protocol extend
 `openAICompatibleAdapter.js`, which owns transport, retries and history; each
-subclass declares its connection and overrides only its differences. Gemini and
+subclass declares its connection and overrides only its differences. Consecutive
+messages of one role stay separate in the history and are joined in the request,
+because some models only accept alternating roles. Gemini and
 Cohere have their own protocols and mapping. Local default model choices live in
 `providerDefaults.js` and are shared by the factory and adapters. They are local
 fallbacks, not a check that those models remain remotely available.

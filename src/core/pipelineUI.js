@@ -1,4 +1,5 @@
 import TerminalUI from "./terminalUI.js";
+import terminalText from "../utils/terminalText.js";
 
 /** One-turn UI: only the final assistant reply is published to stdout. */
 export default class PipelineUI extends TerminalUI {
@@ -32,7 +33,7 @@ export default class PipelineUI extends TerminalUI {
 
   /** @param {string} text - Diagnostic. */
   displayInfo(text) {
-    this.diagnostic.write(`${text}\n`);
+    this.diagnostic.write(`${terminalText(text)}\n`);
   }
 
   /** @param {string} text - Diagnostic. */
@@ -59,11 +60,16 @@ export default class PipelineUI extends TerminalUI {
   /** @param {string} _text - Partial response omitted from pipeline output. */
   previewResponse(_text) {}
 
-  /** Writes the completed reply and waits for write errors, including EPIPE. */
+  /**
+   * Writes the completed reply and waits for write errors, including EPIPE.
+   * A redirected reply is kept intact; only the one shown in a terminal is filtered.
+   */
   async publish() {
     if (this.outputError) throw this.outputError;
+    const shown = "isTTY" in this.output && this.output.isTTY;
+    const reply = shown ? terminalText(this.response) : this.response;
     await new Promise((resolve, reject) => {
-      this.output.write(`${this.response}\n`, (error) => (error ? reject(error) : resolve()));
+      this.output.write(`${reply}\n`, (error) => (error ? reject(error) : resolve()));
     });
     if (this.outputError) throw this.outputError;
   }

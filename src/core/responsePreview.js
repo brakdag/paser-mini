@@ -1,4 +1,5 @@
 import stringWidth from "string-width";
+import terminalText from "../utils/terminalText.js";
 
 const DEFAULT_COLUMNS = 80;
 const DEFAULT_ROWS = 24;
@@ -14,13 +15,9 @@ const graphemes = (text) => Array.from(segmenter.segment(text), ({ segment }) =>
 
 /**
  * @param {string} text - Untrusted model text.
- * @returns {string} Text without terminal control characters other than newlines.
+ * @returns {string} Printable text with tabs as spaces, whose width can be measured.
  */
-const sanitize = (text) =>
-  text
-    .replace(/\r\n?/g, "\n")
-    .replace(/\t/g, "  ")
-    .replace(/(?!\n)\p{Cc}/gu, " ");
+const sanitize = (text) => terminalText(text).replace(/\t/g, "  ");
 
 /**
  * Append-only transient view of a growing response. Written text never moves:

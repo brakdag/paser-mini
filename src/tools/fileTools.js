@@ -1,6 +1,7 @@
 import fs from "fs/promises";
 import path from "path";
 import PathValidator from "../utils/pathValidator.js";
+import { decodeForReading, readEditableText } from "../utils/textFile.js";
 
 const FILE_SIZE_LIMIT = 100 * 1024;
 
@@ -47,7 +48,7 @@ class FileTools {
     if (stats.size > FILE_SIZE_LIMIT) {
       throw new Error("File too large");
     }
-    return fs.readFile(safePath, "utf8");
+    return decodeForReading(await fs.readFile(safePath));
   }
 
   /**
@@ -215,7 +216,7 @@ class FileTools {
    */
   async replace(filePath, searchText, replaceText) {
     const safePath = this.#paths.getSafeMutationPath(filePath);
-    const content = await fs.readFile(safePath, "utf8");
+    const content = await readEditableText(safePath);
     const newContent = this.#performReplace(content, searchText, replaceText);
     await fs.writeFile(safePath, newContent, "utf8");
   }
@@ -253,7 +254,7 @@ class FileTools {
    */
   async sed(filePath, pattern, replacement = "", flags = "g") {
     const safePath = this.#paths.getSafeMutationPath(filePath);
-    const content = await fs.readFile(safePath, "utf8");
+    const content = await readEditableText(safePath);
     const regex = new RegExp(pattern, flags);
     const newContent = content.replace(regex, replacement);
     if (newContent === content) {

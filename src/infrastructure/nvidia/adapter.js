@@ -9,9 +9,6 @@ import { thinkingLevel } from "../../shared/thinkingLevels.js";
  * Differences between models belong in modelProfiles.js, not in separate adapters.
  */
 export default class NvidiaAdapter extends OpenAICompatibleAdapter {
-  /** Replies cut by max_tokens stay usable, as in complete JSON responses. */
-  finishReasons = ["stop", "length"];
-
   /**
    * @param {object} session - Session dependencies; see OpenAICompatibleAdapter.
    * @param {object} session.ui - The UI interface.

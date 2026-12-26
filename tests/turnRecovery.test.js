@@ -186,8 +186,11 @@ const invalidResponses = [
 
     await assert.rejects(h.processor.process("Current question"), (error) => error === interruption);
 
-    assert.deepEqual(h.adapter.getHistory().slice(0, before.length), before);
-    assert.equal(h.adapter.getHistory().length, before.length + (afterTools ? 2 : 0));
+    const history = h.adapter.getHistory();
+    assert.deepEqual(history.slice(0, before.length), before);
+    // The cancelled request carried the tool results, so they stay for the next message.
+    assert.equal(history.length, before.length + (afterTools ? 3 : 0));
+    if (afterTools) assert.equal(history.at(-1).parts[0].text, "[The user interrupted the turn]\n\nTool result");
     assert.equal(h.transport.mock.callCount(), afterTools ? 2 : 1);
     assert.deepEqual(h.errors, []);
     assert.deepEqual(h.messages, []);
@@ -214,6 +217,89 @@ const invalidResponses = [
       assert.equal(h.errors.length, 1);
       assert.deepEqual(h.messages, []);
     },
+  );
+});
+
+test("an interruption between tools tells the model what ran and what did not", async (t) => {
+  const h = harness(t, async () => reply('Əwrite("a.txt", "1") Əread("b.txt") Əread()'));
+  t.mock.method(h.processor.engine, "executeToolCall", async (name) => {
+    h.calls.push(name);
+    h.processor.cancelPendingTurn();
+    return { response: "[a.txt] ✓ written", result: null };
+  });
+
+  await assert.rejects(h.processor.process("Current question"), UserInterruptException);
+
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.transport.mock.callCount(), 1);
+  const last = h.adapter.getHistory().at(-1);
+  assert.equal(last.role, "user");
+  assert.equal(
+    last.parts[0].text,
+    "[The user interrupted the turn]\n\n[a.txt] ✓ written\n\nNot executed: read, invalid call.",
+  );
+});
+
+/** @type {Array<[string, string, string]>} */
+const interruptedReplies = [
+  ["with tool calls says that none ran", TOOL_CALL, "[The user interrupted the turn]\n\nNot executed: read."],
+  ["without tool calls adds nothing", "Plain answer", "Plain answer"],
+];
+interruptedReplies.forEach(([label, text, expected]) => {
+  test(`an interruption right after a reply ${label}`, async (t) => {
+    const h = harness(t, async () => {
+      // A message queued while the model answers does not cancel its request.
+      h.processor.control.cancelled = true;
+      return reply(text);
+    });
+    await assert.rejects(h.processor.process("Current question"), UserInterruptException);
+    assert.equal(h.calls.length, 0);
+    assert.equal(h.adapter.getHistory().at(-1).parts[0].text, expected);
+  });
+});
+
+test("results behind a safety block are not kept when its recovery is interrupted", async (t) => {
+  const steps = [
+    async () => reply(TOOL_CALL),
+    async () => ({ data: { candidates: [{ finishReason: "SAFETY" }] } }),
+    async () => {
+      throw new UserInterruptException();
+    },
+  ];
+  const h = harness(t, async () => steps.shift()());
+  await assert.rejects(h.processor.process("Current question"), UserInterruptException);
+  assert.equal(h.adapter.getHistory().at(-1).parts[0].text, TOOL_CALL);
+});
+
+test("the reset tool leaves an empty history, although it also stops the turn", async (t) => {
+  const h = harness(t, async () => reply('Əread("a.txt") Əreset("Summary") Əread("b.txt")'));
+  t.mock.method(h.processor.engine, "executeToolCall", async (name) => {
+    if (name === "reset") {
+      h.adapter.hardReset();
+      h.processor.cancelPendingTurn();
+    }
+    return { response: "Tool result", result: null };
+  });
+  await assert.rejects(h.processor.process("Current question"), UserInterruptException);
+  assert.deepEqual(h.adapter.getHistory(), []);
+});
+
+test("a turn after an interruption starts without results left from it", async (t) => {
+  const answers = [TOOL_CALL, "Answer"];
+  const h = harness(t, async () => reply(answers.shift()));
+  t.mock.method(h.processor.engine, "executeToolCall", async () => {
+    h.processor.cancelPendingTurn();
+    return { response: "Tool result", result: null };
+  });
+  await assert.rejects(h.processor.process("First"), UserInterruptException);
+  const { length } = h.adapter.getHistory();
+  await h.processor.process("Second");
+  assert.deepEqual(
+    h.adapter
+      .getHistory()
+      .slice(length)
+      .map(({ parts }) => parts[0].text),
+    ["Second", "Answer"],
   );
 });
 
