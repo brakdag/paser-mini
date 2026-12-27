@@ -110,3 +110,12 @@
 - **En pantalla** se ve qué renglones lee: `read (main.js:20-40) ✓`.
 - **Pruebas:** se rompieron a propósito 15 protecciones, y las pruebas las detectaron todas. Una sigue las indicaciones hasta el final y comprueba que el archivo se reconstruye igual.
 - **Sin cubrir:** un renglón de más de 30.000 caracteres se corta, y el resto solo se encuentra con `grep`.
+
+**D38 · Gemini: respetar la espera que pide y decir por qué no respondió.** Terminada, con un cambio respecto de la propuesta.
+
+- **Espera:** el tiempo que Gemini pide en el cuerpo de un 429 es ahora el mínimo, igual que `Retry-After`.
+- **El cambio, los cupos diarios:** la propuesta advertía que esa espera a veces engaña. En [un caso real del foro](https://discuss.ai.google.dev/t/429-errors-despite-waiting-after-retrydelay/96899), con el cupo del día agotado, sugería esperar un segundo. Respetarla sin más habría sumado minutos de espera inútil, sobre todo en el plan gratuito. Ahora el pedido falla enseguida, dice cuándo se renueva el cupo y sugiere `/models`.
+- **Bloqueos:** el error dice el motivo, por ejemplo `PROHIBITED_CONTENT` o `RECITATION`, y el mismo mensaje no se reenvía. Si la respuesta se cortó con texto, se conserva y se avisa.
+- **Respuestas vacías por otra causa:** se reenvían hasta dos veces, como antes, y también muestran el motivo.
+- **Pruebas:** con la forma exacta de los errores que documenta Google. Se rompieron a propósito 10 protecciones, y las pruebas las detectaron todas.
+- **Sin cubrir:** no se probó contra Gemini, porque hace falta agotar un cupo con la clave de la persona.

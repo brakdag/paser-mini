@@ -73,8 +73,18 @@ function networkError() {
   return Object.assign(new Error("Connection reset"), { code: "ECONNRESET" });
 }
 
+/**
+ * @type {Array<[
+ *   string,
+ *   {promptFeedback?: {blockReason: string}, candidates?: Array<{finishReason?: string, content?: object}>},
+ *   typeof ModelSafetyError | typeof ModelEmptyResponseError
+ * ]>}
+ */
 const invalidResponses = [
   ["safety", { candidates: [{ finishReason: "SAFETY" }] }, ModelSafetyError],
+  ["a blocked message", { promptFeedback: { blockReason: "PROHIBITED_CONTENT" } }, ModelSafetyError],
+  ["recitation", { candidates: [{ finishReason: "RECITATION" }] }, ModelSafetyError],
+  ["an unknown reason", { candidates: [{ finishReason: "OTHER" }] }, ModelEmptyResponseError],
   ["missing candidates", { candidates: [] }, ModelEmptyResponseError],
   ["missing parts", { candidates: [{ content: { parts: [] } }] }, ModelEmptyResponseError],
   ["blank text", { candidates: [{ content: { parts: [{ text: " " }] } }] }, ModelEmptyResponseError],
@@ -127,6 +137,8 @@ const invalidResponses = [
       assert.equal(h.transport.mock.callCount(), afterTools ? 3 : 2);
       assert.equal(h.errors.length, 1);
       assert.match(h.errors[0], /Model Error/);
+      const reason = data.promptFeedback?.blockReason ?? data.candidates[0]?.finishReason;
+      if (reason) assert.ok(h.errors[0].includes(`(${reason})`), h.errors[0]);
       assert.deepEqual(h.messages, [{ nick: "agent", message: "Recovered answer" }]);
       assert.equal(h.calls.length, afterTools ? 1 : 0);
       assert.equal(h.pop.mock.callCount(), 0);
@@ -661,6 +673,15 @@ test("a rejected call in another syntax resends the message", async (t) => {
     assert.match(shown.mock.calls[0].arguments[0], message);
     assert.equal(silent.mock.callCount(), 0);
   });
+});
+
+test("a response stopped for its content is kept if it has text, and the user learns why", async (t) => {
+  const h = harness(t, async () => ({
+    data: { candidates: [{ content: { parts: [{ text: "Once upon a" }] }, finishReason: "RECITATION" }] },
+  }));
+  await h.processor.process("Tell me a story");
+  assert.deepEqual(h.errors, ["Gemini stopped in the middle of the response (RECITATION)."]);
+  assert.deepEqual(h.messages, [{ nick: "agent", message: "Once upon a" }]);
 });
 
 test("a response cut at the output limit is kept and reported", async (t) => {

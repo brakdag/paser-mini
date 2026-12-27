@@ -64,6 +64,8 @@ class RetryHandler {
     if (["AbortError", "TimeoutError", "UserInterruptException"].includes(error.name) || error.code === "ERR_CANCELED")
       return false;
 
+    if (error.canRetry === false) return false;
+
     // Check HTTP status codes (500, 429, 503, etc.) in the wrapped object
     const httpStatus = error.response?.status;
     if (httpStatus) return [429, 500, 502, 503, 504].includes(httpStatus);
@@ -90,11 +92,19 @@ class RetryHandler {
   }
 
   /**
+   * @param {object} error - Provider error.
+   * @returns {number} Wait in milliseconds that the provider asks for, in a header or in its own format.
+   */
+  _serverDelay(error) {
+    return Math.max(this._headerDelay(error), error.retryDelayMs ?? 0);
+  }
+
+  /**
    * Reads Retry-After as delta seconds or an HTTP date, without shortening it.
    * @param {object} error - Provider error retaining its response headers.
    * @returns {number} Server delay in milliseconds; zero for an invalid header.
    */
-  _serverDelay(error) {
+  _headerDelay(error) {
     const headers = error.response?.headers;
     const value = headers?.get?.("retry-after") ?? headers?.["retry-after"] ?? headers?.["Retry-After"];
     if (typeof value !== "string" && typeof value !== "number") return 0;

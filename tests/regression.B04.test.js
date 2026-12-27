@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import ChatManager from "../src/core/chatManager.js";
 import GeminiAdapter from "../src/infrastructure/gemini/adapter.js";
 
-test("B04 an API error in the initial message keeps the session available", async () => {
+/**
+ * Runs a session whose first request fails, and whose second one works.
+ * @param {object} response - HTTP response of the failure.
+ * @returns {Promise<{requests: number, errors: string[], messages: string[]}>} What the user saw.
+ */
+async function runAfterFailure(response) {
   const errors = [];
   const messages = [];
   const inputs = ["next", null];
@@ -44,7 +49,7 @@ test("B04 an API error in the initial message keeps the session available", asyn
   /** @returns {Promise<object>} One API failure, then a normal reply. */
   assistant.client.post = async () => {
     requests += 1;
-    if (requests === 1) throw Object.assign(new Error("bad model"), { response: { status: 400 } });
+    if (requests === 1) throw Object.assign(new Error("bad model"), { response });
     return { data: { candidates: [{ content: { parts: [{ text: "recovered" }] } }] } };
   };
   const manager = new ChatManager({
@@ -57,7 +62,26 @@ test("B04 an API error in the initial message keeps the session available", asyn
     model: { nickname: "bot", name: "fixture", temperature: 0.7 },
   });
   await manager.run("initial");
+  return { requests, errors, messages };
+}
+
+test("B04 an API error in the initial message keeps the session available", async () => {
+  const { requests, errors, messages } = await runAfterFailure({ status: 400 });
   assert.equal(requests, 2);
-  assert.match(errors[0], /AI connection error \(400\): bad model/);
+  assert.deepEqual(errors, [
+    "AI connection error (400): bad model. The session remains active; please try again in a moment.",
+  ]);
+  assert.ok(messages.includes("recovered"));
+});
+
+test("the user is not told to try again when the daily quota is used up", async () => {
+  const violations = [{ quotaId: "GenerateRequestsPerDayPerProjectPerModel-FreeTier" }];
+  const details = [{ "@type": "type.googleapis.com/google.rpc.QuotaFailure", violations }];
+  const { errors, messages } = await runAfterFailure({ status: 429, data: { error: { message: "Quota", details } } });
+  assert.deepEqual(errors, [
+    "AI connection error (429): The daily quota of this model is used up. It resets at midnight Pacific time. " +
+      "Use /models to choose another model. The session remains active.",
+  ]);
+  // Another model can answer at once.
   assert.ok(messages.includes("recovered"));
 });

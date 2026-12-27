@@ -350,13 +350,6 @@
       "message": "Property 'response' does not exist on type 'unknown'.",
       "source": "response",
       "count": 1
-    },
-    {
-      "file": "tests/turnRecovery.test.js",
-      "code": 2359,
-      "message": "The right-hand side of an 'instanceof' expression must be either of type 'any', a class, function, or other type assignable to the 'Function' interface type, or an object type with a 'Symbol.hasInstance' method.",
-      "source": "ErrorType",
-      "count": 1
     }
   ]
 }

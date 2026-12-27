@@ -2,11 +2,11 @@
 
 ## Tareas pendientes
 
-Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, D33, D36, D37, D54, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md), igual que [D32, D34, D35, D40, D42, D55, D59 y D60](docs/work-history-2026-12-27.md).
+Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, D33, D36, D37, D54, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md), igual que [D32, D34, D35, D38, D40, D42, D55, D59 y D60](docs/work-history-2026-12-27.md).
 
-**Estado al 2026-12-27:** 1.389 pruebas aprobadas y 96,03 % de líneas cubiertas. En seguridad solo queda D57, de prioridad baja.
+**Estado al 2026-12-27:** 1.407 pruebas aprobadas y 96,04 % de líneas cubiertas. En seguridad solo queda D57, de prioridad baja.
 
-**Para retomar:** no quedan tareas de prioridad alta. Conviene seguir con D38 y D39, que son chicas. D61 espera una decisión. Los modelos predeterminados existen, pero todavía no se probaron con un pedido real, porque para eso hay que usar las claves de la persona (D62).
+**Para retomar:** no quedan tareas de prioridad alta. Conviene seguir con D39, que es chica. D61 espera una decisión. Los modelos predeterminados existen, pero todavía no se probaron con un pedido real, porque para eso hay que usar las claves de la persona (D62).
 
 **Al terminar una tarea:** sale de este archivo y pasa al historial del día, `docs/work-history-AAAA-MM-DD.md`, y el cambio se anota en `CHANGELOG.md`. Cómo correr las pruebas y los controles está en `docs/development.md`.
 
@@ -24,11 +24,6 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
   - **Propuesta:** aceptar un índice de afuera solo si reconoce al proyecto, como ocurre en los worktrees enlazados y en los submódulos. Probarlo con contenedores, donde cambian las rutas absolutas.
 
 ### Fallas comprobadas
-
-- [ ] **D38 · Media · S · Gemini: respetar la espera que pide y decir por qué no respondió.**
-  - **Problema:** ante un 429, Gemini puede indicar la espera en el cuerpo (`RetryInfo.retryDelay`, [ejemplos en su foro](https://discuss.ai.google.dev/t/429-errors-despite-waiting-after-retrydelay/96899)), pero solo se lee la cabecera `Retry-After`. Con 41 s pedidos, los reintentos esperaron 2, 4, 8 y 16 s y el turno falló. Además, `PROHIBITED_CONTENT` y `RECITATION` se informan como respuesta vacía, sin el motivo, y el mismo mensaje se reenvía dos veces.
-  - **Dónde:** `_serverDelay` en `src/utils/retryHandler.js` y `_processApiResponse` en `src/infrastructure/gemini/adapter.js`.
-  - **Propuesta:** tomar `retryDelay` como espera mínima, igual que `Retry-After`; no alcanza como único dato, porque con los cupos diarios a veces es engañoso. Incluir `finishReason` o `blockReason` en el error, y no reenviar un mensaje que el proveedor bloqueó.
 
 - [ ] **D39 · Media · S · Poner límites donde no hay nadie para interrumpir.**
   - **Problema:** en `--pipeline` y `--github-mode` un modelo puede repetir la misma llamada y gastar sin freno: hizo 400 pedidos iguales hasta que la prueba lo cortó. `TurnControl` admite límites, pero nada en `src/` los usa. Además, en `--github-mode` la herramienta `reset` borra la conversación y después falla, así que el modelo pierde la issue.
@@ -135,7 +130,7 @@ Son funciones nuevas, no fallas. Falta elegir cuáles valen la pena.
 
 Los trabajos completados y sus verificaciones se conservan en:
 
-- [D32, D34, D35, D40, D42, D55, D59 y D60, búsquedas con `grep` y `glob`, pegado de texto, mensajes durante una respuesta, comandos que no se detenían, tope para los resultados, lectura por líneas, resultados que se perdían al fallar el proveedor, control de los modelos predeterminados y memoria de `url` — 2026-12-27](docs/work-history-2026-12-27.md).
+- [D32, D34, D35, D38, D40, D42, D55, D59 y D60, búsquedas con `grep` y `glob`, pegado de texto, mensajes durante una respuesta, comandos que no se detenían, esperas y bloqueos de Gemini, tope para los resultados, lectura por líneas, resultados que se perdían al fallar el proveedor, control de los modelos predeterminados y memoria de `url` — 2026-12-27](docs/work-history-2026-12-27.md).
 - [D27 a D31, D33, D36, D37, D54, D56 y D58, confianza por proyecto, credenciales, repositorios git, cabeceras web, modelos predeterminados, terminal, formato de las respuestas, `/execute`, codificación, interrupciones y respuestas cortadas — 2026-12-26](docs/work-history-2026-12-26.md).
 - [D25 y D26, respuestas vacías, llamadas rechazadas y límite de salida — 2026-12-25](docs/work-history-2026-12-25.md).
 - [Correcciones, diagnóstico D01–D24 y versión 4.0.0 — 2026-12-23](docs/work-history-2026-12-23.md).
