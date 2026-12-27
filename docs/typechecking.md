@@ -11,6 +11,19 @@ This is a regression control with existing debt, **not a clean TypeScript build*
 those APIs are still checked. JavaScript remains non-strict, as in the previous
 configuration. See [TypeScript's checkJs documentation](https://www.typescriptlang.org/tsconfig/checkJs.html).
 
+## Contracts
+
+`src/shared/contracts.js` describes what the layers expect from each other: the interface (`Ui`), the
+settings, who takes part in a conversation and the tools. `TerminalUI` and `GitHubUI` declare that they
+implement `Ui`, so a missing method is reported. Where there is a class, such as `ChatManager` or
+`BaseAdapter`, use the class. A comment at the beginning of the file brings a type:
+`/** @import {Ui} from "../shared/contracts.js" */`.
+
+A setting has the type `unknown`, because a person writes the file by hand: convert it or check it.
+
+In a test, wrap an incomplete object with `stub()`, from `tests/stub.js`. It takes the type that the code
+expects there, and the members that it has are still checked.
+
 ## Reviewed debt (T21, 2026-11-09)
 
 The initial inventory contains **284 existing diagnostics**. It records the relative file, diagnostic code, complete message, source
@@ -68,7 +81,7 @@ inventory now contains **104 diagnostics** (0 in production, 104 in tests).
 
 Typing the simulated process and the assertion message in two tests (2026-12-23) leaves
 **97 diagnostics**, all in tests. Removing the `snapshot` tool (2026-12-26) leaves **96**,
-and removing the prompt cache and five tools (2026-12-27), **90**.
+removing the prompt cache and five tools (2026-12-27), **90**, and describing the contracts, **89**.
 
 ## Maintaining the inventory
 

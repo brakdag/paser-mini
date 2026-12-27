@@ -4,6 +4,8 @@ import GitHubUI from "./githubUI.js";
 import ConfigManager from "../shared/configManager.js";
 import createSession from "./sessionFactory.js";
 
+/** @import {SettingsStore, Tools} from "../shared/contracts.js" */
+
 const TRUSTED_ASSOCIATIONS = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
 
 /**
@@ -13,11 +15,11 @@ class GitHubModeOrchestrator {
   /**
    * Initializes the finite GitHub runner with injectable external dependencies.
    * @param {string} systemInstruction - The session prompt.
-   * @param {object} tools - Available tools.
+   * @param {Tools} tools - Available tools.
    * @param {boolean} [pureMode] - Whether tools are disabled.
    * @param {object} [options] - Client, configuration and session factory overrides.
    * @param {object} [options.githubApi] - GitHub API client.
-   * @param {object} [options.configManager] - Configuration storage.
+   * @param {SettingsStore} [options.configManager] - Configuration storage.
    * @param {(options: object) => Promise<object>} [options.sessionFactory] - Configured session factory.
    * @param {string|null} [options.repo] - Explicit target repository.
    * @param {{maxRequests?: number, maxErrors?: number}} [options.limits] - When the turn of an issue stops by itself.

@@ -11,6 +11,7 @@ import EvalTools from "../src/tools/evalTools.js";
 import GithubTools from "../src/tools/githubTools.js";
 import WebTools from "../src/tools/webTools.js";
 import { startChat } from "./terminalHarness.js";
+import stub from "./stub.js";
 
 /**
  * @returns {Promise<unknown>} Resolves when the operation that calls it is cancelled.
@@ -78,7 +79,7 @@ test("the model learns whether an interrupted tool stopped", async (t) => {
       return new Promise(() => {});
     },
   };
-  const engine = new ExecutionEngine(tools, new SmartToolParser(), ui);
+  const engine = new ExecutionEngine(tools, new SmartToolParser(), stub(ui));
   /**
    * Runs a tool and cancels its turn.
    * @param {string} name - Tool name.

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { Readable } from "node:stream";
 import NvidiaAdapter from "../src/infrastructure/nvidia/adapter.js";
 import ModelCommands from "../src/core/commandHandlers/models.js";
+import stub from "./stub.js";
 
 /**
  * @param {string} model - Selected model.
@@ -15,11 +16,11 @@ function fixture(model, reply, config = {}) {
   const payloads = [];
   const values = { rpm_limit: 60000000, ...config };
   const adapter = new NvidiaAdapter({
-    ui: {
+    ui: stub({
       previewResponse(text) {
         previews.push(text);
       },
-    },
+    }),
     configManager: {
       get(key, fallback) {
         return values[key] ?? fallback;
@@ -210,11 +211,11 @@ test("/mchk scans NVIDIA models, saves the blocked ones and /models hides them",
       menus.push(items);
     },
   };
-  await ModelCommands.handleModelsCheck(manager, ui);
+  await ModelCommands.handleModelsCheck(stub(manager), stub(ui));
   assert.deepEqual(saved.unavailable_models, { GROQ: ["ok/model"], NVIDIA: ["blocked/model", "retired/model"] });
   assert.equal(requests.length, 6);
   assert.deepEqual(requests[0], { url: "/chat/completions", model: "blocked/model", max_tokens: 1, timeout: 15000 });
-  await ModelCommands.handleModels(manager, ui, ["/models"]);
+  await ModelCommands.handleModels(stub(manager), stub(ui), ["/models"]);
   assert.deepEqual(menus, [["busy/model", "ok/model", "quota/model", "slow/model"]]);
   // A rejected credential must not hide the whole catalog.
   Object.assign(adapter.client, {
@@ -224,12 +225,15 @@ test("/mchk scans NVIDIA models, saves the blocked ones and /models hides them",
     },
   });
   const errors = [];
-  await ModelCommands.handleModelsCheck(manager, {
-    ...ui,
-    displayError(message) {
-      errors.push(message);
-    },
-  });
+  await ModelCommands.handleModelsCheck(
+    stub(manager),
+    stub({
+      ...ui,
+      displayError(message) {
+        errors.push(message);
+      },
+    }),
+  );
   assert.match(errors[0], /credentials/);
   assert.deepEqual(saved.unavailable_models, { GROQ: ["ok/model"], NVIDIA: ["blocked/model", "retired/model"] });
 });
@@ -263,8 +267,8 @@ test("the former single list hides nothing and is replaced by the next scan", as
       menus.push(items);
     },
   };
-  await ModelCommands.handleModels(manager, ui, ["/models"]);
+  await ModelCommands.handleModels(stub(manager), stub(ui), ["/models"]);
   assert.deepEqual(menus, [["ok/model"]]);
-  await ModelCommands.handleModelsCheck(manager, ui);
+  await ModelCommands.handleModelsCheck(stub(manager), stub(ui));
   assert.deepEqual(saved.unavailable_models, { NVIDIA: [] });
 });

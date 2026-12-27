@@ -11,6 +11,7 @@ import SmartToolParser from "../src/core/smartParser.js";
 import { normalizeToolResult, unsentBatchNote } from "../src/core/toolResult.js";
 import TOOL_DEFINITIONS from "../src/infrastructure/toolDefinitions.js";
 import { startChat } from "./terminalHarness.js";
+import stub from "./stub.js";
 
 const image = { type: "image", mimeType: "image/png", data: "YWJj" };
 
@@ -163,7 +164,7 @@ test("a long output of /ssh run reaches the model within the limit", async () =>
       return { target: "host", code: 0, error: "", output: "remote line\n".repeat(20_000), truncated: false };
     },
   };
-  await SshCommands.run(chatManager, ui, { target: "host" }, "journalctl");
+  await SshCommands.run(stub(chatManager), stub(ui), { target: "host" }, "journalctl");
   assert.equal(injected[0].length, 1);
   assert.match(
     injected[0][0].text,

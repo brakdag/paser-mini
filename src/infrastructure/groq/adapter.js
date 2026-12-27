@@ -2,6 +2,8 @@ import DEFAULT_MODELS, { BUNDLED_MODELS } from "../providerDefaults.js";
 import OpenAICompatibleAdapter from "../openAICompatibleAdapter.js";
 import { thinkingLevel } from "../../shared/thinkingLevels.js";
 
+/** @import {ProviderUi, Settings} from "../../shared/contracts.js" */
+
 /** Models that accept low, medium and high efforts and cannot stop thinking; the others use different values. */
 const GPT_OSS = /^openai\/gpt-oss-\d+b$/;
 
@@ -9,8 +11,8 @@ const GPT_OSS = /^openai\/gpt-oss-\d+b$/;
 export default class GroqAdapter extends OpenAICompatibleAdapter {
   /**
    * @param {object} session - Session dependencies; see OpenAICompatibleAdapter.
-   * @param {object} session.ui - The UI interface.
-   * @param {object} session.configManager - The configuration manager.
+   * @param {ProviderUi} session.ui - The UI interface.
+   * @param {Settings} session.configManager - The configuration manager.
    * @param {string} [session.userNickname] - The user's nickname.
    * @param {string} [session.agentNickname] - The agent's nickname.
    */

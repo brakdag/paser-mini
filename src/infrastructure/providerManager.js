@@ -1,5 +1,7 @@
 import DEFAULT_MODELS from "./providerDefaults.js";
 
+/** @import {ProviderUi, Settings} from "../shared/contracts.js" */
+
 /**
  * Manages the registration and instantiation of AI provider adapters.
  * This class acts as a factory for creating adapter instances based on provider IDs.
@@ -86,8 +88,8 @@ class ProviderManager {
    * Dynamically creates an instance of the requested provider adapter.
    * @param {object} params - The parameters for the adapter.
    * @param {string} params.providerId - The unique identifier of the provider (e.g., 'COHERE').
-   * @param {object} params.ui - The UI interface for the adapter.
-   * @param {object} params.configManager - The configuration manager for the adapter.
+   * @param {ProviderUi} params.ui - The UI interface for the adapter.
+   * @param {Settings} params.configManager - The configuration manager for the adapter.
    * @param {string} [params.userNickname] - The nickname of the user.
    * @param {string} [params.agentNickname] - The nickname of the agent.
    * @returns {Promise<object>} The instantiated adapter instance.

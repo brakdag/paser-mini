@@ -4,6 +4,7 @@ import { Readable } from "node:stream";
 import createSession from "../src/core/sessionFactory.js";
 import ProviderManager from "../src/infrastructure/providerManager.js";
 import TokenUsage, { describeTokens } from "../src/infrastructure/tokenUsage.js";
+import stub from "./stub.js";
 
 const COUNTED = {
   prompt_tokens: 900,
@@ -93,7 +94,7 @@ async function fixture(provider, replies) {
     return adapter;
   };
   const manager = await createSession({
-    ui,
+    ui: stub(ui),
     configManager,
     providerManager,
     systemInstruction: "Policy",

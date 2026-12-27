@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Readable } from "node:stream";
 import CompatibleAdapter from "../src/infrastructure/compatible/adapter.js";
+import stub from "./stub.js";
 
 /** @type {Array<[string, RegExp]>} */
 const cases = [
@@ -12,7 +13,7 @@ cases.forEach(([body, expected]) => {
   test(`streamed error bodies keep the provider message: ${body}`, async () => {
     const config = { compatible_base_url: "http://localhost:9999/v1", model_name: "fixture", rpm_limit: 60000000 };
     const adapter = new CompatibleAdapter({
-      ui: { previewResponse() {} },
+      ui: stub({ previewResponse() {} }),
       configManager: {
         get(key, fallback) {
           return key in config ? config[key] : fallback;

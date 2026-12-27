@@ -3,14 +3,16 @@ import DEFAULT_MODELS, { BUNDLED_MODELS } from "../providerDefaults.js";
 import OpenAICompatibleAdapter from "../openAICompatibleAdapter.js";
 import { environmentVariable } from "../../shared/environment.js";
 
+/** @import {ProviderUi, Settings} from "../../shared/contracts.js" */
+
 /** Adapter for Cloudflare Workers AI, whose routes belong to an account. */
 export default class CloudflareAdapter extends OpenAICompatibleAdapter {
   asksForUsage = true;
 
   /**
    * @param {object} session - Session dependencies; see OpenAICompatibleAdapter.
-   * @param {object} session.ui - The UI interface.
-   * @param {object} session.configManager - The configuration manager.
+   * @param {ProviderUi} session.ui - The UI interface.
+   * @param {Settings} session.configManager - The configuration manager.
    * @param {string} [session.userNickname] - The user's nickname.
    * @param {string} [session.agentNickname] - The agent's nickname.
    */

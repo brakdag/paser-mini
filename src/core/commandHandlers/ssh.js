@@ -1,14 +1,17 @@
 import limitResult from "../resultLimit.js";
 import { normalizeToolResult } from "../toolResult.js";
 
+/** @import ChatManager from "../chatManager.js" */
+/** @import TerminalUI from "../terminalUI.js" */
+
 /**
  * Handles the /ssh command: a persistent, manually controlled remote shell whose results are shared with the agent.
  */
 class SshCommands {
   /**
    * Dispatches an /ssh subcommand. Unknown or incomplete subcommands show usage.
-   * @param {object} chatManager - Chat owning the SSH session.
-   * @param {object} ui - Interactive user interface.
+   * @param {ChatManager} chatManager - Chat owning the SSH session.
+   * @param {TerminalUI} ui - Interactive user interface.
    * @param {string} payload - SSH subcommand and its literal arguments.
    * @returns {Promise<boolean>} Whether handled.
    */
@@ -33,7 +36,7 @@ class SshCommands {
 
   /**
    * Reports whether the persistent SSH shell is connected.
-   * @param {object} ui - Interactive user interface.
+   * @param {TerminalUI} ui - Interactive user interface.
    * @param {object} session - The SSH session owned by the chat.
    * @returns {void}
    */
@@ -43,8 +46,8 @@ class SshCommands {
 
   /**
    * Closes the SSH session and tells the agent that it was closed.
-   * @param {object} chatManager - Chat owning the SSH session.
-   * @param {object} ui - Interactive user interface.
+   * @param {ChatManager} chatManager - Chat owning the SSH session.
+   * @param {TerminalUI} ui - Interactive user interface.
    * @param {object} session - The SSH session owned by the chat.
    * @returns {void}
    */
@@ -59,8 +62,8 @@ class SshCommands {
 
   /**
    * Opens the remote shell in the interactive terminal and records only the target in history.
-   * @param {object} chatManager - Chat owning the SSH session.
-   * @param {object} ui - Interactive user interface.
+   * @param {ChatManager} chatManager - Chat owning the SSH session.
+   * @param {TerminalUI} ui - Interactive user interface.
    * @param {object} session - The SSH session owned by the chat.
    * @param {string} target - The [user@]host argument of /ssh connect.
    * @returns {Promise<void>} Resolves when the connection attempt has been reported.
@@ -86,8 +89,8 @@ class SshCommands {
 
   /**
    * Runs one command in the remote shell and asks the agent for guidance on its output.
-   * @param {object} chatManager - Chat owning the SSH session.
-   * @param {object} ui - Interactive user interface.
+   * @param {ChatManager} chatManager - Chat owning the SSH session.
+   * @param {TerminalUI} ui - Interactive user interface.
    * @param {object} session - The SSH session owned by the chat.
    * @param {string} command - The literal remote command.
    * @returns {Promise<void>} Resolves after the guidance turn completes.

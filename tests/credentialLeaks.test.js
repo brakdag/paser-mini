@@ -7,6 +7,7 @@ import CompatibleAdapter from "../src/infrastructure/compatible/adapter.js";
 import InspectTools from "../src/tools/inspectTools.js";
 import { commandEnvironment } from "../src/shared/environment.js";
 import describeError from "../src/utils/describeError.js";
+import stub from "./stub.js";
 
 const SECRET = "test-secret-value";
 
@@ -23,7 +24,7 @@ async function rejectedRequest(t) {
   });
   process.env.GEMINI_API_KEY = SECRET;
   const adapter = new GeminiAdapter({
-    ui: {},
+    ui: stub({}),
     configManager: {
       get(_key, fallback) {
         return fallback;
@@ -90,7 +91,7 @@ test("commands do not receive a credential whose name the user chose", (t) => {
     compatible_api_key_env: "MY_SERVER_KEY",
   };
   const adapter = new CompatibleAdapter({
-    ui: {},
+    ui: stub({}),
     configManager: {
       get(key, fallback) {
         return settings[key] ?? fallback;

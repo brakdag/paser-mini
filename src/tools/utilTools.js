@@ -5,6 +5,8 @@ import ConfigManager from "../shared/configManager.js";
 import PathValidator from "../utils/pathValidator.js";
 import runCommand from "../utils/runCommand.js";
 
+/** @import {ModelIdentity} from "../shared/contracts.js" */
+
 const AGENT_NICKNAME_CONFIG_KEY = "agent_nickname";
 const IMAGE_RESIZE_DIMENSION = "512x512";
 const IMAGE_QUALITY = "75";
@@ -30,7 +32,7 @@ export default class UtilTools {
 
   /**
    * Injects the shared model identity object.
-   * @param {object} model The shared model identity.
+   * @param {ModelIdentity} model The shared model identity.
    * @param {((key: string, value: unknown) => void)|null} [saveConfig] Session configuration writer.
    */
   setIdentityContext(model, saveConfig = null) {

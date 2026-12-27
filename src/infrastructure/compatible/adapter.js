@@ -2,16 +2,18 @@ import { BlockList, isIP } from "node:net";
 import OpenAICompatibleAdapter from "../openAICompatibleAdapter.js";
 import { customCredential } from "../../shared/environment.js";
 
+/** @import {ProviderUi, Settings} from "../../shared/contracts.js" */
+
 /**
  * Validates the user-defined endpoint before opening any connection.
- * @param {object} configManager - Configuration storage.
+ * @param {Settings} configManager - Configuration storage.
  * @returns {object} Connection for OpenAICompatibleAdapter.
  */
 function endpoint(configManager) {
   const base = configManager.get("compatible_base_url");
   let url;
   try {
-    url = new URL(base);
+    url = new URL(String(base));
   } catch {
     throw new Error("compatible_base_url must be an HTTP(S) URL");
   }
@@ -24,7 +26,7 @@ function endpoint(configManager) {
   if (keyEnv != null && (typeof keyEnv !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(keyEnv))) {
     throw new Error("compatible_api_key_env must name an environment variable");
   }
-  const key = customCredential(keyEnv || "CUSTOM_API_KEY");
+  const key = customCredential(String(keyEnv || "CUSTOM_API_KEY"));
   if (keyEnv && !key) throw new Error("Configured compatible API credential is missing");
   if (key != null && (typeof key !== "string" || /[\r\n]/.test(key))) {
     throw new Error("Compatible API key must be a single-line string");
@@ -63,8 +65,8 @@ export default class CompatibleAdapter extends OpenAICompatibleAdapter {
 
   /**
    * @param {object} session - Session dependencies; see OpenAICompatibleAdapter.
-   * @param {object} session.ui - The UI interface.
-   * @param {object} session.configManager - The configuration manager.
+   * @param {ProviderUi} session.ui - The UI interface.
+   * @param {Settings} session.configManager - The configuration manager.
    * @param {string} [session.userNickname] - The user's nickname.
    * @param {string} [session.agentNickname] - The agent's nickname.
    */

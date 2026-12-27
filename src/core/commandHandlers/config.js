@@ -1,7 +1,10 @@
 import { describeTokens } from "../../infrastructure/tokenUsage.js";
 
+/** @import ChatManager from "../chatManager.js" */
+/** @import TerminalUI from "../terminalUI.js" */
+
 /**
- * @param {object} chatManager The chat manager instance.
+ * @param {ChatManager} chatManager The chat manager instance.
  * @returns {string} Limit of requests per minute, and whether the user chose it.
  */
 function describeRpm(chatManager) {
@@ -17,8 +20,8 @@ function describeRpm(chatManager) {
 class ConfigCommands {
   /**
    * Displays the current system configuration, including provider, model, and resource limits.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleConfig(chatManager, ui) {
@@ -27,14 +30,15 @@ class ConfigCommands {
     const truncLimit = chatManager.configManager.get("context_window_limit", 0);
     const truncDisplay = truncLimit === 0 ? "Disabled (provider limits still apply)" : `~${truncLimit} tokens`;
 
+    /** @type {Array<[string, string]>} */
     const configData = [
       ["Provider", chatManager.assistant.providerId || "Unknown"],
       ["Model", chatManager.assistant.currentModel],
-      ["Temperature", chatManager.model.temperature],
-      ["Rendering Mode", chatManager.ui.renderingMode],
+      ["Temperature", String(chatManager.model.temperature)],
+      ["Rendering Mode", ui.renderingMode],
       ["Truncation Limit", truncDisplay],
       ["RPM Limit", describeRpm(chatManager)],
-      ["Execute", chatManager.ui.bashEnabled ? "ENABLED" : "DISABLED"],
+      ["Execute", ui.bashEnabled ? "ENABLED" : "DISABLED"],
       ["Estimated Token Usage", tokenUsage],
     ];
 
@@ -44,8 +48,8 @@ class ConfigCommands {
 
   /**
    * Displays the tokens that the provider counted.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @returns {boolean} The command was handled.
    */
   static handleUsage(chatManager, ui) {

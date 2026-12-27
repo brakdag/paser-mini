@@ -1,5 +1,8 @@
 import parseCommandArguments from "../../utils/commandArguments.js";
 
+/** @import ChatManager from "../chatManager.js" */
+/** @import TerminalUI from "../terminalUI.js" */
+
 /**
  * Reads the models rejected by each provider. The former single list did not record
  * which provider each model belonged to, so it is ignored until the next scan.
@@ -17,8 +20,8 @@ function unavailableByProvider(configManager) {
 class ModelCommands {
   /**
    * Selects an exact model identifier without consulting provider model lists.
-   * @param {object} chatManager - Session manager.
-   * @param {object} ui - Terminal UI.
+   * @param {ChatManager} chatManager - Session manager.
+   * @param {TerminalUI} ui - Terminal UI.
    * @param {string} payload - Model identifier, optionally quoted.
    * @returns {Promise<boolean>} Whether the command was handled.
    */
@@ -42,8 +45,8 @@ class ModelCommands {
 
   /**
    * Lists available models or changes the current model and temperature.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @param {string[]} parts The command arguments split into an array.
    * @returns {Promise<boolean>} True if the operation succeeded.
    */
@@ -89,8 +92,8 @@ class ModelCommands {
 
   /**
    * Scans all available models to check their current availability and updates the current provider's unavailable list.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleModelsCheck(chatManager, ui) {

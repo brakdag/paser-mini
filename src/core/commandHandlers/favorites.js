@@ -1,77 +1,110 @@
+/** @import ChatManager from "../chatManager.js" */
+/** @import TerminalUI from "../terminalUI.js" */
+
 /**
- * Handles commands for managing and loading favorite AI models.
+ * @typedef {object} Favorite
+ * @property {string} provider Identifier of the provider.
+ * @property {string} model Name of the model.
+ * @property {number} temp Temperature.
  */
+
+/**
+ * @param {ChatManager} chatManager The chat manager instance.
+ * @returns {Favorite[]} Saved models. A person can edit the file, so it may have something else.
+ */
+function savedFavorites(chatManager) {
+  const saved = chatManager.configManager.get("favorites", []);
+  return Array.isArray(saved) ? saved : [];
+}
+
+/**
+ * @param {TerminalUI} ui The terminal UI instance.
+ * @param {Favorite[]} favorites Saved models.
+ */
+function listFavorites(ui, favorites) {
+  if (!favorites.length) {
+    ui.displayInfo("No favorite models saved. Use /fav + to add the current one.");
+    return;
+  }
+  ui.displayMenu(
+    "Favorite Models",
+    favorites.map(({ provider, model, temp }) => `${model} (${provider}) [Temp: ${temp}]`),
+  );
+}
+
+/**
+ * Saves the model in use.
+ * @param {ChatManager} chatManager The chat manager instance.
+ * @param {TerminalUI} ui The terminal UI instance.
+ * @param {Favorite[]} favorites Saved models.
+ */
+function addFavorite(chatManager, ui, favorites) {
+  const provider = String(chatManager.configManager.get("provider", "GEMINI"));
+  const { currentModel: model } = chatManager.assistant;
+  if (favorites.some((favorite) => favorite.model === model && favorite.provider === provider)) {
+    ui.displayInfo("Model already in favorites.");
+    return;
+  }
+  chatManager.configManager.save("favorites", [...favorites, { provider, model, temp: chatManager.model.temperature }]);
+  ui.displayInfo(`Added to favorites: ${provider} | ${model}`);
+}
+
+/**
+ * @param {ChatManager} chatManager The chat manager instance.
+ * @param {TerminalUI} ui The terminal UI instance.
+ * @param {Favorite[]} favorites Saved models.
+ * @param {number} index Position in the list.
+ */
+function removeFavorite(chatManager, ui, favorites, index) {
+  const removed = favorites[index];
+  if (!removed) {
+    ui.displayError("Favorite index not found. Usage: /fav -<index>");
+    return;
+  }
+  const others = favorites.filter((favorite) => favorite !== removed);
+  chatManager.configManager.save("favorites", others);
+  ui.displayInfo(`Removed from favorites: ${removed.model}`);
+}
+
+/**
+ * Starts using a saved model, also in the next sessions.
+ * @param {ChatManager} chatManager The chat manager instance.
+ * @param {TerminalUI} ui The terminal UI instance.
+ * @param {Favorite[]} favorites Saved models.
+ * @param {number} index Position in the list.
+ */
+async function loadFavorite(chatManager, ui, favorites, index) {
+  if (!favorites[index]) {
+    ui.displayError("Favorite index not found.");
+    return;
+  }
+  const { provider, model, temp } = favorites[index];
+  try {
+    await chatManager.switchProvider({ providerId: provider, modelName: model, temp });
+    chatManager.saveConfig("provider", provider);
+    chatManager.saveConfig("model_name", model);
+    chatManager.saveConfig("default_temperature", temp);
+    ui.displayInfo(`Loaded favorite ${index}: ${provider} | ${model} | Temp: ${temp}`);
+  } catch (error) {
+    ui.displayError(`Could not load favorite: ${error.message}`);
+  }
+}
+
+/** Handles commands for managing and loading favorite AI models. */
 class FavoriteCommands {
   /**
    * Handles the /fav command, allowing users to list, add, remove, or load favorite models.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
-   * @param {string[]} parts The command arguments split into an array.
-   * @returns {Promise<boolean>} True if the operation succeeded.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
+   * @param {string[]} parts The command and its argument, if there is one.
+   * @returns {Promise<boolean>} Always true, because the command was handled.
    */
-  static async handleFav(chatManager, ui, parts) {
-    const favorites = chatManager.configManager.get("favorites", []);
-
-    if (parts.length === 1) {
-      if (favorites.length === 0) {
-        ui.displayInfo("No favorite models saved. Use /fav+ to add the current one.");
-        return true;
-      }
-
-      const favNames = favorites.map((f) => `${f.model} (${f.provider}) [Temp: ${f.temp}]`);
-      ui.displayMenu("Favorite Models", favNames);
-      return true;
-    }
-
-    if (parts[1] === "+") {
-      const provider = chatManager.configManager.get("provider", "GEMINI");
-      const model = chatManager.assistant.currentModel;
-      const temp = chatManager.model.temperature;
-      const newFav = { provider, model, temp };
-
-      if (!favorites.some((f) => f.model === model && f.provider === provider)) {
-        favorites.push(newFav);
-        chatManager.configManager.save("favorites", favorites);
-        ui.displayInfo(`Added to favorites: ${provider} | ${model}`);
-      } else {
-        ui.displayInfo("Model already in favorites.");
-      }
-      return true;
-    }
-
-    if (parts[1].startsWith("-")) {
-      try {
-        const idx = parseInt(parts[1].slice(1), 10);
-        if (idx >= 0 && idx < favorites.length) {
-          const removed = favorites.splice(idx, 1)[0];
-          chatManager.configManager.save("favorites", favorites);
-          ui.displayInfo(`Removed from favorites: ${removed.model}`);
-        } else {
-          ui.displayError("Invalid index.");
-        }
-      } catch {
-        ui.displayError("Usage: /fav -<index>");
-      }
-      return true;
-    }
-
-    try {
-      const idx = parseInt(parts[1], 10);
-      if (idx >= 0 && idx < favorites.length) {
-        const fav = favorites[idx];
-        const providerName = fav.provider;
-        await chatManager.switchProvider({ providerId: providerName, modelName: fav.model, temp: fav.temp });
-        chatManager.saveConfig("provider", providerName);
-        chatManager.saveConfig("model_name", fav.model);
-        chatManager.saveConfig("default_temperature", fav.temp);
-
-        ui.displayInfo(`Loaded favorite ${idx}: ${providerName} | ${fav.model} | Temp: ${fav.temp}`);
-      } else {
-        ui.displayError("Favorite index not found.");
-      }
-    } catch (error) {
-      ui.displayError(`Could not load favorite: ${error.message}`);
-    }
+  static async handleFav(chatManager, ui, [, action = ""]) {
+    const favorites = savedFavorites(chatManager);
+    if (!action) listFavorites(ui, favorites);
+    else if (action === "+") addFavorite(chatManager, ui, favorites);
+    else if (action.startsWith("-")) removeFavorite(chatManager, ui, favorites, parseInt(action.slice(1), 10));
+    else await loadFavorite(chatManager, ui, favorites, parseInt(action, 10));
     return true;
   }
 }

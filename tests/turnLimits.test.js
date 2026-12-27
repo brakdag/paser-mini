@@ -8,6 +8,7 @@ import RepetitionDetector from "../src/core/repetitionDetector.js";
 import ToolExecutor from "../src/core/toolExecutor.js";
 import TurnControl from "../src/core/turnControl.js";
 import { UserInterruptException, ModelSafetyError } from "../src/shared/exceptions.js";
+import stub from "./stub.js";
 
 /**
  * Builds an offline turn with the production parser, engine and executor.
@@ -56,9 +57,17 @@ function harness(reply, limits = {}) {
   };
   const parser = new SmartToolParser();
   const engine = new ExecutionEngine(tools, parser, ui);
-  const processor = new TurnProcessor(assistant, tools, parser, engine, ui, new RepetitionDetector(), limits);
+  const processor = new TurnProcessor(
+    stub(assistant),
+    tools,
+    parser,
+    engine,
+    stub(ui),
+    new RepetitionDetector(),
+    limits,
+  );
   // These tests exercise tool progress rather than prose repetition.
-  /** @returns {boolean} Allows prose so the test exercises tool progress. */
+  /** @returns {true} Allows prose so the test exercises tool progress. */
   processor.repetitionDetector.addText = () => true;
   return { processor, engine, parser, ui, tools, calls, requests, errors, messages, monitoring };
 }
@@ -250,7 +259,7 @@ test("executor preserves execution status separately from argument errors in ord
     return "ok";
   };
   const calls = h.parser.extractToolCalls('Əread("a") Əread() Əread("b")');
-  const result = await ToolExecutor.execute(calls, h.engine, h.ui, {}, h.parser);
+  const result = await ToolExecutor.execute(calls, h.engine, h.ui, stub({}), h.parser);
   assert.equal(result.errorCount, 1);
   assert.equal(result.executionErrorCount, 1);
   assert.equal(result.results[0].success, false);

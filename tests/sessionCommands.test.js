@@ -10,6 +10,7 @@ import { UserInterruptException } from "../src/shared/exceptions.js";
 import promptManager, { SystemPromptManager } from "../src/core/systemPromptManager.js";
 import mcpManager from "../src/infrastructure/mcpManager.js";
 import { SystemTools } from "../src/tools/systemTools.js";
+import stub from "./stub.js";
 
 /**
  * Creates an offline session with the real turn processor and Gemini history.
@@ -50,7 +51,7 @@ function harness(t, options = {}) {
     startToolMonitoring() {},
     endToolMonitoring() {},
   };
-  const assistant = new GeminiAdapter({ ui, configManager });
+  const assistant = new GeminiAdapter({ ui: stub(ui), configManager });
   assistant.retryHandler.maxRetries = 1;
   t.mock.method(assistant.client, "post", async (_url, payload) => {
     payloads.push(structuredClone(payload));

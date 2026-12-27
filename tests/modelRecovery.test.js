@@ -9,6 +9,7 @@ import ModelCommands from "../src/core/commandHandlers/models.js";
 import input from "../src/core/terminalInput.js";
 import GeminiAdapter from "../src/infrastructure/gemini/adapter.js";
 import RetryHandler from "../src/utils/retryHandler.js";
+import stub from "./stub.js";
 
 /**
  * Creates a promise that test callbacks can resolve.
@@ -115,7 +116,7 @@ test(
       assistant: adapter,
       tools: {},
       systemInstruction: "Test prompt",
-      ui,
+      ui: stub(ui),
       user: { nickname: "user" },
       model: { nickname: "agent", name: "models/old", temperature: 0.7 },
       configManager: {
@@ -174,7 +175,7 @@ test(
     const post = t.mock.method(adapter.client, "post", async () => {
       throw serviceError();
     });
-    const api = new ApiCommunicator(adapter, {});
+    const api = new ApiCommunicator(adapter, stub({}));
     const pending = api.send("Pending request");
     const rejected = assert.rejects(pending, { name: "UserInterruptException" });
     await retrying.promise;
@@ -191,13 +192,13 @@ test("the communicator never retries an adapter failure", async () => {
   let attempts = 0;
   const failure = serviceError();
   const api = new ApiCommunicator(
-    {
+    stub({
       async sendMessage() {
         attempts += 1;
         throw failure;
       },
-    },
-    {},
+    }),
+    stub({}),
   );
   await assert.rejects(api.send("Request"), (error) => error === failure);
   assert.equal(attempts, 1);
@@ -214,7 +215,7 @@ test("cancelling the Gemini rate-limit wait sends no HTTP request", { timeout: 1
   adapter.configManager.get = (key, fallback) => (key === "rpm_limit" ? 1 : fallback);
   adapter.lastRequestTime = Date.now();
   const post = t.mock.method(adapter.client, "post");
-  const api = new ApiCommunicator(adapter, {});
+  const api = new ApiCommunicator(adapter, stub({}));
   const rejected = assert.rejects(api.send("Request"), { name: "UserInterruptException" });
   api.cancelPendingRequest();
   await rejected;
@@ -230,7 +231,7 @@ test("a late HTTP response after cancellation is discarded", { timeout: 1000 }, 
     started.resolve();
     return response.promise;
   });
-  const api = new ApiCommunicator(adapter, {});
+  const api = new ApiCommunicator(adapter, stub({}));
   const rejected = assert.rejects(api.send("Request"), { name: "UserInterruptException" });
   await started.promise;
   api.cancelPendingRequest();
@@ -277,8 +278,8 @@ test("/models still lists models and selects a filtered index", async () => {
       errors.push(message);
     },
   };
-  await ModelCommands.handleModels(chatManager, ui, ["/models"]);
-  await ModelCommands.handleModels(chatManager, ui, ["/models", "0"]);
+  await ModelCommands.handleModels(stub(chatManager), stub(ui), ["/models"]);
+  await ModelCommands.handleModels(stub(chatManager), stub(ui), ["/models", "0"]);
   assert.deepEqual(menus, [["models/available"]]);
   assert.equal(chatManager.assistant.currentModel, "models/available");
   assert.equal(chatManager.model.name, "models/available");
@@ -297,7 +298,7 @@ test("any input interrupts the turn, and a model change goes before what is wait
   };
   const handler = new CommandHandler(
     /** @type {import("../src/core/chatManager.js").default} */ (/** @type {unknown} */ (manager)),
-    {},
+    stub({}),
   );
   assert.equal(handler.interruptTurn("/models"), true);
   assert.equal(handler.interruptTurn(" /MoDeLs models/new "), true);

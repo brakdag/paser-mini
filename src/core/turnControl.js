@@ -2,13 +2,15 @@ import { performance } from "node:perf_hooks";
 import TurnLimitError from "../shared/exceptions/turnLimitError.js";
 import { UserInterruptException } from "../shared/exceptions.js";
 
+/** @import {Ui} from "../shared/contracts.js" */
+
 /** Owns cancellation and optional scheduling limits for one turn. */
 export default class TurnControl {
   #controller = new AbortController();
 
   /**
    * Turns are unlimited by default. Explicit programmatic budgets can restrict scheduling.
-   * @param {object} ui - Input queue owner.
+   * @param {Pick<Ui, "inputQueue">} ui - Input queue owner.
    * @param {object} [options] - Programmatic limits and clock for tests.
    * @param {number} [options.maxActions] - Tool calls, including invalid arguments; Infinity disables the limit.
    * @param {number} [options.maxRequests] - Model exchanges, including recovery; Infinity disables the limit.

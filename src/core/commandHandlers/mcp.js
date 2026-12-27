@@ -3,6 +3,9 @@ import path from "path";
 import mcpManager from "../../infrastructure/mcpManager.js";
 import reloadPrompt from "./reloadPrompt.js";
 
+/** @import ChatManager from "../chatManager.js" */
+/** @import TerminalUI from "../terminalUI.js" */
+
 const INVALID_INDEX = "Invalid index. Use /mcp to list available servers.";
 const CONFIG_FILE = path.join(".paser-mini", "config", "mcp.json");
 
@@ -21,8 +24,8 @@ const CONFIG_FILE = path.join(".paser-mini", "config", "mcp.json");
 class McpCommands {
   /**
    * Dispatches an /mcp payload to the matching action. Unknown actions list the servers.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} payload The arguments (e.g., '-1', 'on 1', 'off 2').
    * @returns {Promise<boolean>} True if the operation succeeded.
    */

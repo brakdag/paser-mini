@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import ChatManager from "../src/core/chatManager.js";
 import GeminiAdapter from "../src/infrastructure/gemini/adapter.js";
+import stub from "./stub.js";
 
 /**
  * Runs a session whose first request fails, and whose second one works.
@@ -43,7 +44,7 @@ async function runAfterFailure(response) {
       return "log";
     },
   };
-  const assistant = new GeminiAdapter({ ui, configManager });
+  const assistant = new GeminiAdapter({ ui: stub(ui), configManager });
   assistant.retryHandler.maxRetries = 1;
   let requests = 0;
   /** @returns {Promise<object>} One API failure, then a normal reply. */
@@ -54,7 +55,7 @@ async function runAfterFailure(response) {
   };
   const manager = new ChatManager({
     assistant,
-    ui,
+    ui: stub(ui),
     configManager,
     tools: {},
     systemInstruction: "Test",

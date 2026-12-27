@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import CohereAdapter from "../src/infrastructure/cohere/adapter.js";
 import SmartToolParser from "../src/core/smartParser.js";
 import { generateSystemInstruction } from "../src/infrastructure/registry.js";
+import stub from "./stub.js";
 
 test("Cohere uses a wire marker and returns executable tool calls", async () => {
   const adapter = new CohereAdapter({
-    ui: {},
+    ui: stub({}),
     configManager: {
       get(key, fallback) {
         return key === "rpm_limit" ? 60000000 : fallback;

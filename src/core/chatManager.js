@@ -14,6 +14,9 @@ import { prepareAssistant, replaceHistory, startWithDeadline } from "./assistant
 import TokenUsage from "../infrastructure/tokenUsage.js";
 import { UserInterruptException } from "../shared/exceptions.js";
 
+/** @import BaseAdapter from "../infrastructure/baseAdapter.js" */
+/** @import {Identity, ModelIdentity, SettingsStore, Tools, Ui} from "../shared/contracts.js" */
+
 /**
  * ChatManager orchestrates the interaction between the user, the AI assistant,
  * and the tool execution engine. It manages the conversation lifecycle,
@@ -28,15 +31,15 @@ class ChatManager {
   /**
    * Initializes a new instance of the ChatManager.
    * @param {object} params - The constructor parameters.
-   * @param {object} params.assistant - The AI assistant adapter.
-   * @param {{[key: string]: (...args: unknown[]) => unknown}} params.tools - The available tools map.
+   * @param {BaseAdapter} params.assistant - The AI assistant adapter.
+   * @param {Tools} params.tools - The available tools map.
    * @param {string} params.systemInstruction - The system prompt/instructions.
    * @param {boolean} [params.pureMode] - Whether tool execution is explicitly disabled.
-   * @param {object} params.ui - The user interface handler.
-   * @param {object} params.user - The shared user identity object.
-   * @param {object} params.model - The shared model identity object.
+   * @param {Ui} params.ui - The user interface handler.
+   * @param {Identity} params.user - The shared user identity object.
+   * @param {ModelIdentity} params.model - The shared model identity object.
    * @param {boolean} [params.instanceMode] - Whether this is a sub-instance of the agent.
-   * @param {Pick<ConfigManager, "get"|"save"|"setTemporary">|null} [params.configManager] - Optional injected configuration manager.
+   * @param {SettingsStore|null} [params.configManager] - Optional injected configuration manager.
    */
   constructor({
     assistant,
@@ -161,8 +164,8 @@ class ChatManager {
 
   /**
    * Makes a prepared adapter the active one and discards state tied to the previous one.
-   * @param {object} assistant - Started adapter.
-   * @param {object} model - Model settings it was started with.
+   * @param {BaseAdapter} assistant - Started adapter.
+   * @param {ModelIdentity} model - Model settings it was started with.
    */
   _activateAssistant(assistant, model) {
     assistant.setIdentities(this.user, this.model);
@@ -177,7 +180,7 @@ class ChatManager {
 
   /**
    * Binds session tools to the active adapter, including sessions started in pure mode.
-   * @param {object} [assistant] - Prepared adapter to bind.
+   * @param {BaseAdapter} [assistant] - Prepared adapter to bind.
    */
   bindToolContexts(assistant = this.assistant) {
     if (!this.toolContexts) return;
@@ -190,7 +193,7 @@ class ChatManager {
   /**
    * Updates the system instruction and tools registry dynamically.
    * @param {string} systemInstruction - The new system prompt.
-   * @param {object} tools - The new tools object.
+   * @param {Tools} tools - The new tools object.
    * @param {boolean} [pureMode] - The explicit execution mode, retained when omitted.
    */
   async updateSystemContext(systemInstruction, tools, pureMode = this.pureMode) {

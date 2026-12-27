@@ -12,6 +12,7 @@ import RepetitionDetector from "../src/core/repetitionDetector.js";
 import TerminalUI from "../src/core/terminalUI.js";
 import { normalizeToolResult, toolResultsContent, unsentBatchNote } from "../src/core/toolResult.js";
 import { normalizeContent } from "../src/infrastructure/historyNormalizer.js";
+import stub from "./stub.js";
 
 const image = { type: "image", mimeType: "image/png", data: "YWJj" };
 const resource = {
@@ -158,7 +159,7 @@ test("two MCP tools retain block order and remote errors through the real turn a
       return sent.length === 1 ? "Əmcp_fixture_first() Əmcp_fixture_second()" : "done";
     },
   };
-  const turn = new TurnProcessor(assistant, tools, parser, engine, ui, new RepetitionDetector());
+  const turn = new TurnProcessor(stub(assistant), tools, parser, engine, ui, new RepetitionDetector());
   await turn.process("go");
   assert.equal(sent.length, 2);
   assert.deepEqual(
@@ -265,7 +266,7 @@ test("the note of a batch that was not sent stays small and still shows every to
         return sent.length === 1 ? 'Əsearch("busqueda")ə' : "done";
       },
     };
-    const turn = new TurnProcessor(assistant, tools, parser, engine, ui, new RepetitionDetector());
+    const turn = new TurnProcessor(stub(assistant), tools, parser, engine, ui, new RepetitionDetector());
     await turn.process("go");
     const icon = status === "success" ? "✓" : "✗";
     assert.match(output[0], new RegExp(`search \\(busqueda\\) ${icon}`));
@@ -296,11 +297,11 @@ test("the note of a batch that was not sent stays small and still shows every to
         [{ data: { name: "special", args: {} } }],
         engine,
         ui,
-        {
+        stub({
           injectMessage(role, content) {
             injected.push({ role, content });
           },
-        },
+        }),
         parser,
       );
       assert.equal(result.executionErrorCount, isError ? 1 : 0);
@@ -403,7 +404,9 @@ test("remote isError counts toward turn error limits and never records success",
       return 'Əread("file") Əread("file") Əread("file")';
     },
   };
-  const turn = new TurnProcessor(assistant, tools, parser, engine, ui, new RepetitionDetector(), { maxErrors: 2 });
+  const turn = new TurnProcessor(stub(assistant), tools, parser, engine, ui, new RepetitionDetector(), {
+    maxErrors: 2,
+  });
   await assert.rejects(turn.process("go"), /consecutive error limit/);
   assert.equal(requests, 1);
   assert.equal(ui.monitored.length, 2);
@@ -426,11 +429,11 @@ test("Fountain preserves earlier rich tool results and remote metadata cannot tr
     [{ data: { name: "remote", args: {} } }, { data: { name: "scene", args: { scene: "scene", action: "action" } } }],
     engine,
     ui,
-    {
+    stub({
       injectMessage(role, content) {
         injected.push({ role, content });
       },
-    },
+    }),
     parser,
   );
   assert.equal(result.terminate, true);

@@ -9,10 +9,14 @@ import IRCFormat from "../formats/ircFormat.js";
 import CleanFormat from "../formats/cleanFormat.js";
 import FountainFormat from "../formats/fountainFormat.js";
 
+/** @import ChatManager from "./chatManager.js" */
+/** @import {Identity, ModelIdentity, Ui} from "../shared/contracts.js" */
+
 /**
  * Manages the terminal user interface, including message display,
  * tool monitoring, and input handling. Every display method filters its
  * arguments with terminalText, because they may come from a model or a file.
+ * @implements {Ui}
  */
 class TerminalUI {
   /**
@@ -71,7 +75,7 @@ class TerminalUI {
   /**
    * Sets the agent nickname and propagates the change to the config.
    * @param {string} newNick The new nickname of the agent.
-   * @param {object} [chatManager] The chat manager instance for persistence.
+   * @param {ChatManager} [chatManager] The chat manager instance for persistence.
    */
   setAgentNickname(newNick, chatManager = null) {
     this.model.nickname = newNick;
@@ -108,8 +112,8 @@ class TerminalUI {
 
   /**
    * Sets the shared user and model identity objects.
-   * @param {object} user The user identity object.
-   * @param {object} model The model identity object.
+   * @param {Identity} user The user identity object.
+   * @param {ModelIdentity} model The model identity object.
    */
   setIdentities(user, model) {
     this.user = user;

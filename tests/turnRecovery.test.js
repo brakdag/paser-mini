@@ -7,6 +7,7 @@ import RepetitionDetector from "../src/core/repetitionDetector.js";
 import GeminiAdapter from "../src/infrastructure/gemini/adapter.js";
 import { normalizeToolResult } from "../src/core/toolResult.js";
 import { ModelSafetyError, ModelEmptyResponseError, UserInterruptException } from "../src/shared/exceptions.js";
+import stub from "./stub.js";
 
 const TOOL_CALL = 'Əread("fixture.txt")';
 
@@ -32,7 +33,7 @@ function harness(t, post) {
     displayThought() {},
   };
   const adapter = new GeminiAdapter({
-    ui,
+    ui: stub(ui),
     configManager: {
       get(key, fallback) {
         return key === "rpm_limit" ? 60000000 : fallback;
@@ -49,10 +50,23 @@ function harness(t, post) {
     toolTracker: { reset() {} },
     async executeToolCall(name, args) {
       calls.push({ name, args });
-      return { response: "Tool result", result: null, outcome: normalizeToolResult("Tool result") };
+      return {
+        response: "Tool result",
+        result: null,
+        outcome: normalizeToolResult("Tool result"),
+        success: true,
+        terminate: false,
+      };
     },
   };
-  const processor = new TurnProcessor(adapter, {}, new SmartToolParser(), engine, ui, new RepetitionDetector());
+  const processor = new TurnProcessor(
+    adapter,
+    {},
+    new SmartToolParser(),
+    stub(engine),
+    stub(ui),
+    new RepetitionDetector(),
+  );
   return { adapter, processor, transport, pop, errors, messages, calls };
 }
 
@@ -676,7 +690,7 @@ test("a rejected call in another syntax resends the message", async (t) => {
     const configManager = { get: t.mock.fn((_key, fallback) => fallback), save: t.mock.fn() };
     const ui = { displayInfo: t.mock.fn(), displayError: t.mock.fn() };
 
-    await SystemCommands.handleThink({ configManager }, ui, input);
+    await SystemCommands.handleThink(stub({ configManager }), stub(ui), input);
 
     assert.deepEqual(
       configManager.save.mock.calls.map((call) => call.arguments),

@@ -28,7 +28,7 @@ The "Hands". A minimalist, schema-driven toolset.
 
 ### 🧱 Shared Modules (`src/shared/`)
 
-Logging, configuration storage, errors and tool schemas used by every layer. Dependencies
+Logging, configuration storage, errors, tool schemas and [contracts](typechecking.md#contracts) used by every layer. Dependencies
 point in one direction, enforced by ESLint (`eslint.limits.js`):
 
 `core` → `infrastructure`, `tools` → `shared`, `utils`, `formats`

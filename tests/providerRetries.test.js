@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { AxiosError } from "axios";
 import ApiCommunicator from "../src/core/apiCommunicator.js";
+import stub from "./stub.js";
 
 const providers = [
   "gemini",
@@ -69,7 +70,7 @@ async function fixture(provider, transport) {
     const result = await transport(config, dispatches.length);
     return { data: result, status: 200, statusText: "OK", headers: {}, config };
   };
-  const api = new ApiCommunicator(adapter, {});
+  const api = new ApiCommunicator(adapter, stub({}));
   return { adapter, api, before, dispatches, waits, settings };
 }
 

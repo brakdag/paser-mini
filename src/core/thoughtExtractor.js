@@ -1,5 +1,7 @@
 import logger from "../shared/logger.js";
 
+/** @import {Ui} from "../shared/contracts.js" */
+
 /**
  * Utility class for extracting thought blocks from AI responses.
  */
@@ -7,7 +9,7 @@ class ThoughtExtractor {
   /**
    * Extracts thoughts from the AI response and displays them via the UI.
    * @param {string} response The AI response text.
-   * @param {object} ui The UI instance for displaying thoughts.
+   * @param {Pick<Ui, "displayThought">} ui The UI instance for displaying thoughts.
    * @returns {string} The response text with thoughts removed.
    */
   static extract(response, ui) {

@@ -1,13 +1,16 @@
 import parseCommandArguments from "../../utils/commandArguments.js";
 
+/** @import ChatManager from "../chatManager.js" */
+/** @import TerminalUI from "../terminalUI.js" */
+
 /**
  * Handles AI-related commands such as connecting to providers and injecting messages.
  */
 class AICommands {
   /**
    * Configures and activates a custom chat-completions endpoint.
-   * @param {object} chatManager - Session manager.
-   * @param {object} ui - Terminal UI.
+   * @param {ChatManager} chatManager - Session manager.
+   * @param {TerminalUI} ui - Terminal UI.
    * @param {string} payload - Endpoint URL; authentication comes from CUSTOM_API_KEY.
    * @returns {Promise<boolean>} Whether the command was handled.
    */
@@ -43,8 +46,8 @@ class AICommands {
 
   /**
    * Injects a message into the chat history and displays it in the UI.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} message The message to inject.
    * @returns {Promise<boolean>} True if the operation succeeded.
    */
@@ -81,8 +84,8 @@ class AICommands {
   /**
    * Handles the provider connection process.
    * Accepts a direct provider name (e.g. 'cerebras.ai') or shows an interactive menu.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} [providerArg] - Optional provider name, id, or index.
    * @returns {Promise<boolean>} True if the operation succeeded.
    */

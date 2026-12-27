@@ -1,9 +1,12 @@
 import GithubTools from "../tools/githubTools.js";
 import logger from "../shared/logger.js";
 
+/** @import {Identity, ModelIdentity, Ui} from "../shared/contracts.js" */
+
 /**
  * Provides a UI implementation for interacting with GitHub issues, acting as a bridge
  * between the ChatManager and the GitHub API.
+ * @implements {Ui}
  */
 class GitHubUI {
   /**
@@ -134,8 +137,8 @@ class GitHubUI {
 
   /**
    * Stores the shared identities used by the turn processor.
-   * @param {object} user - The user identity object.
-   * @param {object} model - The model identity object.
+   * @param {Identity} user - The user identity object.
+   * @param {ModelIdentity} model - The model identity object.
    * @returns {void}
    */
   setIdentities(user, model) {

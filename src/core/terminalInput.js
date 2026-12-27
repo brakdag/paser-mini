@@ -241,7 +241,7 @@ export class TerminalInput {
   /**
    * Temporarily transfers the physical terminal to a user-owned interactive session.
    * Keystrokes bypass readline, queues and session logs, including passwords.
-   * @param {object} session - Interactive terminal with write and resize methods.
+   * @param {{write: (keys: string) => void, resize: (columns: number, rows: number) => void}} session - Interactive terminal.
    * @param {(output: (text: string) => void) => Promise<object>} operation - Operation completed by the remote shell.
    * @returns {Promise<object>} Operation result after restoring chat input.
    */
