@@ -88,7 +88,8 @@ function shortenText(value, fraction) {
     if (value.length <= length) return value;
     const marker = "\n[Context truncated]\n";
     const head = Math.ceil((length - marker.length) / 2);
-    return value.slice(0, head) + marker + value.slice(-(length - marker.length - head));
+    // A cut can split an emoji, and half of one is not valid text.
+    return (value.slice(0, head) + marker + value.slice(-(length - marker.length - head))).toWellFormed();
   }
   if (Array.isArray(value)) {
     const items = value.map((item) => shortenText(item, fraction));

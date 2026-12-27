@@ -128,3 +128,5 @@
 - **Probado con la aplicación real** y un modelo que repite siempre la misma llamada: se detuvo a los 10 errores y, con `--max-requests 3`, a los 3 pedidos. Antes había hecho 400 hasta que la prueba lo cortó.
 - **Pruebas:** se rompieron a propósito 7 protecciones, y las pruebas las detectaron todas.
 - **Sin cubrir:** el límite es por turno, así que con muchas issues el total puede ser mayor.
+
+**`/trunc` y los emojis.** Al recortar un texto podía dejar medio emoji, que no es texto válido: pasaba en dos de cuatro largos probados. Apareció al escribir D40 y estaba anotado en D53.

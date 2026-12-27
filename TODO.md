@@ -4,7 +4,7 @@
 
 Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, D33, D36, D37, D54, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md), igual que [D32, D34, D35, D38 a D40, D42, D55, D59 y D60](docs/work-history-2026-12-27.md).
 
-**Estado al 2026-12-27:** 1.425 pruebas aprobadas y 96,09 % de líneas cubiertas. En seguridad solo queda D57, de prioridad baja.
+**Estado al 2026-12-27:** 1.426 pruebas aprobadas y 96,10 % de líneas cubiertas. En seguridad solo queda D57, de prioridad baja.
 
 **Para retomar:** no quedan tareas de prioridad alta. Conviene seguir con D45, que es chica, y con D41, que reduce lo que ocupa cada pedido. D61 espera una decisión. Los modelos predeterminados existen, pero todavía no se probaron con un pedido real, porque para eso hay que usar las claves de la persona (D62).
 
@@ -104,7 +104,6 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
   - [ ] Lo que se escribe mientras llega una respuesta se mezcla con ella en la pantalla y, al interrumpirla, queda un renglón de más.
   - [ ] `session.log` se crea legible para otros usuarios del equipo y crece sin límite. Usar permisos `0600` y rotarlo.
   - [ ] `/connect .` se conecta al primer proveedor de la lista.
-  - [ ] `/trunc` puede cortar un emoji por la mitad y dejar un texto inválido. Usar `toWellFormed()`, como en D40.
   - [ ] Por lectura: `/models` puede esperar 10 minutos si el catálogo no responde, y en Cloudflare no hay límite.
   - [ ] Por lectura: sin `mcp.json`, `/mcp` muestra un error en lugar de «no hay servidores».
 
