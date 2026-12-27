@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { parse } from "dotenv";
+import { INSTRUCTIONS_FILE, readInstructions } from "./projectInstructions.js";
 import { KNOWN_VARIABLES, setProjectVariables } from "../shared/environment.js";
 import PathValidator from "../utils/pathValidator.js";
 
@@ -28,6 +29,7 @@ const COMMAND_KEYS = new Set(["execute_enabled", "compatible_base_url", "compati
  * @property {string} [definedBy] - Environment variable that makes it unnecessary when defined.
  * @property {boolean} [tools] - Whether it only matters when the agent has tools.
  * @property {boolean} [role] - Whether it is the default role.
+ * @property {boolean} [prompt] - Whether it is a part of the usual system prompt.
  * @property {string} [provider] - Provider whose conversation it redirects.
  * @property {boolean} [required] - Whether Paser Mini cannot start without it.
  */
@@ -90,6 +92,15 @@ function serverRequest(name, config) {
  */
 function roleRequest(text) {
   return request(["role", text], "Role", `${ROLE_FILE} adds instructions: ${text}`, { tools: true, role: true });
+}
+
+/**
+ * @param {string} text - Contents of AGENTS.md.
+ * @returns {TrustRequest} Request to add them to the system prompt.
+ */
+function instructionsRequest(text) {
+  const detail = `${INSTRUCTIONS_FILE} tells the agent how to work: ${text}`;
+  return request(["instructions", text], "Instructions", detail, { tools: true, prompt: true });
 }
 
 /**
@@ -343,6 +354,14 @@ export default class ProjectTrust {
   }
 
   /**
+   * @param {string} text - Contents of AGENTS.md.
+   * @returns {boolean} Whether the user approved these exact instructions.
+   */
+  allowsInstructions(text) {
+    return this.#allows(instructionsRequest(text));
+  }
+
+  /**
    * @param {TrustRequest} entry - Request.
    * @returns {boolean} Whether it can be used.
    */
@@ -354,9 +373,10 @@ export default class ProjectTrust {
    * @param {TrustRequest} entry - Request.
    * @returns {boolean} Whether this run would use it, and so it is worth asking.
    */
-  #isRelevant({ tools, role, definedBy }) {
-    const { pureMode, fileSystemInstruction, injectSystemInstruction } = this.#options;
+  #isRelevant({ tools, role, prompt, definedBy }) {
+    const { pureMode, systemInstruction, fileSystemInstruction, injectSystemInstruction } = this.#options;
     if (tools && pureMode) return false;
+    if (prompt && systemInstruction !== undefined) return false;
     if (role && (fileSystemInstruction || injectSystemInstruction)) return false;
     return !definedBy || process.env[definedBy] === undefined;
   }
@@ -364,11 +384,13 @@ export default class ProjectTrust {
   /** @returns {TrustRequest[]} Everything that the project files ask for now. */
   #collect() {
     const role = readText(path.join(this.#root, ROLE_FILE));
+    const instructions = readInstructions(this.#root);
     return [
       ...linkRequests(this.#root),
       ...serverRequests(this.#root),
       ...settingsRequests(this.#config.localConfig),
       ...(role === null ? [] : [roleRequest(role)]),
+      ...(instructions === null ? [] : [instructionsRequest(instructions)]),
       ...environmentRequests(this.#readVariables(), this.#config.globalConfig.compatible_api_key_env),
     ];
   }

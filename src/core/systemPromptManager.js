@@ -1,6 +1,7 @@
 import fsp from "fs/promises";
 import { AVAILABLE_TOOLS, generateSystemInstruction, githubInstruction } from "../infrastructure/registry.js";
 import mcpManager from "../infrastructure/mcpManager.js";
+import { instructionsSection, readInstructions } from "./projectInstructions.js";
 import { ROLE_FILE } from "./projectTrust.js";
 import logger from "../shared/logger.js";
 
@@ -110,6 +111,13 @@ export class SystemPromptManager {
     return !this.trust || this.trust.allowsRole(await fsp.readFile(ROLE_FILE, "utf8"));
   }
 
+  /** @returns {string[]} Section with the instructions of the project, if it has some and the user accepted them. */
+  #approvedInstructions() {
+    const text = readInstructions();
+    const isApproved = text !== null && (!this.trust || this.trust.allowsInstructions(text));
+    return isApproved ? [instructionsSection(text)] : [];
+  }
+
   /**
    * Builds the system prompt and selects the tools that the model can use.
    * @param {Partial<CliOptions>} options - The parsed CLI options from commander.
@@ -130,7 +138,7 @@ export class SystemPromptManager {
     const names = Object.keys(filteredTools);
     const parts = [generateSystemInstruction(names, mcpManager.getSchemas())];
     if (options.githubMode) parts.push(githubInstruction(names));
-    const baseInstr = options.systemInstruction ?? parts.join("\n\n");
+    const baseInstr = options.systemInstruction ?? [...parts, ...this.#approvedInstructions()].join("\n\n");
 
     return { systemInstruction: composeInstruction(injection, baseInstr), filteredTools, pureMode: false };
   }

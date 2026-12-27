@@ -424,3 +424,13 @@
 - **De dónde salen los mensajes:** 24 textos reales, de la documentación, del código de vLLM y llama.cpp, y de informes públicos de otros agentes. Están en `tests/contextOverflow.test.js`.
 - **Pruebas:** diez proveedores simulados, cada uno con su forma de rechazar y de contar, y la aplicación real en una terminal. Entre D75, D77 y D78 se rompieron a propósito 84 protecciones. Seis no las detectaba nadie, y ahora tienen su prueba.
 - **Sin cubrir:** no se probó con modelos reales. Z.AI solo recibe lo que es común a todos. Ollama no rechaza: ignora el comienzo sin avisar, y desde acá no se puede saber.
+
+**D79 · Seguir las instrucciones de `AGENTS.md`.** Terminada. Era una de las ideas del TODO.
+
+- **Qué es:** un archivo en la raíz del proyecto que dice cómo trabajar en él, por ejemplo qué comando corre las pruebas. Lo comparten varios agentes, y este repositorio ya tiene el suyo.
+- **Ahora** su contenido va al final del prompt del sistema. Antes el modelo solo se enteraba si lo abría por su cuenta.
+- **Pasa por la aprobación del proyecto,** como el rol: un repositorio ajeno podría traer instrucciones que perjudiquen a la persona. Se pregunta la primera vez y cada vez que cambia. `--pipeline` y `--github-mode` lo ignoran si nadie lo aprobó.
+- **Costo:** viaja en cada pedido, así que entran los primeros 10.000 caracteres, unos 3.000 tokens. Si es más largo, el modelo sabe desde qué línea leer el resto. El de este repositorio ocupa unos 800 tokens.
+- **Enlaces:** uno que salga del proyecto o que lleve a un archivo con credenciales se ignora, porque su contenido llegaría al proveedor. Uno a `CLAUDE.md`, que es habitual, funciona.
+- **Pruebas:** en la aplicación real, con la pregunta incluida. Se rompieron a propósito 14 protecciones. Una no la detectaba nadie, la de no preguntar cuando no hay herramientas, y ahora tiene su prueba.
+- **Sin cubrir:** solo se usa el de la carpeta donde se abre Paser Mini, no los de sus subcarpetas ni los de las que la contienen.
