@@ -40,13 +40,12 @@ const DEBT = {
   "src/infrastructure/openrouter/adapter.js": { complexity: 20 },
   "src/infrastructure/toolDefinitions.js": { params: 5 },
   "src/tools/binaryTools.js": { complexity: 19, params: 7 },
-  "src/tools/evalTools.js": { lines: 92 },
+  "src/tools/evalTools.js": { lines: 82 },
   "src/tools/fileTools.js": { lines: 51 },
   "src/tools/loadTools.js": { complexity: 15, lines: 52, depth: 5 },
   "src/tools/searchTools.js": { lines: 64 },
-  "src/tools/systemTools.js": { complexity: 15 },
   "src/utils/gitPatchPaths.js": { complexity: 18 },
-  "src/utils/pathValidator.js": { complexity: 15, lines: 58, depth: 6 },
+  "src/utils/pathValidator.js": { complexity: 15, lines: 56, depth: 6 },
   "src/utils/retryHandler.js": { complexity: 18 },
 };
 

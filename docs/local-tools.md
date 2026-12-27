@@ -31,7 +31,8 @@ be re-included before its children can be re-included. Git's global excludes and
 `.git/info/exclude` are not read. Each rules file is limited to 64 KiB; an unreadable
 or oversized nested rules file skips its subtree with a diagnostic.
 
-`.git`, `.paser-mini`, `.codex`, `.agents` and `.aws` are always excluded at every
+[Protected directories](#project-path-policy) and
+[files with credentials](#files-with-credentials) are always excluded at every
 depth, even if negated in `.gitignore` or explicitly requested. Scanning skips
 symlink entries; explicitly indexed directory aliases and symlinked project roots
 remain supported within the project path policy.
@@ -169,12 +170,13 @@ working directory does not change it. Tests and embedded callers can create an
 explicit policy with `new PathValidator({ root })`; `FileTools`, `SearchTools`,
 `LoadTools` and `EvalTools` accept it as `{ pathValidator }`.
 
-File mutations preserve the project root and any `.git`, `.paser-mini`, `.codex`,
-`.agents` or `.aws` subtree, including aliases to those paths. Removing or moving
-a parent containing such metadata is also refused before changing anything.
-Other dot-prefixed names such as `..cache`, `.gitignore` and `.github` remain
-editable. The same checks apply to JSON updates, binary extraction, heap snapshot
-and documentation destinations, and the `BrowserFS` convenience helpers.
+File mutations preserve the project root and the protected directories: `.git`,
+`.paser-mini`, `.codex`, `.agents`, `.aws`, `.claude`, `.cursor` and `.gemini`,
+including aliases to those paths. Several of them name commands that Git or another
+agent runs. Removing or moving a parent containing such metadata is also refused
+before changing anything. Other dot-prefixed names such as `..cache`, `.gitignore`
+and `.github` remain editable. The same checks apply to JSON updates, binary
+extraction and documentation destinations, and the `BrowserFS` convenience helpers.
 Mutation paths resolve parent components before use, preserving the final symlink,
 so recursive parent creation does not create directories discarded by `..`.
 
@@ -189,6 +191,32 @@ This policy checks filesystem paths before use. It does not provide operating
 system isolation against concurrent path changes or inode aliases such as hard
 links. Application-owned persistence writes its own state directly. Shell commands, debugger commands and code launched by analysis/documentation
 tools still run with the user's permissions.
+
+## Files with credentials
+
+Tools neither read nor change the files that usually hold credentials. What a tool
+returns reaches the model, and a page or an issue could ask it to send that somewhere.
+
+| Files | Examples |
+| --- | --- |
+| Environment files | `.env`, `.env.local`, `prod.env`, `.envrc` |
+| Git configuration | `.git/config`, because the URL of a remote can include a token |
+| Paser Mini configuration | `.paser-mini/config/`, because MCP servers and web headers can include tokens |
+
+Templates such as `.env.example` are ordinary files. The rule applies to every tool and
+follows links: `grep` and `index` skip these files, `diff` names them without their
+contents, and code in `run` cannot open them. Secrets in other files, such as private
+keys or `.npmrc`, are not recognized.
+
+The commands that the agent runs with `execute`, `eslint` or `inspect` do not receive the
+[credentials of Paser Mini](operations.md#executables-and-credentials) in their
+environment. If one still appears in the output of `execute`, its name is shown instead.
+This avoids accidents, but it is not a barrier: with `/execute` on, a command can open any
+file of the user. `GITHUB_TOKEN` is one of those credentials, so the GitHub CLI needs its
+own login or `GH_TOKEN`.
+
+To share one of these files on purpose, type the command yourself, such as `! cat .env`.
+The commands that you type keep the whole environment.
 
 ## Git repository policy
 
@@ -222,8 +250,9 @@ fallback. Each call gets a fresh JavaScript context and a separate mount, PID,
 network, IPC and user namespace. The project is writable; existing top-level protected
 metadata entries are mounted read-only. `/usr` and runtime libraries are
 read-only, `/tmp` and `/dev` are private, and the host home, environment and
-network are not inherited. Project-local secrets remain readable: choose the
-project root accordingly. External symlinks cannot expose unmounted host paths.
+network are not inherited. [Files with credentials](#files-with-credentials) cannot be
+opened; every other project file is readable. External symlinks cannot expose
+unmounted host paths.
 Do not use a project containing hard links to sensitive external files or host
 Unix sockets: a writable project mount retains those inode capabilities.
 

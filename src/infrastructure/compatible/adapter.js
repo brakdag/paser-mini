@@ -1,5 +1,5 @@
 import OpenAICompatibleAdapter from "../openAICompatibleAdapter.js";
-import { environmentVariable } from "../../shared/environment.js";
+import { customCredential } from "../../shared/environment.js";
 
 /**
  * Validates the user-defined endpoint before opening any connection.
@@ -23,7 +23,7 @@ function endpoint(configManager) {
   if (keyEnv != null && (typeof keyEnv !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(keyEnv))) {
     throw new Error("compatible_api_key_env must name an environment variable");
   }
-  const key = environmentVariable(keyEnv || "CUSTOM_API_KEY");
+  const key = customCredential(keyEnv || "CUSTOM_API_KEY");
   if (keyEnv && !key) throw new Error("Configured compatible API credential is missing");
   if (key != null && (typeof key !== "string" || /[\r\n]/.test(key))) {
     throw new Error("Compatible API key must be a single-line string");

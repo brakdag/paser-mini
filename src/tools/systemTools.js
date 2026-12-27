@@ -4,6 +4,7 @@ import fs from "fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
 import PathValidator from "../utils/pathValidator.js";
+import { commandEnvironment, hideCredentials } from "../shared/environment.js";
 import { registerSchemas } from "../infrastructure/schemaRegistry.js";
 
 const EXEC_TIMEOUT_MS = 60000;
@@ -45,6 +46,7 @@ export class SystemTools {
     return this.#execFilePromise(process.execPath, [cli, ...args], {
       timeout: EXEC_TIMEOUT_MS,
       cwd: process.cwd(),
+      env: commandEnvironment(),
     });
   }
 
@@ -176,34 +178,42 @@ export class SystemTools {
   }
 
   /**
+   * Starts a shell. The commands of the agent do not receive the credentials of Paser Mini.
+   * @param {string} command The command to execute.
+   * @param {boolean} loginShell Whether the user typed it.
+   * @returns {Promise<{stdout: string, stderr?: string}>} Captured output.
+   */
+  #runShell(command, loginShell) {
+    const env = loginShell ? { ...process.env } : commandEnvironment();
+    const options = { cwd: process.cwd(), timeout: EXEC_TIMEOUT_MS, env };
+    return loginShell && process.platform !== "win32"
+      ? this.#execFilePromise(process.env.SHELL || "/bin/sh", ["-lc", command], options)
+      : this.#execPromise(command, options);
+  }
+
+  /**
    * Executes a command in the system shell or the user's login shell.
    * @param {string} command The command to execute.
    * @param {object} [options] Shell options.
-   * @param {boolean} [options.loginShell] Load the user's shell profile and PATH.
+   * @param {boolean} [options.loginShell] Run it as typed by the user: with their profile, PATH and every variable.
    * @returns {Promise<string|object>} The command output and failure metadata.
    * @throws {Error} If the bash command fails.
    */
   async execute(command, { loginShell = false } = {}) {
     try {
-      const options = {
-        cwd: process.cwd(),
-        timeout: EXEC_TIMEOUT_MS,
-        env: { ...process.env },
-      };
-      const { stdout, stderr } =
-        loginShell && process.platform !== "win32"
-          ? await this.#execFilePromise(process.env.SHELL || "/bin/sh", ["-lc", command], options)
-          : await this.#execPromise(command, options);
-      return [stdout, stderr].filter(Boolean).join("\n") || "Command executed successfully (no output).";
+      const { stdout, stderr } = await this.#runShell(command, loginShell);
+      const output = hideCredentials([stdout, stderr].filter(Boolean).join("\n"));
+      return output || "Command executed successfully (no output).";
     } catch (e) {
+      const [message, stdout, stderr] = [e.message, e.stdout, e.stderr].map((text) => hideCredentials(text || ""));
       return {
         isError: true,
-        content: [{ type: "text", text: `Bash error: ${e.message}\n${e.stdout || ""}\n${e.stderr || ""}` }],
+        content: [{ type: "text", text: `Bash error: ${message}\n${stdout}\n${stderr}` }],
         exitCode: e.code ?? null,
         signal: e.signal ?? null,
         timedOut: e.killed === true && e.code == null,
-        stdout: e.stdout || "",
-        stderr: e.stderr || "",
+        stdout,
+        stderr,
       };
     }
   }

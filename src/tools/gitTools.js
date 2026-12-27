@@ -1,5 +1,5 @@
 import { execFile } from "child_process";
-import PathValidator from "../utils/pathValidator.js";
+import PathValidator, { holdsSecrets, refuseSecrets } from "../utils/pathValidator.js";
 import gitPatchPaths from "../utils/gitPatchPaths.js";
 import {
   projectFiles,
@@ -204,10 +204,17 @@ export default class GitTools {
       trim: false,
       options,
     });
-    const missing = await this.#missingFilters(projectFiles(names), filters);
-    const stdout = await this.#run([...DIFF, "--", target], undefined, { options });
-    if (!missing.length) return stdout || "No changes found.";
-    return `${filtersNotRun(missing)} Files that use them may show changes that are not real.\n\n${stdout}`;
+    const files = projectFiles(names);
+    const missing = await this.#missingFilters(files, filters);
+    const secrets = files.filter(holdsSecrets);
+    // The names are only needed to leave something out, because the list can be long.
+    const targets = secrets.length ? files.filter((name) => !holdsSecrets(name)) : [target];
+    const stdout = targets.length ? await this.#run([...DIFF, "--", ...targets], undefined, { options }) : "";
+    const notes = [
+      missing.length && `${filtersNotRun(missing)} Files that use them may show changes that are not real.`,
+      secrets.length && `Not shown, because they may contain credentials: ${secrets.join(", ")}.`,
+    ];
+    return [...notes, stdout].filter(Boolean).join("\n\n") || "No changes found.";
   }
 
   /**
@@ -297,7 +304,9 @@ export default class GitTools {
     const tracked = await this.#run(["--literal-pathspecs", "ls-files", "-z", "--", safePath], undefined, {
       trim: false,
     });
-    const missing = await this.#missingFilters(projectFiles(tracked), filters);
+    const files = projectFiles(tracked);
+    refuseSecrets(files);
+    const missing = await this.#missingFilters(files, filters);
     if (missing.length) {
       // Do not suggest a way around it: the model could take it, and the filter may be hostile.
       throw new Error(`${filtersNotRun(missing)} Ask the user to restore ${filePath} from a terminal.`);

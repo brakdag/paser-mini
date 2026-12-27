@@ -148,10 +148,10 @@ export default class JsonTools {
    * @returns {Promise<void>} Success is implicit.
    */
   async updateJsonNode(filePath, pathStr, value) {
-    const data = JSON.parse(await readEditableText(PathValidator.getSafePath(filePath)));
+    const safePath = PathValidator.getSafeMutationPath(filePath);
+    const data = JSON.parse(await readEditableText(safePath));
     const parts = this.#parsePath(pathStr);
     const updatedData = this.#setByPathImmutable(data, parts, value);
-    const safePath = PathValidator.getSafeMutationPath(filePath);
     await fs.writeFile(safePath, JSON.stringify(updatedData, null, 2), "utf8");
   }
 }

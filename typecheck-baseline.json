@@ -268,13 +268,6 @@
       "count": 1
     },
     {
-      "file": "tests/perfTools.test.js",
-      "code": 2554,
-      "message": "Expected 1 arguments, but got 0.",
-      "source": "snapshot",
-      "count": 1
-    },
-    {
       "file": "tests/retryHandler.test.js",
       "code": 2341,
       "message": "Property '_getExponentialDelay' is private and only accessible within class 'RetryHandler'.",

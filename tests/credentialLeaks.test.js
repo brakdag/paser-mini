@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { inspect } from "node:util";
 import { AxiosError } from "axios";
 import GeminiAdapter from "../src/infrastructure/gemini/adapter.js";
+import CompatibleAdapter from "../src/infrastructure/compatible/adapter.js";
+import InspectTools from "../src/tools/inspectTools.js";
+import { commandEnvironment } from "../src/shared/environment.js";
 import describeError from "../src/utils/describeError.js";
 
 const SECRET = "test-secret-value";
@@ -76,4 +79,39 @@ test("error reports accept cycles and values that are not errors", () => {
   assert.match(describeError(error), /Loop/);
   assert.equal(describeError("plain"), "plain");
   assert.equal(describeError({ code: 7 }), "{ code: 7 }");
+});
+
+test("commands do not receive a credential whose name the user chose", (t) => {
+  t.after(() => delete process.env.MY_SERVER_KEY);
+  process.env.MY_SERVER_KEY = SECRET;
+  const settings = {
+    compatible_base_url: "http://127.0.0.1:9/v1",
+    model_name: "local",
+    compatible_api_key_env: "MY_SERVER_KEY",
+  };
+  const adapter = new CompatibleAdapter({
+    ui: {},
+    configManager: {
+      get(key, fallback) {
+        return settings[key] ?? fallback;
+      },
+    },
+  });
+  assert.equal(adapter.apiKey, SECRET);
+  assert.equal(commandEnvironment().MY_SERVER_KEY, undefined);
+  assert.equal(commandEnvironment().PATH, process.env.PATH);
+});
+
+test("the debugged program does not receive the credentials", async () => {
+  const environments = [];
+  const inspector = new InspectTools({
+    spawnProcess(_command, _args, options) {
+      environments.push(options.env);
+      throw new Error("not started");
+    },
+  });
+  await assert.rejects(inspector.inspect("src/main.js"), /not started/);
+  assert.equal(environments[0].PATH, process.env.PATH);
+  assert.equal(environments[0].GEMINI_API_KEY, undefined);
+  assert.ok(process.env.GEMINI_API_KEY);
 });

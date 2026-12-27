@@ -17,6 +17,17 @@
 - **Dónde se aplica:** la terminal, los pensamientos en `session.log`, los errores fatales y `--pipeline`, donde stdout solo se filtra si es una terminal. La salida de `!` y `/tool` conserva los colores. La de `/ssh` no se filtra.
 - **Prueba:** recorre todos los métodos `display*`, así que un método nuevo tiene que sumarse a ella.
 
+**D29 · Alejar los secretos del agente.** Terminada, con más alcance que la propuesta.
+
+- **Alcance real:** se probaron 43 caminos para sacar o cambiar un secreto, y los 43 funcionaban. Además de `.env`, salían los tokens de `.git/config` y de `.paser-mini/config/mcp.json`.
+- **Archivos:** la regla está en `src/utils/pathValidator.js`, así que vale para todas las herramientas y también a través de enlaces. `grep` e `index` omiten esos archivos, `diff` los nombra sin mostrarlos y el código de `run` no los puede abrir. Las plantillas, como `.env.example`, siguen disponibles.
+- **Comandos:** los del agente ya no reciben las claves de Paser Mini. Si una aparece igual en la salida de `execute`, se muestra su nombre. Los que escribe la persona con `!` conservan todo su entorno.
+- **`snapshot`:** se quitó, porque el volcado de memoria contiene todas las claves.
+- **Carpetas protegidas:** la lista quedó en un solo lugar y suma `.claude`, `.cursor` y `.gemini`.
+- **Pruebas:** una tabla recorre las 28 operaciones que abren un archivo, con siete rutas cada una. Se rompieron a propósito 22 protecciones, y las pruebas las detectaron todas. También se probó la aplicación real en un pseudoterminal.
+- **Límites:** con `/execute on`, un comando puede leer cualquier archivo de la persona, incluso `.env`. No se reconocen otros secretos, como las claves privadas o `.npmrc`. Borrar una carpeta borra también el `.env` que tenga adentro.
+- **Sin cubrir:** las cabeceras de `fetch_headers`, que van a cualquier sitio y pasaron a D58.
+
 **D30 · Un error de tipeo en `/execute` activa la shell.** Terminada. Solo acepta `on`, `off` o nada; con otro texto muestra el uso y no cambia ni guarda nada.
 
 **D33 · `replace` y `sed` dañan los archivos que no están en UTF-8.** Terminada.

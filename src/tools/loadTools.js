@@ -2,12 +2,11 @@ import fs from "fs/promises";
 import { constants } from "fs";
 import path from "path";
 import ignore from "ignore";
-import PathValidator from "../utils/pathValidator.js";
+import PathValidator, { holdsSecrets, PROTECTED_NAMES } from "../utils/pathValidator.js";
 
 const FILE_SIZE_LIMIT = 100 * 1024;
 const IGNORE_SIZE_LIMIT = 64 * 1024;
 const BOUNDARY = "---çç";
-const INTERNAL_NAMES = new Set([".git", ".paser-mini", ".codex", ".agents", ".aws"]);
 const DEFAULT_LIMITS = {
   maxIndexFiles: 1000,
   maxIndexEntries: 10000,
@@ -210,7 +209,8 @@ class LoadTools {
         } else {
           state.visited += 1;
           const fullPath = path.join(directory, entry.name);
-          if (!INTERNAL_NAMES.has(entry.name) && !this.#isIgnored(fullPath, entry.isDirectory(), layers)) {
+          const hidden = PROTECTED_NAMES.has(entry.name) || holdsSecrets(path.relative(state.root, fullPath));
+          if (!hidden && !this.#isIgnored(fullPath, entry.isDirectory(), layers)) {
             if (entry.isDirectory()) await this.#scan(fullPath, layers, state, depth + 1);
             else if (entry.isFile()) await this.#indexFile(fullPath, state);
           }
@@ -300,7 +300,7 @@ class LoadTools {
     for (let i = 0; i < segments.length && !excluded; i += 1) {
       layers = await this.#rules(current, layers, root);
       current = path.join(current, segments[i]);
-      excluded = INTERNAL_NAMES.has(segments[i]) || this.#isIgnored(current, true, layers);
+      excluded = PROTECTED_NAMES.has(segments[i]) || this.#isIgnored(current, true, layers);
     }
     // Validate root rules before scanning so invalid external rule symlinks reject.
     if (!segments.length) layers = await this.#rules(root, [], root);

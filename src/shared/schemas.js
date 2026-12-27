@@ -109,7 +109,6 @@ const SCHEMAS = {
     })
     .strict(),
   search: z.object({ query: z.string().min(1, "Search query cannot be empty") }),
-  snapshot: z.object({ path: z.string().min(1) }).strict(),
   structure: z.object({ filePath: z.string().min(1), nodePath: z.string() }).strict(),
   token: z.object({}).strict(),
   tree: z.object({}).strict(),

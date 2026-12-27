@@ -59,7 +59,7 @@ const TOOL_DEFINITIONS = {
     requiresBash: true,
   }),
   grep: define(
-    "Search string in path (max 10 results; truncation is reported)",
+    "Search string in path, skipping files with credentials (max 10 results; truncation is reported)",
     "searchTools",
     "searchText",
     SCHEMAS.grep,
@@ -142,7 +142,6 @@ const TOOL_DEFINITIONS = {
   }),
   ast: define("Analyze JavaScript AST", "astTools", "analyze", SCHEMAS.ast),
   metrics: define("Get current process memory and CPU usage", "perfTools", "metrics", SCHEMAS.metrics),
-  snapshot: define("Create a V8 heap snapshot", "perfTools", "snapshot", SCHEMAS.snapshot),
   reset: define("Resets the conversation context", "systemTools", "reset", SCHEMAS.reset),
   index: define(
     "Index up to 1000 files/512 KiB of JSON, respecting nested .gitignore and excluding internal metadata. Reports truncation and skipped paths.",
