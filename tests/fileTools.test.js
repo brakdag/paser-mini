@@ -2,6 +2,7 @@ import { test, describe, before, after } from "node:test";
 import assert from "node:assert";
 import fs from "node:fs/promises";
 import path from "node:path";
+import SmartToolParser from "../src/core/smartParser.js";
 import FileTools from "../src/tools/fileTools.js";
 
 const fileTools = new FileTools();
@@ -127,6 +128,103 @@ describe("fileTools", () => {
     await fileTools.write(filePath, "bye");
     await fileTools.remove(filePath);
     await assert.rejects(() => fileTools.read(filePath), /ENOENT/);
+  });
+});
+
+describe("fileTools.read by lines", () => {
+  let testDir;
+
+  before(async () => {
+    testDir = await fs.mkdtemp(path.join(process.cwd(), "tests", "tmp-read-"));
+  });
+
+  after(async () => {
+    await fs.rm(testDir, { recursive: true, force: true });
+  });
+
+  /**
+   * Creates a file and reads it.
+   * @param {string|Buffer} content - File contents.
+   * @param {...number} range - First and last line.
+   * @returns {Promise<string>} Answer.
+   */
+  const read = async (content, ...range) => {
+    const file = path.join(testDir, "file.txt");
+    await fs.writeFile(file, content);
+    return fileTools.read(path.relative(process.cwd(), file), ...range);
+  };
+
+  test("gives only the lines asked for, and says how many there are", async () => {
+    assert.strictEqual(await read("a\nb\nc\nd\n", 2, 3), "[Lines 2-3 of 4.]\nb\nc");
+    assert.strictEqual(await read("a\nb\nc\nd\n", 3), "[Lines 3-4 of 4.]\nc\nd");
+    assert.strictEqual(await read("a\nb\nc\nd", 4, 900), "[Lines 4-4 of 4.]\nd");
+    assert.strictEqual(await read("a\nb\n\n", undefined, 3), "[Lines 1-3 of 3.]\na\nb\n");
+    assert.strictEqual(await read("a\r\nb\r\nc", 1, 2), "[Lines 1-2 of 3.]\na\r\nb\r");
+    await assert.rejects(read("a\nb\n", 3), /The file has 2 lines/);
+    await assert.rejects(read("a\nb\n", 2, 1), /cannot go before/);
+  });
+
+  test("a file of up to 30,000 characters comes exactly as it is", async () => {
+    const content = "x\n".repeat(15_000);
+    assert.strictEqual(await read(content), content);
+    assert.match(
+      await read(`${content}y`),
+      /^\[Lines 1-15000 of 15001\. Go on with read\(".*file\.txt", 15001\)\.\]\nx\n/,
+    );
+  });
+
+  test("a long file can be read complete by following the answers", async () => {
+    const lines = Array.from({ length: 9000 }, (_, index) => `${index} ${"ñ".repeat(index % 60)}`);
+    const parser = new SmartToolParser();
+    const parts = [];
+    let answer = await read(`${lines.join("\n")}\n`);
+    for (let next = /Go on with (read\(.*\))\./.exec(answer); next; next = /Go on with (read\(.*\))\./.exec(answer)) {
+      parts.push(answer);
+      const { data } = parser.parseCall(next[1]);
+      answer = await fileTools.read(data.args.path, data.args.from, data.args.to);
+    }
+    parts.push(answer);
+    assert.ok(parts.length > 8);
+    parts.forEach((part) => assert.ok(part.length < 30_200));
+    assert.deepStrictEqual(
+      parts.flatMap((part) => part.split("\n").slice(1)),
+      lines,
+    );
+  });
+
+  test("a long range keeps its end in the next call", async () => {
+    assert.match(
+      await read(`${"y".repeat(99)}\n`.repeat(1000), 101, 900),
+      /Go on with read\(".*file\.txt", 401, 900\)\.\]\ny/,
+    );
+  });
+
+  test("a line that does not fit is cut, and the following ones can still be read", async () => {
+    const content = `short\n!${"🦊".repeat(45_000)}\nend\n`;
+    assert.match(await read(content), /^\[Lines 1-1 of 3\. Go on with read\(".*", 2\)\.\]\nshort$/);
+    const [notice, text] = (await read(content, 2)).split("\n");
+    assert.match(
+      notice,
+      /^\[Lines 2-2 of 3\. Line 2 has 90001 characters, and only its beginning follows\. Go on with .*, 3\)/,
+    );
+    assert.strictEqual(text.length, 30_000);
+    assert.ok(text.isWellFormed());
+  });
+
+  test("the warning about the encoding does not count as a line", async () => {
+    const [warning, ...rest] = (await read(Buffer.from("uno\na\xf1o\ntres\n", "latin1"), 2, 2)).split("\n");
+    assert.match(warning, /^\[warning\] Not UTF-8/);
+    assert.deepStrictEqual(rest, ["[Lines 2-2 of 3.]", "año"]);
+  });
+
+  test("a file that would take too much memory is refused, with an alternative", async () => {
+    const file = path.join(testDir, "huge.txt");
+    await fs.writeFile(file, "");
+    await fs.truncate(file, 21 * 1024 * 1024);
+    await assert.rejects(
+      fileTools.read(path.relative(process.cwd(), file), 1, 2),
+      /File too large: 21\.0 MB\. Use tail/,
+    );
   });
 });
 

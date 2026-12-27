@@ -17,6 +17,12 @@ const TOOL_DEFAULTS = {
 };
 
 /**
+ * @param {{from?: number, to?: number}} args - Arguments of a tool.
+ * @returns {string} Lines of the file that it asks for, if it does not want all of them.
+ */
+const lineRange = ({ from, to }) => (from || to ? `:${from ?? 1}-${to ?? ""}` : "");
+
+/**
  * Extracts a human-readable detail string from tool arguments dynamically,
  * avoiding rigid tool-name coupling (Open/Closed Principle).
  * @param {string} toolName - The name of the tool being executed.
@@ -48,7 +54,7 @@ function getToolDetail(toolName, args = {}) {
   if (match) {
     const [key, value] = match;
     if (PATH_KEYS.includes(key)) {
-      const base = path.basename(String(value));
+      const base = `${path.basename(String(value))}${lineRange(args)}`;
       return toolName === "doc" ? `Docs: ${base}` : base;
     }
     if (TRUNCATED_KEYS.includes(key)) {

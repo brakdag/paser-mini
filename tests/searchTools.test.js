@@ -7,6 +7,16 @@ import SearchTools from "../src/tools/searchTools.js";
 import PathValidator from "../src/utils/pathValidator.js";
 
 /**
+ * @param {string} result - Line of the answer of grep.
+ * @returns {{file: string, line: number, content: string}|{warning: string}} Its parts.
+ */
+function parseResult(result) {
+  if (result.startsWith("[warning] ")) return { warning: result.slice(10) };
+  const [, file, line, content] = /^(.+?):(\d+): (.*)$/.exec(result);
+  return { file, line: Number(line), content };
+}
+
+/**
  * Creates a temporary project root with the given files, removed after the test.
  * @param {import("node:test").TestContext} t - The test context used for cleanup.
  * @param {Record<string, string|Buffer>} files - File names mapped to their contents.
@@ -27,7 +37,8 @@ async function createProject(t, files, options = {}) {
   return {
     root,
     async grep(query, searchPath) {
-      return JSON.parse(await tools.searchText(query, searchPath));
+      const text = await tools.searchText(query, searchPath);
+      return text === "No matches." ? [] : text.split("\n").map(parseResult);
     },
     async glob(pattern) {
       return JSON.parse(await tools.searchFilesPatternFixed(pattern));
@@ -45,6 +56,14 @@ const places = (results) => results.filter(({ file }) => file).map(({ file, line
 const IGNORED = { ".gitignore": "dist/\n*.tmp\n*.gen.js\n", "dist/a.js": "needle", "x.tmp": "needle" };
 
 describe("grep", () => {
+  it("answers with lines that say where to read, and with the quotes of the file", async (t) => {
+    const { root } = await createProject(t, { "a.js": "one\n  call(\"two\", 'x\\n');\n", "b.js": "two" });
+    const tools = new SearchTools({ pathValidator: new PathValidator({ root }) });
+    assert.equal(await tools.searchText("two"), "a.js:2: call(\"two\", 'x\\n');\nb.js:1: two");
+    assert.equal(await tools.searchText("absent"), "No matches.");
+    assert.equal(await tools.searchText(" "), "No matches.");
+  });
+
   it("finds text with special characters, alternatives and regular expressions", async (t) => {
     const { grep } = await createProject(t, {
       "code.js": [

@@ -214,8 +214,7 @@ describe("index and BrowserFS share project containment", () => {
       process.chdir(${JSON.stringify(outside)});
       const search = new SearchTools();
       assert.deepEqual(JSON.parse(await search.searchFilesPatternFixed("*.txt")).sort(), ["source.txt"]);
-      const grep = JSON.parse(await search.searchText("source"));
-      assert.deepEqual(grep, [{file:"source.txt",line:1,content:"source"}]);
+      assert.equal(await search.searchText("source"), "source.txt:1: source");
       const load = new LoadTools();
       const index = JSON.parse(await load.index(".", "txt"));
       assert.deepEqual(index.files.map(f => f.path), ["source.txt"]);

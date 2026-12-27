@@ -5,6 +5,7 @@ import { PassThrough } from "node:stream";
 import mcpManager, { McpManager } from "../src/infrastructure/mcpManager.js";
 import ExecutionEngine from "../src/core/executionEngine.js";
 import SmartToolParser from "../src/core/smartParser.js";
+import getToolDetail from "../src/core/toolDetailExtractor.js";
 import ToolExecutor from "../src/core/toolExecutor.js";
 import TurnProcessor from "../src/core/turnProcessor.js";
 import RepetitionDetector from "../src/core/repetitionDetector.js";
@@ -112,6 +113,13 @@ test("the structured result of an MCP server is left out only if the text alread
   assert.equal(isSent({ result: [] }), true);
   // Empty elements in the content do not matter.
   assert.deepEqual(normalizeToolResult({ content: [null, "x"], structuredContent: { result: "x" } }).metadata, {});
+});
+
+test("the terminal shows which lines of a file are read", () => {
+  assert.equal(getToolDetail("read", { path: "src/a.js" }), "a.js");
+  assert.equal(getToolDetail("read", { path: "src/a.js", from: 10, to: 20 }), "a.js:10-20");
+  assert.equal(getToolDetail("read", { path: "src/a.js", from: 10 }), "a.js:10-");
+  assert.equal(getToolDetail("read", { path: "src/a.js", to: 20 }), "a.js:1-20");
 });
 
 test("native typed objects remain JSON results rather than unknown media", () => {

@@ -44,7 +44,8 @@ chooses the files that they return:
 
 | Tool | Limit |
 | --- | --- |
-| `read`, `tail` | 100 KiB. Beyond it they fail |
+| `read` | 30,000 characters. The rest comes [in parts](local-tools.md#reading-files) |
+| `tail` | 100 KiB. Beyond it, it fails |
 | `index`, `load` | 128 KiB. They say what is missing |
 
 The complete text is inside the project because tools cannot open anything outside. Only your user

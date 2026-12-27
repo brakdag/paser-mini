@@ -4,6 +4,45 @@ import PathValidator from "../utils/pathValidator.js";
 import { decodeForReading, readEditableText } from "../utils/textFile.js";
 
 const FILE_SIZE_LIMIT = 100 * 1024;
+/** Longest part of a file in one answer: the same as the common limit of the results. */
+const MAX_PART_CHARS = 30_000;
+/** Reading some lines takes the whole file to memory. */
+const MAX_READ_BYTES = 20 * 1024 * 1024;
+
+/**
+ * Takes some lines of a text, as many as fit in one answer, and explains which ones they are.
+ * @param {string} text - Complete text.
+ * @param {{from: number, to: number, name: string}} range - First and last line, and the file to go on reading.
+ * @returns {string} Explanation and lines.
+ * @throws {Error} If the range has no lines.
+ */
+function readLines(text, { from, to, name }) {
+  const lines = (text.endsWith("\n") ? text.slice(0, -1) : text).split("\n");
+  if (from > lines.length) throw new Error(`The file has ${lines.length} lines`);
+  if (to < from) throw new Error("The last line cannot go before the first one");
+  const last = Math.min(to, lines.length);
+  let end = from - 1;
+  let length = 0;
+  while (end < last && length + lines[end].length < MAX_PART_CHARS) {
+    length += lines[end].length + 1;
+    end += 1;
+  }
+  // A line that does not fit by itself is cut, or nobody could read what follows.
+  const isCut = end < from;
+  if (isCut) end = from;
+  const shown = lines
+    .slice(from - 1, end)
+    .join("\n")
+    .slice(0, MAX_PART_CHARS)
+    .toWellFormed();
+  const notes = [
+    `Lines ${from}-${end} of ${lines.length}.`,
+    isCut && `Line ${from} has ${lines[from - 1].length} characters, and only its beginning follows.`,
+    end < last &&
+      `Go on with read(${[JSON.stringify(name), end + 1, ...(Number.isFinite(to) ? [to] : [])].join(", ")}).`,
+  ];
+  return `[${notes.filter(Boolean).join(" ")}]\n${shown}`;
+}
 
 /**
  * Provides tools for file operations.
@@ -36,19 +75,6 @@ class FileTools {
       throw new Error("Multiple results");
     }
     return content.replace(searchText, () => replaceText);
-  }
-
-  /**
-   * Reads the full content of a file if it's within size limits.
-   * @param {string} safePath The absolute path to the file.
-   * @returns {Promise<string>} The file contents.
-   */
-  async #readFull(safePath) {
-    const stats = await fs.stat(safePath);
-    if (stats.size > FILE_SIZE_LIMIT) {
-      throw new Error("File too large");
-    }
-    return decodeForReading(await fs.readFile(safePath));
   }
 
   /**
@@ -132,13 +158,23 @@ class FileTools {
   }
 
   /**
-   * Reads the contents of a file.
+   * Reads a file, or some of its lines. A short file comes exactly as it is. The rest comes in parts that say
+   * which lines they are and how to go on.
    * @param {string} filePath The path to the file.
-   * @returns {Promise<string>} The file contents.
+   * @param {number} [from] First line, starting at 1.
+   * @param {number} [to] Last line.
+   * @returns {Promise<string>} The file contents, or a part.
+   * @throws {Error} If the file is binary or too large, or has no such lines.
    */
-  async read(filePath) {
+  async read(filePath, from = 1, to = Infinity) {
     const safePath = this.#paths.getSafePath(filePath);
-    return this.#readFull(safePath);
+    const { size } = await fs.stat(safePath);
+    if (size > MAX_READ_BYTES) {
+      throw new Error(`File too large: ${(size / 1024 / 1024).toFixed(1)} MB. Use tail to read its end`);
+    }
+    const { text, warning } = decodeForReading(await fs.readFile(safePath));
+    const isWhole = from === 1 && to === Infinity && text.length <= MAX_PART_CHARS;
+    return warning + (isWhole ? text : readLines(text, { from, to, name: filePath }));
   }
 
   /**

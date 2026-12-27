@@ -53,7 +53,13 @@ function define(
 
 // Parser, validator, prompt and executable registry all consume these contracts.
 const TOOL_DEFINITIONS = {
-  read: define("Read file content", "fileTools", "read", SCHEMAS.read, { ownLimit: true }),
+  read: define(
+    "Read a file. Optional: first and last line. Long files come in parts",
+    "fileTools",
+    "read",
+    SCHEMAS.read,
+    { ownLimit: true },
+  ),
   tail: define("Read last N lines of a file", "fileTools", "tail", SCHEMAS.tail, { ownLimit: true }),
   write: define("Write content to file", "fileTools", "write", SCHEMAS.write),
   remove: define("Remove file", "fileTools", "remove", SCHEMAS.remove),
@@ -67,7 +73,7 @@ const TOOL_DEFINITIONS = {
     requiresBash: true,
   }),
   grep: define(
-    "Search text, one|two alternatives or a regular expression in path, ignoring case. Skips files with credentials or in .gitignore (max 10 results; truncation is reported)",
+    "Search text, one|two alternatives or a regular expression in path, ignoring case. Skips files with credentials or in .gitignore. Gives up to 10 results as file:line: text",
     "searchTools",
     "searchText",
     SCHEMAS.grep,

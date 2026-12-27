@@ -18,10 +18,10 @@ describe("FileTools Boundary Evaluation", () => {
     await fs.rm(testDir, { recursive: true, force: true });
   });
 
-  test("read should throw on files > 100KB", async () => {
+  test("read should give a part of files > 100KB", async () => {
     const filePath = path.join(testDir, "too_large.txt");
-    await fs.writeFile(filePath, "A".repeat(LIMIT + 1));
-    await assert.rejects(async () => fileTools.read(filePath), /File too large/);
+    await fs.writeFile(filePath, `${"A".repeat(99)}\n`.repeat(LIMIT / 100 + 1));
+    assert.match(await fileTools.read(filePath), /^\[Lines 1-300 of 1025\. Go on with read\(".*", 301\)\.\]\nA/);
   });
 
   test("write should throw on content > 100KB", async () => {

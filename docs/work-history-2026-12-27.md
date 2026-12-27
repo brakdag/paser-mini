@@ -77,6 +77,7 @@
 - **Sandbox de `run`:** se reconocía por el número de su espacio de nombres. El kernel reutiliza esos números, así que podía ser el sandbox de otra prueba en paralelo: en seis arranques, uno se repitió. Ahora cuenta también su carpeta, y la prueba verifica que la búsqueda lo encuentra mientras vive. Era la prueba inestable anotada en D52.
 - **Límites de 10 segundos:** cerrar la aplicación con un servidor MCP que no responde ya lleva 7. Pasaron a 20, porque solo están para cortar un proceso colgado; el plazo del cierre se controla aparte.
 - **Resultado:** la corrida siguiente pasó completa, con más carga que las que habían fallado.
+- **Una cuarta causa, que apareció después:** al sandbox se le daban 1,5 segundos para arrancar dos procesos, que ya tardan 1,2. Ahora son 5, salvo en la prueba que espera a que venza el plazo.
 
 **D55 · Conservar los resultados si el proveedor falla después de una herramienta.** Terminada, con más alcance que la propuesta.
 
@@ -98,3 +99,14 @@
 - **Páginas hostiles:** el filtro recorre la página una sola vez. Seis páginas de 8 MB hechas para trabarlo tardaron alrededor de un segundo o menos.
 - **Pruebas:** se rompieron a propósito 8 protecciones, y las pruebas las detectaron todas.
 - **Sin cubrir:** `search` también usa `elinks`, que descarga por su cuenta la página del buscador.
+
+**D42 · Leer solo las líneas necesarias.** Terminada.
+
+- **Uso real:** `read` es la herramienta más usada, con 314 llamadas en el registro de este repositorio. En 82 volvió a leer un archivo que ya había leído en la misma sesión, y en promedio envía 188 renglones.
+- **`read(path, from, to)`:** da solo esos renglones y cuántos hay en total. Un archivo de hasta 30.000 caracteres sigue llegando exactamente como es.
+- **Archivos largos:** llegan por partes de 30.000 caracteres, y cada una dice cómo seguir, por ejemplo `read("docs/historia.md", 115)`. Antes, los de más de 100 KB daban `File too large`: fueron tres de las diez lecturas que fallaron.
+- **Con D40:** el agente puede buscar con `grep` en un resultado guardado y leer lo que rodea al renglón. Se probó en la aplicación real, contra un modelo simulado.
+- **`grep` como `archivo:línea: texto`:** ocupa un 20 % menos que en JSON en ocho búsquedas sobre `src`, y muestra las comillas como están en el archivo, que es lo que necesita `replace`.
+- **En pantalla** se ve qué renglones lee: `read (main.js:20-40) ✓`.
+- **Pruebas:** se rompieron a propósito 15 protecciones, y las pruebas las detectaron todas. Una sigue las indicaciones hasta el final y comprueba que el archivo se reconstruye igual.
+- **Sin cubrir:** un renglón de más de 30.000 caracteres se corta, y el resto solo se encuentra con `grep`.

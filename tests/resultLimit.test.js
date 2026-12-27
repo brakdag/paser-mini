@@ -216,9 +216,24 @@ test(
   { timeout: 40000 },
   async (t) => {
     const PATH = /\.paser-mini\/results\/[0-9a-f]{8}-1\.txt/;
+    /**
+     * Reads what surrounds the line that grep found.
+     * @param {string} message - Answer of grep.
+     * @returns {string} Call.
+     */
+    const readAround = (message) => {
+      const [, file, line] = /(\S+):(\d+): /.exec(message);
+      return `Əread("${file}", ${Number(line) - 1}, ${Number(line) + 1})`;
+    };
     const h = await startChat(
       t,
-      ['Əexecute("seq 100000")', (message) => `Əgrep("^54321$", "${PATH.exec(message)[0]}")`, "Found it", "Explained"],
+      [
+        'Əexecute("seq 100000")',
+        (message) => `Əgrep("^54321$", "${PATH.exec(message)[0]}")`,
+        readAround,
+        "Found it",
+        "Explained",
+      ],
       { config: { execute_enabled: true } },
     );
     h.type("Go");
@@ -228,14 +243,15 @@ test(
     assert.doesNotMatch(h.requests[1], /\n54321\n/);
     assert.ok(h.requests[1].length < MAX_RESULT_CHARS + 300);
     const [saved] = PATH.exec(h.requests[1]);
-    assert.match(h.requests[2], new RegExp(`"file":"${saved}","line":54321,"content":"54321"`));
+    assert.match(h.requests[2], new RegExp(`${saved}:54321: 54321$`));
+    assert.match(h.requests[3], /\[Lines 54320-54322 of 100000\.\]\n54320\n54321\n54322$/);
     assert.ok(fs.existsSync(path.join(h.project, saved)));
     // The user sees the whole output of an own command.
     h.type("! seq 200000 300000");
     await h.until(/Explained/);
     assert.match(h.output, /\n254321\r?\n/);
-    assert.match(h.requests[3], /User invoked ! seq 200000 300000[^]*\[Too long: 700,007 characters\./);
-    assert.doesNotMatch(h.requests[3], /\n254321\n/);
+    assert.match(h.requests[4], /User invoked ! seq 200000 300000[^]*\[Too long: 700,007 characters\./);
+    assert.doesNotMatch(h.requests[4], /\n254321\n/);
     h.type("/exit");
     assert.equal((await h.exit).exitCode, 0);
     assert.deepEqual(fs.readdirSync(path.join(h.project, ".paser-mini", "results")), []);
