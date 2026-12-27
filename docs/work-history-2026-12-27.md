@@ -347,3 +347,13 @@
 - **Ahora** se cierra en orden, como con `/exit`: tarda un cuarto de segundo.
 - **`nohup` no cambia:** Node restablece esa señal al arrancar, así que el proceso ya terminaba igual. Para dejarlo corriendo sirven `setsid`, `tmux` o `screen`.
 - **Pruebas:** en la aplicación real, con un comando en marcha y un resultado guardado.
+
+**D70 · Cambiar de proveedor sin perder la conversación.** Terminada. La eligió el agente: no estaba en el TODO.
+
+- **Antes,** `/connect`, `/custom` y un favorito de otro proveedor empezaban otra conversación. Con planes gratuitos pasaba en el peor momento: al agotarse una cuota hay que seguir con otro, y el modelo nuevo no sabía nada de lo hecho.
+- **Ahora** la conversación sigue, con las llamadas, los resultados, las imágenes y los turnos. El modelo nuevo recibe también los resultados que el anterior no llegó a leer porque su pedido falló.
+- **Un aviso dice quién la va a recibir** y cuánto ocupa, porque pasa a otra empresa. No se manda nada hasta el mensaje siguiente, así que con `/reset` alcanza para empezar de nuevo.
+- **Cómo:** hay tres maneras de guardar el historial: la de Gemini, la de Cohere y la de los otros nueve. `neutralConversation()` lo pasa a una sola, y el adaptador nuevo lo recibe como si fueran mensajes suyos.
+- **De paso,** cuando se agota una cuota, el error también sugiere `/connect`.
+- **Pruebas:** los tres formatos con cada uno de los otros diez proveedores, y la aplicación real con Gemini, Groq y Cohere simulados. Se rompieron a propósito 18 protecciones, y las pruebas las detectaron todas.
+- **Sin cubrir:** no se probó con modelos reales. Si la conversación no entra en el modelo nuevo, hay que acortarla con `/trunc`.

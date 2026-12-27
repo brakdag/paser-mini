@@ -6,7 +6,7 @@ const ADVICE = new Map([
   [401, "check the key of the provider"],
   [403, "check the key of the provider, or choose another model with /models"],
   [404, "choose another model with /models"],
-  [429, "wait a moment, or choose another model with /models"],
+  [429, "wait a moment, or choose another model with /models or another provider with /connect"],
 ]);
 
 /**

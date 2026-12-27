@@ -180,10 +180,10 @@ failure leaves the previous adapter and conversation usable. No remote health
 probe or provider metadata request is performed during initialization.
 Credentials and generation availability are checked on the next model request.
 
-Changing model or temperature within the same provider preserves the native
-history, including media and turn identifiers. Changing provider restarts the
-conversation and displays a notice; history is not converted between formats.
-Session logs are retained. A successful switch clears the `/rewrite` target and
+Changing the model, the temperature or the provider preserves the conversation, including media and
+turn identifiers. Another provider, or another endpoint of `/custom`, receives all of it with the next
+message, in its own format. A notice says so with its approximate size, and `/reset` starts another
+conversation before anything is sent. A successful switch clears the `/rewrite` target and
 tool/repetition tracking. Reconfiguration requires an idle session (overlapping
 operations are rejected). Reloading prompt/tools preserves history and updates the
 pure-mode execution policy together; tools are loaded lazily when leaving pure

@@ -1,3 +1,5 @@
+import { neutralConversation } from "../infrastructure/historyNormalizer.js";
+
 /** @import BaseAdapter from "../infrastructure/baseAdapter.js" */
 /** @import ChatManager from "./chatManager.js" */
 /** @import {Message, ModelIdentity} from "../shared/contracts.js" */
@@ -44,17 +46,17 @@ export async function startWithDeadline(start, controller) {
 }
 
 /**
- * Prepares a replacement adapter without touching the active one, so failures leave the session usable.
+ * Prepares a replacement adapter without touching the active one, so failures leave the session usable. The
+ * conversation goes on in it.
  * @param {ChatManager} session - Active chat session, only read here.
  * @param {object} change - Requested change.
  * @param {string} change.providerId - Target provider.
  * @param {Required<ModelIdentity>} change.model - Target model identity, name and temperature.
  * @param {Record<string, unknown>} change.configOverrides - Candidate configuration, not persisted.
- * @param {boolean} change.preserveHistory - Whether the conversation continues in the candidate.
  * @returns {Promise<BaseAdapter>} Started adapter, ready to be activated.
  */
-export async function prepareAssistant(session, { providerId, model, configOverrides, preserveHistory }) {
-  const { configManager, providerManager, systemInstruction, user } = session;
+export async function prepareAssistant(session, { providerId, model, configOverrides }) {
+  const { assistant, configManager, providerManager, systemInstruction, user } = session;
   if (!providerManager) throw new Error("This session cannot change its provider.");
   /** @type {Record<string, unknown>} */
   const candidateConfig = { ...configOverrides, model_name: model.name };
@@ -79,9 +81,11 @@ export async function prepareAssistant(session, { providerId, model, configOverr
   candidate.setImmersionMode(session.immersionMode);
   await candidate.startChat(model.name, systemInstruction, model.temperature);
   candidate.configManager = configManager;
-  if (preserveHistory) {
-    replaceHistory(candidate, structuredClone(session.assistant.getHistory()));
+  if (providerId === assistant.providerId) {
+    replaceHistory(candidate, structuredClone(assistant.getHistory()));
     candidate.updateSystemInstruction(systemInstruction);
+  } else {
+    candidate.continueConversation(neutralConversation(assistant.getHistory()));
   }
   candidate.checkContextLimit?.(session.contextWindowLimit);
   return candidate;

@@ -9,6 +9,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 
 ### Changed
 
+- Changing the provider with `/connect`, `/fav` or `/custom` keeps the conversation, for example when a free quota runs out. It used to start again. The new provider receives everything said so far, and a notice says so: use `/reset` before the next message to start without it.
 - `Ctrl+C` stops the response or the command in progress, also your own `!`, and the conversation goes on. It used to close the application. With nothing in progress, press it twice to exit.
 - `--help` lists the short names `-si`, `-isi`, `-fsi` and `-nsi` as aliases in the option descriptions; they work as before.
 - Gemini: the default thinking level is now `medium` instead of a fixed `high`, which could think up to the output limit even for a simple tool call. `high` made fewer mistakes in a long calculation; use `/think high` for that kind of work.

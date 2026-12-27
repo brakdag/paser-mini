@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizeRole, normalizeContent } from "../src/infrastructure/historyNormalizer.js";
+import { neutralConversation, normalizeRole, normalizeContent } from "../src/infrastructure/historyNormalizer.js";
 
 test("history roles map identities and preserve API roles", () => {
   assert.equal(normalizeRole("Ana", "Ana", "Bot"), "user");
@@ -22,4 +22,32 @@ test("image normalization preserves MIME type, base64 data and resolution", () =
     { type: "text", text: "Image resolution: 640x480" },
     { type: "image_url", image_url: { url: "data:image/png;base64,YWJj" } },
   ]);
+});
+
+test("the conversation of any provider has one shape, without the prompt and independent of the original", () => {
+  const blocks = [{ type: "image", mimeType: "image/png", data: "YWJj" }];
+  const turn = { timestamp: "10:01", contextTurn: "first" };
+  const inGemini = [
+    { role: "user", parts: [{ text: "Hola" }], ...turn },
+    { role: "model", parts: [{ text: "Chau" }], ...turn },
+    {
+      role: "user",
+      parts: [{ inline_data: { mime_type: "image/png", data: "YWJj" } }],
+      sourceContent: blocks,
+      ...turn,
+    },
+  ];
+  const inOthers = [
+    { role: "system", content: "Prompt" },
+    { role: "developer", content: "More prompt" },
+    { role: "user", content: "Hola", ...turn },
+    { role: "assistant", content: "Chau", ...turn },
+    { role: "user", content: blocks, ...turn },
+  ];
+  const expected = inOthers.slice(2);
+  assert.deepEqual(neutralConversation(inGemini), expected);
+  assert.deepEqual(neutralConversation(inOthers), expected);
+  const [, , { content }] = neutralConversation(inOthers);
+  Object(content)[0].data = "changed";
+  assert.equal(blocks[0].data, "YWJj");
 });

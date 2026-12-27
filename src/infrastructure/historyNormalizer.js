@@ -1,4 +1,7 @@
 import { contentBlocks } from "./contentBlocks.js";
+
+/** @import {Message} from "../shared/contracts.js" */
+
 /**
  * Shared utilities for normalizing chat history across AI adapters.
  */
@@ -15,6 +18,29 @@ export function normalizeRole(role, userNickname, agentNickname) {
   if (role === agentNickname || role === "model") return "assistant";
   if (role === "server") return "user";
   return role;
+}
+
+/**
+ * Writes a conversation in a shape that any provider can go on with. It leaves out the system prompt, which each
+ * one keeps in its own way.
+ * @param {Message[]} history - Conversation, in the shape of a provider.
+ * @returns {Message[]} Independent copy, whose roles are user and assistant.
+ */
+export function neutralConversation(history) {
+  /**
+   * @param {unknown} parts - Blocks of Gemini. It keeps the original ones next to them, unless they are only text.
+   * @returns {string} Their text.
+   */
+  const textOf = (parts) =>
+    /** @type {Array<{text?: string}>} */ (parts ?? []).map(({ text }) => text ?? "").join("\n");
+  return history
+    .filter(({ role }) => !["system", "developer"].includes(role))
+    .map(({ role, content, parts, sourceContent, timestamp, contextTurn }) => ({
+      role: role === "model" ? "assistant" : role,
+      content: structuredClone(content ?? sourceContent ?? textOf(parts)),
+      timestamp,
+      contextTurn,
+    }));
 }
 
 /**

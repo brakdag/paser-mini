@@ -14,7 +14,7 @@ const cases = [
   [403, "Forbidden", /key.*\/models/],
   [404, "The model does not exist", /^choose another model with \/models$/],
   [422, "Unprocessable", /^change the message/],
-  [429, "Rate limit reached", /^wait a moment/],
+  [429, "Rate limit reached", /^wait a moment, .*\/models or .*\/connect$/],
   [408, "Request timeout", /^please try again in a moment$/],
   [500, "Internal error", /^please try again in a moment$/],
   [503, "The model is overloaded: context window service", /^please try again in a moment$/],
