@@ -101,6 +101,7 @@ function harness(options = {}) {
     githubApi: api,
     repo: "owner/repo",
     configManager: config,
+    limits: options.limits,
     async sessionFactory(params) {
       const session = await createSession({
         ...params,
@@ -347,6 +348,22 @@ test("publication failure is observable, leaves no success receipt and releases 
   assert.equal(h.comments.length, 1);
   assert.match(h.comments[0].body, /could not complete/);
   assert.doesNotMatch(h.comments[0].body, /completed:/);
+});
+
+test("an issue where the model repeats itself stops, says why and releases the label", async () => {
+  const h = harness({
+    answers: Array.from({ length: 9 }, () => 'Əread("same.txt")'),
+    tools: {
+      async read() {
+        return "same contents";
+      },
+    },
+    limits: { maxRequests: 4, maxErrors: 10 },
+  });
+  await assert.rejects(h.runner.run(), AggregateError);
+  assert.equal(h.events.filter(([kind]) => kind === "request").length, 4);
+  assert.match(h.comments[0].body, /could not complete.*Turn model request limit reached \(4\)\. --max-requests/);
+  assert.equal(h.events.at(-1)[0], "unlabel");
 });
 
 test("GitHub UI orders ignored publications, flushes failures, and rejects interactive input", async () => {

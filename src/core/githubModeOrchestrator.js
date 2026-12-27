@@ -20,12 +20,19 @@ class GitHubModeOrchestrator {
    * @param {object} [options.configManager] - Configuration storage.
    * @param {(options: object) => Promise<object>} [options.sessionFactory] - Configured session factory.
    * @param {string|null} [options.repo] - Explicit target repository.
+   * @param {{maxRequests?: number, maxErrors?: number}} [options.limits] - When the turn of an issue stops by itself.
    */
   constructor(
     systemInstruction,
     tools,
     pureMode = false,
-    { githubApi = new GithubTools(), configManager = null, sessionFactory = createSession, repo = null } = {},
+    {
+      githubApi = new GithubTools(),
+      configManager = null,
+      sessionFactory = createSession,
+      repo = null,
+      limits = {},
+    } = {},
   ) {
     this.systemInstruction = systemInstruction;
     this.tools = tools;
@@ -34,6 +41,7 @@ class GitHubModeOrchestrator {
     this.configManager = configManager;
     this.sessionFactory = sessionFactory;
     this.repo = repo;
+    this.limits = limits;
     this.processingLabel = "paser-processing";
     this.triggerHashtag = "#ai-assistance";
     this.botLogin = null;
@@ -76,6 +84,22 @@ class GitHubModeOrchestrator {
   }
 
   /**
+   * @param {GitHubUI} ui - Interface that publishes in an issue.
+   * @returns {Promise<object>} Session for that issue.
+   */
+  #createSession(ui) {
+    return this.sessionFactory({
+      ui,
+      configManager: this.configManager || new ConfigManager(),
+      systemInstruction: this.systemInstruction,
+      tools: this.tools,
+      pureMode: this.pureMode,
+      instanceMode: true,
+      limits: this.limits,
+    });
+  }
+
+  /**
    * Runs one issue turn, publishes completion or error, and always releases its label.
    * Completion receipts prevent repeating unchanged inputs across invocations.
    * Labels are advisory and do not provide a distributed lock.
@@ -109,14 +133,7 @@ class GitHubModeOrchestrator {
       await this.githubApi.addLabel(number, this.processingLabel, this.repo);
       labeled = true;
       const ui = new GitHubUI(number, this.repo, this.githubApi);
-      const session = await this.sessionFactory({
-        ui,
-        configManager: this.configManager || new ConfigManager(),
-        systemInstruction: this.systemInstruction,
-        tools: this.tools,
-        pureMode: this.pureMode,
-        instanceMode: true,
-      });
+      const session = await this.#createSession(ui);
       this.activeSession = session;
       if (this.stopped) {
         session.requestExit();

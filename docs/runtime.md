@@ -107,6 +107,7 @@ contract, resource handling and Fountain/QR behavior.
 | `--file-system-instruction` | `-fsi` | Path to file for system instruction injection |
 | `--no-system-instruction` | `-nsi` | Pure chat: no system prompt, tools or MCP startup |
 | `--github-mode` | | Run in GitHub mode (process issues with #ai-assistance) |
+| `--max-requests` | | Stop a turn after this many requests to the model: 100 with `--pipeline` and `--github-mode`, no limit otherwise |
 | `--trust-project` | | Use everything that [needs approval](operations.md#project-trust) in the project, only in this run |
 
 `--no-system-instruction` skips prompt injections and MCP initialization. Tool
@@ -259,4 +260,9 @@ content would make every later request fail. That is the case of the HTTP status
 safety block and of repeated empty responses.
 Programmatic callers can explicitly opt into finite limits
 using positive integers as the final `TurnProcessor` constructor argument;
-`Infinity` disables each limit. Normal CLI sessions do not enable these limits.
+`Infinity` disables each limit. Interactive sessions do not enable these limits, unless you start them with
+`--max-requests`.
+
+In `--pipeline` and `--github-mode` nobody can interrupt a model that repeats itself. A turn stops there after
+100 requests to the model or 10 failed calls in a row, and says why. `--max-requests` changes the first limit.
+The `reset` tool is not offered in them, because it would erase the only message.

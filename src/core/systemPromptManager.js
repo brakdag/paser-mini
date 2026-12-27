@@ -176,6 +176,8 @@ export class SystemPromptManager {
     // --- MCP Integration ---
     await mcpManager.initialize();
     const availableTools = { ...AVAILABLE_TOOLS, ...mcpManager.getTools() };
+    // With a single turn, it would erase the only message, and nobody would send another one.
+    if (options.pipeline || options.githubMode) delete availableTools.reset;
     const mcpSchemas = mcpManager.getSchemas();
     // -----------------------
 

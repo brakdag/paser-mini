@@ -18,6 +18,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - Tools no longer open `.env` files, `.git/config` or `.paser-mini/config/`. Templates such as `.env.example` are still available. To share one of these files on purpose, type `! cat .env`.
 - `fetch_headers` groups the headers by site, such as `{"https://example.com": {"Authorization": "..."}}`, with `*` for every site. Headers without a site are no longer sent, and the web tools explain how to correct them.
 - The model receives up to 30,000 characters of each result: the beginning, the end and the path of the complete text, which it can search. It applies to every tool, to `!` and to `/ssh run`. A web page of 5 MB used to arrive whole and could make the turn fail. The terminal still shows the whole output of `!`.
+- `--pipeline` and `--github-mode` stop a turn after 100 requests to the model or 10 failed calls in a row, because nobody can interrupt them. `--max-requests` changes the first limit, and also works in an interactive session.
 - `read` can take only some lines, as in `read("src/main.js", 20, 40)`. Files of more than 30,000 characters come in parts that say how to go on, instead of failing beyond 100 KiB.
 - `grep` answers with lines such as `src/main.js:20: text` instead of JSON, which took a quarter more and escaped the quotes.
 - `index` and `load` return up to 128 KiB instead of 512.
@@ -64,6 +65,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - `Ctrl+Z` followed by `fg` no longer ends the session.
 - What you were typing when a response arrives is shown again next to the prompt.
 - Interrupting a turn no longer loses the results of the tools that already ran: the model receives them with the next message, along with the calls that did not run.
+- `--github-mode` and `--pipeline` do not offer the `reset` tool, which erased the issue or the document before failing.
 - Gemini: a request waits what the provider asks for when the limit is per minute. If the daily quota is used up, it fails at once and says when it resets, instead of trying five times.
 - Gemini: a message or a response blocked for its content gives the reason, such as `PROHIBITED_CONTENT`, and is not sent again unchanged.
 - If a request fails after the agent used tools, the model still learns what they did, so it does not repeat a change or a published comment. The same happens after a safety block. `/rewrite` can replace that turn.

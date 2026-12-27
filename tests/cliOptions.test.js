@@ -40,6 +40,45 @@ test("normal mode initializes MCP and preserves an explicitly empty custom promp
   assert.equal(initialize.mock.callCount(), 1);
 });
 
+test("only a turn that nobody can interrupt has limits, unless the user asks for one", () => {
+  /**
+   * @param {...string} args - Command-line arguments.
+   * @returns {object} Limits of a turn.
+   */
+  const limits = (...args) => parseCliOptions(["node", "paser-mini", ...args]).limits;
+  assert.deepEqual(limits(), {});
+  assert.deepEqual(limits("--pipeline"), { maxRequests: 100, maxErrors: 10 });
+  assert.deepEqual(limits("--github-mode"), { maxRequests: 100, maxErrors: 10 });
+  assert.deepEqual(limits("--github-mode", "--max-requests", "300"), { maxRequests: 300, maxErrors: 10 });
+  assert.deepEqual(limits("--max-requests", "20"), { maxRequests: 20 });
+  ["0", "-1", "1.5", "ten", "", "9".repeat(20)].forEach((value) =>
+    assert.throws(() => limits(`--max-requests=${value}`), /must be a positive integer/, value),
+  );
+});
+
+test("reset is not offered when there is only one turn", async (t) => {
+  t.mock.method(mcpManager, "initialize", async () => undefined);
+  t.mock.method(mcpManager, "getTools", () => ({}));
+  t.mock.method(mcpManager, "getSchemas", () => ({}));
+  /**
+   * @param {...string} args - Command-line arguments.
+   * @returns {Promise<{filteredTools: object, systemInstruction: string}>} Prompt and tools of the session.
+   */
+  const build = async (...args) => {
+    const manager = new SystemPromptManager();
+    manager._forceRebuild = true;
+    return manager.buildPrompt(parseCliOptions(["node", "paser-mini", ...args]));
+  };
+  const [interactive, ...others] = await Promise.all([build(), build("--pipeline"), build("--github-mode")]);
+  assert.equal(typeof interactive.filteredTools.reset, "function");
+  assert.match(interactive.systemInstruction, /\nreset\(/);
+  others.forEach(({ filteredTools, systemInstruction }) => {
+    assert.equal(filteredTools.reset, undefined);
+    assert.equal(typeof filteredTools.read, "function");
+    assert.doesNotMatch(systemInstruction, /\nreset\(/);
+  });
+});
+
 test("default and custom system instructions do not imply pure mode", () => {
   assert.equal(parseCliOptions(["node", "paser-mini"]).pureMode, false);
   const options = parseCliOptions([

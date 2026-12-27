@@ -13,6 +13,7 @@ import { getToolInstance } from "../infrastructure/registry.js";
  * @param {object} [options.providerManager] - Adapter factory and provider metadata.
  * @param {(name: string) => Promise<object>} [options.resolveTool] - Tool instance resolver.
  * @param {boolean} [options.instanceMode] - Whether configuration changes stay in memory.
+ * @param {{maxRequests?: number, maxErrors?: number}} [options.limits] - When a turn stops by itself.
  * @returns {Promise<ChatManager>} The configured session, ready to start.
  */
 export default async function createSession({
@@ -24,6 +25,7 @@ export default async function createSession({
   providerManager = new ProviderManager(),
   resolveTool = getToolInstance,
   instanceMode = false,
+  limits = {},
 }) {
   const providerId = configManager.get("provider", "GEMINI");
   const provider = providerManager.getProviders().find((entry) => entry.id === providerId);
@@ -53,14 +55,12 @@ export default async function createSession({
     instanceMode,
   });
   session.providerManager = providerManager;
+  session.turnProcessor.limits = limits;
   /** Loads and binds contexts only when tools are first enabled. */
   session.prepareToolContexts = async () => {
     if (session.toolContexts) return;
-    const [memory, system, util] = await Promise.all([
-      resolveTool("memoryTools"),
-      resolveTool("systemTools"),
-      resolveTool("utilTools"),
-    ]);
+    const names = ["memoryTools", "systemTools", "utilTools"];
+    const [memory, system, util] = await Promise.all(names.map((name) => resolveTool(name)));
     session.toolContexts = { memory, system, util };
     session.bindToolContexts();
   };
