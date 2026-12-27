@@ -90,6 +90,19 @@ const invalidResponses = [
   ["blank text", { candidates: [{ content: { parts: [{ text: " " }] } }] }, ModelEmptyResponseError],
 ];
 
+test("everything that the model writes around its calls is shown, once and in order", async (t) => {
+  const texts = ['First I read.\nƏread("a.txt")ə\nThen the other.\nƏread("b.txt")ə And I wait.', "Done"];
+  const h = harness(t, async () => reply(texts.shift()));
+  const show = t.mock.method(h.processor.ui, "displayThought");
+  await h.processor.process("go");
+  assert.deepEqual(
+    show.mock.calls.map(({ arguments: [text] }) => text.replace(/\s+/g, " ")),
+    ["First I read.", "Then the other. And I wait."],
+  );
+  assert.equal(h.calls.length, 2);
+  assert.deepEqual(h.messages, [{ nick: "agent", message: "Done" }]);
+});
+
 [false, true].forEach((afterTools) => {
   const phase = afterTools ? "after tools" : "initial request";
 

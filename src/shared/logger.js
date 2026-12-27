@@ -21,6 +21,8 @@ const circularReplacer = () => {
 const LEVELS = { off: 0, error: 1, warn: 2, info: 3, debug: 4 };
 const MAX_LOG_BYTES = 1024 * 1024;
 const MAX_ENTRY_BYTES = 16 * 1024;
+/** Size of the session log that starts another one. It holds months of work, and /c only reads its end. */
+const MAX_SESSION_BYTES = 5 * 1024 * 1024;
 
 /** Manages optional bounded diagnostics and the unchanged session stream. */
 class Logger {
@@ -45,11 +47,28 @@ class Logger {
   start() {
     if (this.closed || this.sessionStream) return;
     fs.mkdirSync(path.dirname(this.sessionFile), { recursive: true });
-    this.sessionStream = fs.createWriteStream(this.sessionFile, { flags: "a", encoding: "utf8" });
+    this.#prepareSessionFile();
+    this.sessionStream = fs.createWriteStream(this.sessionFile, { flags: "a", encoding: "utf8", mode: 0o600 });
     this.sessionStream.on("error", (err) => console.error("Session Stream Error:", err));
     const startMessage = `\n--- Session Started: ${new Date().toISOString()} ---\n`;
     if (this.logLevel) this.writeTechnical(startMessage);
     this.sessionStream.write(startMessage);
+  }
+
+  /**
+   * Keeps the conversations away from other users of the computer, and starts another file when this one is large.
+   * The previous one is kept as `session.log.1`.
+   */
+  #prepareSessionFile() {
+    const stats = fs.lstatSync(this.sessionFile, { throwIfNoEntry: false });
+    // A link leads to another file, whose permissions are not ours.
+    if (!stats?.isFile()) return;
+    try {
+      fs.chmodSync(this.sessionFile, 0o600);
+      if (stats.size > MAX_SESSION_BYTES) fs.renameSync(this.sessionFile, `${this.sessionFile}.1`);
+    } catch {
+      // It may belong to another user. Writing says whether it can be used.
+    }
   }
 
   /**

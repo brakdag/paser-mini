@@ -11,6 +11,8 @@ import TokenUsage from "./tokenUsage.js";
 import { MissingCredentialError } from "../shared/exceptions.js";
 
 const PROBE_TIMEOUT_MS = 15000;
+/** Requests per minute until the user sets a limit. It fits in most free plans. */
+export const DEFAULT_RPM = 15;
 /** Rejections that retrying cannot fix: invalid, forbidden, missing, unsupported or retired models. */
 const UNAVAILABLE_STATUSES = new Set([400, 403, 404, 405, 410, 422]);
 
@@ -21,6 +23,12 @@ export default class BaseAdapter {
   systemInstructionInHistory = false;
 
   supportsImageParts = false;
+
+  /** Longest wait for a list of models. The one of a response, ten minutes, would look like a frozen application. */
+  catalogTimeoutMs = 15000;
+
+  /** Requests per minute if the user did not set a limit. */
+  defaultRpm = DEFAULT_RPM;
 
   /** @type {string[]} Descriptions of credentials this provider needs but does not have; set by subclasses. */
   missingCredentials = [];
@@ -93,13 +101,21 @@ export default class BaseAdapter {
   }
 
   /**
+   * @returns {number} Requests per minute, which can be Infinity.
+   */
+  getRpmLimit() {
+    const configured = this.configManager.get("rpm_limit", null);
+    return configured === null ? this.defaultRpm : Math.max(1, parseInt(configured, 10) || 1);
+  }
+
+  /**
    * Ensures the request rate does not exceed the defined RPM limit.
    * @param {AbortSignal} [signal] - Cancels the rate-limit wait.
    * @returns {Promise<void>}
    */
   async _applyRateLimit(signal) {
     signal?.throwIfAborted();
-    const rpmLimit = Math.max(1, parseInt(this.configManager.get("rpm_limit", 15), 10) || 1);
+    const rpmLimit = this.getRpmLimit();
     const minInterval = 60000 / rpmLimit;
     const now = Date.now();
     const elapsed = now - this.lastRequestTime;

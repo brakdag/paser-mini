@@ -15,6 +15,8 @@ const MAX_PDF_BUFFER = 10 * 1024 * 1024;
 /** Longest page for elinks, which uses up to 250 times its size in memory. */
 const MAX_PAGE_BYTES = 1024 * 1024;
 const DEFAULT_CACHE_TTL_MS = 60 * 1000;
+/** Addresses in a page with results. The one that asks for a captcha has two or three. */
+const MIN_RESULTS = 5;
 const MAX_FETCH_BUFFER = 10 * 1024 * 1024;
 const SEARCH_WINDOW_CHARS = 500;
 const MAX_MATCHES_PER_QUERY = 3;
@@ -246,6 +248,18 @@ function extractFetchedText(data, searchQuery) {
 }
 
 /**
+ * Decides whether a search engine answered, or asks to prove that a person is searching. The words of that page can
+ * also be in the results, but then there are many addresses too.
+ * @param {string} page - Page as text.
+ * @returns {boolean} Whether it has results.
+ */
+function hasResults(page) {
+  if (!page.trim()) return false;
+  const addresses = page.match(/(?:https?:\/\/|(?:[\w-]+\.)+[a-z]{2,}\/)\S+/gi) ?? [];
+  return !/captcha|anomaly-modal|robot check/i.test(page) || addresses.length >= MIN_RESULTS;
+}
+
+/**
  * Tools for web interaction, searching, and rendering pages to text.
  */
 export default class WebTools {
@@ -368,14 +382,7 @@ export default class WebTools {
       { timeout: SEARCH_TIMEOUT_MS },
     );
 
-    if (
-      stdout.includes("captcha") ||
-      stdout.includes("anomaly-modal") ||
-      stdout.includes("Robot Check") ||
-      stdout.trim() === ""
-    ) {
-      throw new Error("DuckDuckGo page fetch failed or blocked.");
-    }
+    if (!hasResults(stdout)) throw new Error("DuckDuckGo page fetch failed or blocked.");
 
     return this.#filterDuckDuckGoResults(stdout, url);
   }
@@ -406,14 +413,7 @@ export default class WebTools {
         { timeout: SEARCH_TIMEOUT_MS },
       );
 
-      if (
-        !stdout.includes("captcha") &&
-        !stdout.includes("anomaly-modal") &&
-        !stdout.includes("Robot Check") &&
-        stdout.trim() !== ""
-      ) {
-        return stdout;
-      }
+      if (hasResults(stdout)) return stdout;
     } catch {
       // Silently fail
     }

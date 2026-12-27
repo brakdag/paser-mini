@@ -97,7 +97,7 @@ test("/mcp reports when no servers are configured", async (t) => {
   await projectWithConfig(t, { mcpServers: {} });
   const h = harness(t);
   assert.equal(await runCommand(h, "/mcp "), true);
-  assert.deepEqual(h.infos, ["No MCP servers configured."]);
+  assert.deepEqual(h.infos, ["No MCP servers configured. Add them to .paser-mini/config/mcp.json."]);
   assert.deepEqual(h.messages, []);
 });
 
@@ -106,7 +106,9 @@ test("/mcp reports an unreadable or invalid mcp.json without throwing", async (t
   const configPath = await projectWithConfig(t, null);
   const missing = harness(t);
   assert.equal(await runCommand(missing, "/mcp "), true);
-  assert.match(missing.errors[0], /^Could not read mcp\.json: /);
+  assert.deepEqual(missing.infos, ["No MCP servers configured. Add them to .paser-mini/config/mcp.json."]);
+  await runCommand(missing, "/mcp on 1");
+  assert.deepEqual(missing.errors, ["Invalid index. Use /mcp to list available servers."]);
 
   await fsp.mkdir(path.dirname(configPath), { recursive: true });
   await fsp.writeFile(configPath, "{ not json", "utf8");

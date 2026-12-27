@@ -4,6 +4,7 @@ import mcpManager from "../../infrastructure/mcpManager.js";
 import reloadPrompt from "./reloadPrompt.js";
 
 const INVALID_INDEX = "Invalid index. Use /mcp to list available servers.";
+const CONFIG_FILE = path.join(".paser-mini", "config", "mcp.json");
 
 /**
  * @typedef {object} McpState
@@ -26,14 +27,17 @@ class McpCommands {
    * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleMcp(chatManager, ui, payload) {
-    const configPath = path.join(process.cwd(), ".paser-mini", "config", "mcp.json");
-    let config;
+    const configPath = path.join(process.cwd(), CONFIG_FILE);
+    let config = {};
 
     try {
       config = JSON.parse(await fsp.readFile(configPath, "utf8"));
     } catch (e) {
-      ui.displayError(`Could not read mcp.json: ${e.message}`);
-      return true;
+      // A project without servers usually has no file.
+      if (e.code !== "ENOENT") {
+        ui.displayError(`Could not read mcp.json: ${e.message}`);
+        return true;
+      }
     }
 
     const state = { chatManager, ui, configPath, config, serverNames: Object.keys(config.mcpServers || {}) };
@@ -78,7 +82,7 @@ class McpCommands {
    */
   static list({ ui, config, serverNames }) {
     if (serverNames.length === 0) {
-      ui.displayInfo("No MCP servers configured.");
+      ui.displayInfo(`No MCP servers configured. Add them to ${CONFIG_FILE}.`);
       return;
     }
 

@@ -319,7 +319,7 @@ class CohereAdapter extends BaseAdapter {
   async getAvailableModels() {
     try {
       this.assertCredentials();
-      const response = await this.client.get("/models");
+      const response = await this.client.get("/models", { timeout: this.catalogTimeoutMs });
       return response.data.models.map((m) => m.name);
     } catch (error) {
       logger.error(`[CohereAdapter] Error fetching models: ${error.message}`);

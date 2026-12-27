@@ -382,7 +382,7 @@ class GeminiAdapter extends BaseAdapter {
     try {
       this.assertCredentials();
       const url = `${BASE_URL}/models`;
-      const response = await this.client.get(url, { timeout: 10000 });
+      const response = await this.client.get(url, { timeout: this.catalogTimeoutMs });
       const { data } = response;
       return data.models.map((m) => m.name);
     } catch (error) {

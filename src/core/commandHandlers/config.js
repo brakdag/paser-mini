@@ -1,6 +1,17 @@
 import { describeTokens } from "../../infrastructure/tokenUsage.js";
 
 /**
+ * @param {object} chatManager The chat manager instance.
+ * @returns {string} Limit of requests per minute, and whether the user chose it.
+ */
+function describeRpm(chatManager) {
+  const limit = chatManager.assistant.getRpmLimit?.();
+  if (limit === undefined) return "N/A";
+  if (chatManager.configManager.get("rpm_limit", null) !== null) return String(limit);
+  return limit === Infinity ? "None (own server)" : `${limit} (default)`;
+}
+
+/**
  * Handles configuration-related commands, providing visibility into the current system settings.
  */
 class ConfigCommands {
@@ -22,7 +33,7 @@ class ConfigCommands {
       ["Temperature", chatManager.model.temperature],
       ["Rendering Mode", chatManager.ui.renderingMode],
       ["Truncation Limit", truncDisplay],
-      ["RPM Limit", chatManager.configManager.get("rpm_limit", "N/A")],
+      ["RPM Limit", describeRpm(chatManager)],
       ["Execute", chatManager.ui.bashEnabled ? "ENABLED" : "DISABLED"],
       ["Estimated Token Usage", tokenUsage],
     ];

@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn as spawnProcess, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import ApplicationLifecycle from "../src/core/applicationLifecycle.js";
+import ApplicationLifecycle, { runProcess } from "../src/core/applicationLifecycle.js";
 import { TerminalInput } from "../src/core/terminalInput.js";
 
 const mainUrl = new URL("../src/main.js", import.meta.url);
@@ -109,6 +109,28 @@ test("importing domain modules and the entry point creates no session files or h
     const log = await fs.readFile(path.join(options.cwd, ".paser-mini/log/session.log"), "utf8");
     assert.match(log, /Session Started/);
   });
+});
+
+test("a failure that closing repeats is reported once, and another one is not hidden", async (t) => {
+  const lines = [];
+  t.mock.method(console, "error", (...parts) => lines.push(parts.join(" ")));
+  const failure = new Error("no credentials");
+  /** @returns {Promise<never>} The same failure, as a session gives it to whoever closes it. */
+  const fail = async () => {
+    throw failure;
+  };
+  const lifecycle = new ApplicationLifecycle();
+  lifecycle.own(fail);
+  assert.equal(await runProcess(fail, lifecycle), 1);
+  assert.deepEqual(lines.splice(0), ["Paser Mini error: no credentials"]);
+
+  const other = new ApplicationLifecycle();
+  other.own(fail);
+  other.own(async () => {
+    throw new Error("a server did not close");
+  });
+  assert.equal(await runProcess(fail, other), 1);
+  assert.deepEqual(lines, ["Paser Mini error: no credentials", "Paser Mini shutdown error: a server did not close"]);
 });
 
 test("a start only loads what every session uses, and keeps the compiled modules for the next one", async (t) => {

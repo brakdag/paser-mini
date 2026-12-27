@@ -205,3 +205,20 @@
 - **Lo que cambia para alguien:** un repositorio creado con `--separate-git-dir` no nombra su carpeta, y se rechaza hasta correr `git config core.worktree "$PWD"`. Está en `docs/local-tools.md`.
 - **`patch`** no lee el índice, y sigue andando fuera de un repositorio.
 - **Pruebas:** se rompieron a propósito 14 protecciones. Tres no se notaban: dos sobraban y se quitaron, y a la otra le faltaba una prueba.
+
+**D53 · Detalles.** Terminada, salvo uno de los trece puntos.
+
+- **`paser-mini "hola"`** envía ese mensaje, igual que `--message`, y `--version` existe.
+- **Errores previstos en un renglón:** el stack solo aparece si es un defecto del código o si están activos los diagnósticos. Además, el mismo error se mostraba dos veces, la segunda como «shutdown error».
+- **Consejo según el error:** `/trunc` si la conversación no entra, revisar la clave, o `/models`. Repetir el mensaje solo se sugiere cuando la falla es pasajera.
+- **Límite por minuto:** `/config` muestra el que se aplica. Un servidor de este equipo o de la red propia ya no tiene: esperaba 4 segundos entre un pedido y otro.
+- **`tree`** da los nombres con acentos como son.
+- **`update`** cambia solo el valor, y el resto del archivo queda igual byte por byte: sangría, saltos de línea y listas en un renglón. Si el resultado no tiene los mismos datos, escribe el archivo completo, como antes.
+- **`search`** distingue una página de resultados sobre captchas de la que pide uno.
+- **El texto del modelo entre sus llamadas** se muestra. Antes solo se veía el anterior a la primera.
+- **`session.log`** es privado, también el que ya existía, y a los 5 MB empieza otro. El anterior queda como `session.log.1`.
+- **`/connect .`** no conecta con nadie. Tampoco un texto que coincide con varios: `/connect c` elegía HuggingFace.
+- **Catálogos de modelos:** esperan hasta 15 segundos en todos los proveedores.
+- **`/mcp` sin `mcp.json`** dice que no hay servidores y dónde se agregan.
+- **Pruebas:** se rompieron a propósito 26 protecciones. Una no se notaba y le faltaba una prueba. `search` no tenía ninguna.
+- **Sin cubrir:** lo que se escribe mientras llega una respuesta se sigue mezclando con ella en la pantalla. Queda en el TODO.

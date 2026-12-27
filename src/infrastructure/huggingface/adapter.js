@@ -26,7 +26,6 @@ export default class HuggingFaceAdapter extends OpenAICompatibleAdapter {
    * @returns {Promise<string[]>} Model identifiers in the order chosen by the router.
    */
   async _fetchModels() {
-    const response = await this.client.get("/models");
-    return response.data.data.map(({ id }) => id);
+    return this._readCatalog();
   }
 }

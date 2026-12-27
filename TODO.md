@@ -60,20 +60,7 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
   - **Paquete:** agregar `"private": true`, o `files` si se va a publicar: hoy `npm pack` incluye 289 archivos, con las pruebas y `qms/`. Quitar `versionCode`, que nada usa.
   - **Pruebas:** 20 archivos llevan el nombre de una tarea, como `regression.B01` o `auditBacklog`. Pasarlos al archivo de su módulo.
 
-- [ ] **D53 · Baja · S · Detalles.**
-  - [ ] `--version` no existe, y `paser-mini "hola"` ignora el mensaje sin avisar.
-  - [ ] Los errores previstos, como la falta de credenciales en `--pipeline`, muestran un stack.
-  - [ ] Ante un pedido demasiado grande, el aviso dice «try again in a moment», que no ayuda. Dar un consejo según el tipo de error.
-  - [ ] `/config` muestra `RPM Limit N/A`, pero se aplican 15 por minuto, incluso con un servidor local.
-  - [ ] `tree()` devuelve `"Diagn\303\263stico.md"` y después `read` no lo encuentra. Usar `git ls-files -z`.
-  - [ ] `update` reescribe todo el JSON con dos espacios y sin salto final. Conservar el formato del archivo.
-  - [ ] `search` falla si los resultados contienen la palabra «captcha».
-  - [ ] No se muestra el texto que el modelo escribe después de una llamada.
-  - [ ] Lo que se escribe mientras llega una respuesta se mezcla con ella en la pantalla y, al interrumpirla, queda un renglón de más.
-  - [ ] `session.log` se crea legible para otros usuarios del equipo y crece sin límite. Usar permisos `0600` y rotarlo.
-  - [ ] `/connect .` se conecta al primer proveedor de la lista.
-  - [ ] Por lectura: `/models` puede esperar 10 minutos si el catálogo no responde, y en Cloudflare no hay límite.
-  - [ ] Por lectura: sin `mcp.json`, `/mcp` muestra un error en lugar de «no hay servidores».
+- [ ] **D53 · Baja · S · Lo que se escribe durante una respuesta se mezcla con ella.** Pasa en la pantalla, no en el mensaje, y al interrumpirla queda un renglón de más. Los otros doce detalles ya están corregidos.
 
 ### Ideas para decidir
 

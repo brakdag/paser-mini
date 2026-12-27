@@ -59,6 +59,38 @@ test("default off preserves session events and does not create diagnostics", asy
   assert.match(session, /\[\d\d:\d\d\] <model> \* thought: thought\n/);
 });
 
+test("the session log is private, and starts again when it is large, keeping the previous one", async (t) => {
+  const cwd = await project(t);
+  const file = path.join(cwd, ".paser-mini/log/session.log");
+  /** @returns {Promise<number>} Permissions of the log. */
+  const permissions = async () => (await fs.stat(file)).mode % 0o1000;
+  run(cwd, "off", "logger.writeRawToSession('one')");
+  assert.equal(await permissions(), 0o600);
+
+  // The logs of earlier versions could be read by other users.
+  await fs.chmod(file, 0o644);
+  run(cwd, "off", "logger.writeRawToSession('two')");
+  assert.equal(await permissions(), 0o600);
+  assert.match(await fs.readFile(file, "utf8"), /one\n[^]*two\n$/);
+  assert.deepEqual(await fs.readdir(path.dirname(file)), ["session.log"]);
+
+  await fs.writeFile(file, `${"x".repeat(5 * 1024 * 1024)}old\n`);
+  run(cwd, "off", "logger.writeRawToSession('three')");
+  assert.match(await fs.readFile(file, "utf8"), /^\n--- Session Started: .* ---\nthree\n$/);
+  assert.match(await fs.readFile(`${file}.1`, "utf8"), /xold\n$/);
+  assert.equal(await permissions(), 0o600);
+});
+
+test("a session log that is a link keeps the permissions of the other file", async (t) => {
+  const cwd = await project(t);
+  const notes = path.join(cwd, "notes.txt");
+  await fs.writeFile(notes, "", { mode: 0o644 });
+  await fs.symlink(notes, path.join(cwd, ".paser-mini/log/session.log"));
+  run(cwd, "off", "logger.writeRawToSession('event')");
+  assert.equal((await fs.stat(notes)).mode % 0o1000, 0o644);
+  assert.match(await fs.readFile(notes, "utf8"), /event\n$/);
+});
+
 test("off and invalid levels leave existing technical and context files intact", async (t) => {
   const cwd = await project(t);
   const dir = path.join(cwd, ".paser-mini/log");

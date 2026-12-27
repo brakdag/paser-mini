@@ -291,8 +291,9 @@ export default class GitTools {
    */
   async getTrackedFiles() {
     await this.#inspectRepository();
-    const stdout = await this.#run(["ls-files"]);
-    return stdout ? stdout.split("\n").filter(Boolean) : [];
+    // Without -z, Git writes the names with accents as escapes, and the other tools do not find them.
+    const names = await this.#run(["ls-files", "-z"], undefined, { trim: false });
+    return names.split("\0").filter(Boolean);
   }
 
   /**

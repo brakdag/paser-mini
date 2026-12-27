@@ -69,7 +69,8 @@ test("B04 an API error in the initial message keeps the session available", asyn
   const { requests, errors, messages } = await runAfterFailure({ status: 400 });
   assert.equal(requests, 2);
   assert.deepEqual(errors, [
-    "AI connection error (400): bad model. The session remains active; please try again in a moment.",
+    "AI connection error (400): bad model. The session remains active; " +
+      "change the message, or choose another model with /models.",
   ]);
   assert.ok(messages.includes("recovered"));
 });
