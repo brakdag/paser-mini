@@ -43,9 +43,6 @@ class IRCFormatter {
    */
   static formatMessage(nickname, text, timestamp = null) {
     const ts = timestamp || this.getTimestamp();
-    if (text && text.startsWith("ø")) {
-      return `[${ts}] ${text}`;
-    }
     return `[${ts}] <${nickname}> ${text}`;
   }
 

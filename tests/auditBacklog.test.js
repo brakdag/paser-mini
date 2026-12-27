@@ -173,7 +173,7 @@ test("A01 synchronous startup and a rejected async startup have an explicit comp
     assert.equal(h.manager.turnProcessor.control, control);
     assert.deepEqual(h.assistant.getHistory(), before);
     await assert.rejects(h.manager.updateSystemContext("changed", {}), /active turn/);
-    await assert.rejects(h.manager.setTemperature(0.2), /active turn/);
+    await assert.rejects(h.manager.switchProvider({ providerId: "FIXTURE", modelName: "m", temp: 0.2 }), /active turn/);
     assert.equal(await h.manager.rewriteLastTurn("changed"), false);
     if (outcome === "success") {
       pending.resolve({ data: { choices: [{ message: { content: "answer" } }] } });

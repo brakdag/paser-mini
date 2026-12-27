@@ -278,7 +278,6 @@ test("the note of a batch that was not sent stays small and still shows every to
       /first|resource body|YWJj|ZGVm|structuredContent|private failure body|Ə|ə/,
     );
     assert.match(JSON.stringify(sent[1]), status === "exception" ? /private failure body/ : /resource body.*answer/s);
-    assert.equal(ui.activeSpinners.size, 0);
   });
 });
 

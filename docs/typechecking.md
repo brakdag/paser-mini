@@ -3,8 +3,7 @@
 `npm run typecheck` runs the declared TypeScript compiler against `src/**/*.js`,
 `tests/**/*.test.js` and `scripts/**/*.js`. It compares semantic diagnostics with
 the reviewed inventory in `typecheck-baseline.json`. There are no per-file
-`@ts-nocheck` exceptions. The intentionally invalid runtime/syntax fixtures under
-`tests/errores` are excluded from both type control and lint.
+`@ts-nocheck` exceptions.
 
 This is a regression control with existing debt, **not a clean TypeScript build**.
 `npm run typecheck:raw` prints every diagnostic and currently exits nonzero.

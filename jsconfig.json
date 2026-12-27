@@ -11,5 +11,5 @@
     "types": ["node"]
   },
   "include": ["src/**/*.js", "tests/**/*.test.js", "scripts/**/*.js"],
-  "exclude": ["node_modules", "tests/errores"]
+  "exclude": ["node_modules"]
 }

@@ -5,7 +5,6 @@ import TurnProcessor from "../src/core/turnProcessor.js";
 import ExecutionEngine from "../src/core/executionEngine.js";
 import SmartToolParser from "../src/core/smartParser.js";
 import RepetitionDetector from "../src/core/repetitionDetector.js";
-import TerminalUI from "../src/core/terminalUI.js";
 import ToolExecutor from "../src/core/toolExecutor.js";
 import TurnControl from "../src/core/turnControl.js";
 import { UserInterruptException, ModelSafetyError } from "../src/shared/exceptions.js";
@@ -461,24 +460,5 @@ test("safety recovery uses the same model budget as the initial exchange", async
     assert.equal(h.calls.length, 1);
     assert.equal(h.requests.length, 1);
     assert.deepEqual(h.monitoring, ["start", "failure"]);
-  });
-});
-
-[false, true].forEach((stopFails) => {
-  test(`terminal monitoring releases its entry after ${stopFails ? "spinner" : "rendering"} failure`, (t) => {
-    const ui = new TerminalUI();
-    let stopped = 0;
-    ui.activeSpinners.set("read", {
-      stop() {
-        stopped += 1;
-        if (stopFails) throw new Error("spinner failed");
-      },
-    });
-    t.mock.method(ui, "displayToolStatus", () => {
-      throw new Error("rendering failed");
-    });
-    assert.throws(() => ui.endToolMonitoring("read", true, "file"), /failed/);
-    assert.equal(stopped, 1);
-    assert.equal(ui.activeSpinners.size, 0);
   });
 });

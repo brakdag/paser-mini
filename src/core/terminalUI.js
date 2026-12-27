@@ -1,5 +1,4 @@
 import chalk from "chalk";
-import ora from "ora";
 import ResponsePreview from "./responsePreview.js";
 import renderer from "./terminalRenderer.js";
 import IRCFormatter from "../utils/ircFormatter.js";
@@ -9,12 +8,6 @@ import sessionLogger from "./sessionLogger.js";
 import IRCFormat from "../formats/ircFormat.js";
 import CleanFormat from "../formats/cleanFormat.js";
 import FountainFormat from "../formats/fountainFormat.js";
-
-/**
- * Icon used for tool monitoring spinners.
- * @type {string}
- */
-const TOOL_ICON = "🛠️";
 
 /**
  * Manages the terminal user interface, including message display,
@@ -36,8 +29,6 @@ class TerminalUI {
   constructor() {
     this.input = new TerminalInput();
     this.preview = new ResponsePreview();
-    this.noSpinner = true;
-    this.activeSpinners = new Map();
     this.user = { nickname: "user" };
     this.model = { nickname: "paser_mini" };
     this.renderingMode = "IRC";
@@ -103,16 +94,6 @@ class TerminalUI {
    */
   formatMarkdown(text) {
     return renderer.formatMarkdown(text);
-  }
-
-  /**
-   * Formats a chat message using the active plugin.
-   * @param {string} nickname The nickname of the sender.
-   * @param {string} text The message text.
-   * @returns {string} The formatted message string.
-   */
-  formatChatMessage(nickname, text) {
-    return this.activePlugin.formatMessage(nickname, text);
   }
 
   /**
@@ -255,20 +236,8 @@ class TerminalUI {
     process.stdout.write(renderedMenu);
   }
 
-  /**
-   * Starts a spinner for tool monitoring.
-   * @param {string} name The name of the tool being monitored.
-   * @param {string} detail The detail of the operation.
-   */
-  startToolMonitoring(name, detail) {
-    const msg = `${TOOL_ICON} ${name} (${detail})...`;
-    if (this.noSpinner) {
-      return;
-    }
-    const spinner = ora({ text: chalk.yellow(msg), color: "yellow" });
-    this.activeSpinners.set(name, spinner);
-    spinner.start();
-  }
+  /** The terminal only shows a tool when it ends. */
+  startToolMonitoring() {}
 
   /**
    * Displays the final status of a tool operation.
@@ -294,27 +263,13 @@ class TerminalUI {
   }
 
   /**
-   * Stops the monitoring spinner and displays the final status.
+   * Shows a tool that ended.
    * @param {string} name The name of the tool.
    * @param {boolean} success Whether the operation was successful.
    * @param {string} detail The detail of the operation.
    */
   endToolMonitoring(name, success, detail) {
-    const spinner = this.activeSpinners.get(name);
-    try {
-      if (spinner) spinner.stop();
-      this.displayToolStatus(name, success, detail);
-    } finally {
-      this.activeSpinners.delete(name);
-    }
-  }
-
-  /**
-   * Stops all active monitoring spinners and clears the map.
-   */
-  stopAllMonitoring() {
-    this.activeSpinners.forEach((spinner) => spinner.stop());
-    this.activeSpinners.clear();
+    this.displayToolStatus(name, success, detail);
   }
 
   /**
@@ -332,9 +287,8 @@ class TerminalUI {
     this.input.init();
   }
 
-  /** Releases input and every active monitoring spinner. */
+  /** Releases the input and removes what was transient. */
   close() {
-    this.stopAllMonitoring();
     this.preview.clear();
     this.input.close();
   }

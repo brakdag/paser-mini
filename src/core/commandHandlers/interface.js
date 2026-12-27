@@ -125,23 +125,6 @@ class InterfaceCommands {
   }
 
   /**
-   * Injects a scene and action into the assistant's context in Fountain format.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
-   * @param {string} scene The scene name.
-   * @param {string} action The action description.
-   * @returns {Promise<string>} A confirmation string "OK".
-   */
-  static async handleInsertSceneFountain(chatManager, ui, scene, action) {
-    const formattedScene = scene.toUpperCase();
-    const formattedAction = action.startsWith("/") ? action : `/${action}`;
-    const output = `\n${formattedScene}\n${formattedAction}\n`;
-    ui.displaySystemMessage(`Injecting: ${output}`);
-    chatManager.assistant.injectMessage("user", output);
-    return "OK";
-  }
-
-  /**
    * Changes the current channel and adjusts the system mode accordingly.
    * @param {object} chatManager The chat manager instance.
    * @param {object} ui The terminal UI instance.
@@ -154,7 +137,6 @@ class InterfaceCommands {
       return true;
     }
 
-    chatManager.setCurrentChannel(channel);
     if (ui.renderingMode === "FOUNTAIN") {
       ui.displaySystemMessage(`Scene changed to: ${channel}`);
       await chatManager.processTurn(`* SCENE: ${channel} *`);
