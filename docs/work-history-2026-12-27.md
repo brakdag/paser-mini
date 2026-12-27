@@ -377,3 +377,9 @@
 - **Dos sesiones con la misma conversación** no se pisan: cada una sigue en su archivo.
 - **Pruebas:** en la aplicación real, también matando el proceso en medio de un comando. Se rompieron a propósito 41 protecciones. Una sobrevivió, la de una sesión que sigue escribiendo después de que otra cambió su archivo, y ahora tiene su prueba.
 - **Sin cubrir:** `--pipeline` y `--github-mode` no guardan ni retoman. Después de retomar, `/rewrite` no puede reemplazar el último turno.
+
+**D73 · Los paneles no entraban en la terminal.** Terminada. Apareció al mirar el menú de `/continue` en una terminal angosta.
+
+- **Antes,** el marco medía lo que pedía el texto más largo. `/help` ocupa 97 columnas, así que en una terminal de 80 se veía con los bordes partidos y un renglón vacío después de cada comando. En una más angosta pasaba también con `/config` y los menús.
+- **Ahora** los textos largos siguen en el renglón de abajo, alineados con su columna, como ya hacían las tablas. Si hay lugar, todo se ve igual que antes.
+- **Pruebas:** la ayuda completa a 80 y 40 columnas, sin que falte ningún texto, y en la aplicación real. Se rompieron a propósito 8 protecciones, y las pruebas las detectaron todas.

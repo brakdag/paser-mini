@@ -5,6 +5,7 @@ import path from "node:path";
 import { stripVTControlCharacters as withoutStyles } from "node:util";
 import chalk from "chalk";
 import stringWidth from "string-width";
+import { COMMANDS } from "../src/core/commandRegistry.js";
 import renderer from "../src/core/terminalRenderer.js";
 import TerminalUI from "../src/core/terminalUI.js";
 
@@ -155,6 +156,91 @@ describe("text outside the code", () => {
   });
 });
 
+/**
+ * Changes the width of the terminal during a test.
+ * @param {object} t - Test context.
+ * @param {number|undefined} columns - Width, or undefined if the output is not a terminal.
+ */
+function useColumns(t, columns) {
+  const previous = Object.getOwnPropertyDescriptor(process.stdout, "columns");
+  t.after(() => {
+    if (previous) Object.defineProperty(process.stdout, "columns", previous);
+    else Reflect.deleteProperty(process.stdout, "columns");
+  });
+  Object.defineProperty(process.stdout, "columns", { value: columns, configurable: true });
+}
+
+describe("panels and menus", () => {
+  const help = COMMANDS.flatMap((entry) => entry.help ?? []);
+  /**
+   * @param {string} panel - Drawn panel.
+   * @returns {string[]} Its lines without styles, which have the same width.
+   */
+  const linesOf = (panel) => {
+    const lines = withoutStyles(panel).split("\n").filter(Boolean);
+    assert.equal(new Set(lines.map((line) => stringWidth(line))).size, 1, "the borders must line up");
+    return lines;
+  };
+  /**
+   * @param {string} text - Text, maybe with borders.
+   * @returns {string} Its characters in order, because the ones of two columns are mixed when they are broken.
+   */
+  const letters = (text) =>
+    Array.from(text.replace(/[\s\u2500-\u257f]/g, ""))
+      .sort()
+      .join("");
+
+  [80, 40].forEach((columns) => {
+    it(`fit in a terminal of ${columns} columns without losing any text`, (t) => {
+      useColours(t, 1);
+      useColumns(t, columns);
+      const lines = linesOf(renderer.renderInfoPanel("Available Commands", help));
+      assert.equal(stringWidth(lines[0]), columns);
+      assert.equal(letters(lines.join("")), letters(["Available Commands", ...help.flat()].join("")));
+    });
+  });
+
+  it("keep each command in one row in a terminal of 80 columns", (t) => {
+    useColours(t, 0);
+    useColumns(t, 80);
+    const lines = linesOf(renderer.renderInfoPanel("Available Commands", help));
+    help.forEach(([command]) => assert.ok(lines.some((line) => line.startsWith(`│ ${command} `))));
+    const row = lines.findIndex((line) => line.includes("/ssh connect"));
+    assert.deepEqual(lines.slice(row, row + 2), [
+      "│ /ssh connect [user@]host       Open a persistent remote shell (SSH config    │",
+      "│                                aliases supported)                            │",
+    ]);
+  });
+
+  it("break a long option below its text, and not below its number", (t) => {
+    useColours(t, 0);
+    useColumns(t, 30);
+    const options = ["short", "a long name that does not fit here", ...Array(9).fill("x")];
+    assert.deepEqual(linesOf(renderer.renderMenu("Select one of these options, please", options)).slice(0, 8), [
+      "┌────────────────────────────┐",
+      "│ Select one of these        │",
+      "│ options, please            │",
+      "├────────────────────────────┤",
+      "│ 0.  short                  │",
+      "│ 1.  a long name that does  │",
+      "│     not fit here           │",
+      "│ 2.  x                      │",
+    ]);
+  });
+
+  it("take only what they need when there is room, or nobody knows how much", (t) => {
+    useColours(t, 0);
+    const box = "\n┌──────────┐\n│ Menu     │\n├──────────┤\n│ 0. one   │\n│ 1. three │\n└──────────┘\n";
+    [200, undefined].forEach((columns) => {
+      useColumns(t, columns);
+      assert.equal(renderer.renderMenu("Menu", ["one", "three"]), box);
+    });
+    const long = "word ".repeat(60).trim();
+    assert.ok(renderer.renderMenu("Menu", [long]).includes(long));
+    assert.equal(renderer.renderMenu("Empty", []), "\n┌───────┐\n│ Empty │\n├───────┤\n└───────┘\n");
+  });
+});
+
 describe("tables", () => {
   /**
    * Lists the style codes of a text.
@@ -231,12 +317,7 @@ describe("tables", () => {
   });
 
   it("fit in a narrow terminal, and short columns keep their width", (t) => {
-    const previous = Object.getOwnPropertyDescriptor(process.stdout, "columns");
-    t.after(() => {
-      if (previous) Object.defineProperty(process.stdout, "columns", previous);
-      else Reflect.deleteProperty(process.stdout, "columns");
-    });
-    Object.defineProperty(process.stdout, "columns", { value: 40, configurable: true });
+    useColumns(t, 40);
     const lines = drawTable(`| Name | Text |\n|---|---|\n| short name | ${"word ".repeat(20)} |`);
     assert.equal(stringWidth(lines[0]), 40);
     assert.ok(lines.some((line) => line.includes("│ short name │")));

@@ -4,6 +4,8 @@ import stringWidth from "../utils/stringWidth.js";
 
 const MAX_TABLE_WIDTH = 115;
 const MIN_COLUMN_WIDTH = 5;
+/** Columns that the borders of a panel take, with their spaces. */
+const PANEL_BORDERS = 4;
 
 /** Style sequences that the interface adds, and the one that ends each of them: bold, italic and code. */
 // eslint-disable-next-line no-control-regex -- Escape sequences are what must not be split.
@@ -86,9 +88,10 @@ function wrap(text, width) {
  * Shares the width of a table. Narrow columns get what they need, and the wide ones share the rest.
  * @param {string[][]} rows - Cells with their format.
  * @param {number} available - Columns for text in the whole table.
+ * @param {number} [minimum] - Width of the narrowest column.
  * @returns {number[]} Width of each column.
  */
-function columnWidths(rows, available) {
+function columnWidths(rows, available, minimum = MIN_COLUMN_WIDTH) {
   const needed = rows[0].map((_, column) => Math.max(...rows.map((row) => stringWidth(row[column]))));
   /** @type {number[]} */
   const widths = [];
@@ -97,10 +100,24 @@ function columnWidths(rows, available) {
     .map((width, column) => ({ width, column }))
     .sort((left, right) => left.width - right.width)
     .forEach(({ width, column }, index) => {
-      widths[column] = Math.max(MIN_COLUMN_WIDTH, Math.min(width, Math.floor(rest / (needed.length - index))));
+      widths[column] = Math.max(minimum, Math.min(width, Math.floor(rest / (needed.length - index))));
       rest -= widths[column];
     });
   return widths;
+}
+
+/**
+ * Breaks the cells of a row so that each one fits in its column.
+ * @param {string[]} cells - Texts, with or without styles.
+ * @param {number[]} widths - Width of each column.
+ * @returns {string[][]} Cells of each line, padded to the width of their column.
+ */
+function breakRow(cells, widths) {
+  const columns = cells.map((cell, column) => wrap(cell, widths[column]));
+  const height = Math.max(...columns.map((lines) => lines.length));
+  return Array.from({ length: height }, (_, line) =>
+    columns.map((lines, column) => pad(lines[line] ?? "", widths[column])),
+  );
 }
 
 /**
@@ -124,14 +141,11 @@ class TerminalRenderer {
      */
     const border = (left, middle, right) => left + widths.map((width) => "─".repeat(width + 2)).join(middle) + right;
 
-    const body = rows.map((row) => {
-      const columns = row.map((cell, column) => wrap(cell, widths[column]));
-      const height = Math.max(...columns.map((lines) => lines.length));
-      return Array.from(
-        { length: height },
-        (_, line) => `│${columns.map((lines, column) => ` ${pad(lines[line] ?? "", widths[column])} `).join("│")}│`,
-      ).join("\n");
-    });
+    const body = rows.map((row) =>
+      breakRow(row, widths)
+        .map((line) => `│ ${line.join(" │ ")} │`)
+        .join("\n"),
+    );
     const [header, ...rest] = body;
     return [border("┌", "┬", "┐"), header, border("├", "┼", "┤"), ...rest, border("└", "┴", "┘")].join("\n");
   }
@@ -172,25 +186,36 @@ class TerminalRenderer {
   }
 
   /**
-   * Renders a titled panel with a list of rows.
-   * @private
-   * @param {string} title - The title of the panel.
-   * @param {string[]} rows - The pre-formatted string rows to display.
-   * @returns {string} The rendered panel string.
+   * Draws a panel that fits in the terminal, breaking the texts that are too long.
+   * @param {string} title - Title.
+   * @param {string[][]} rows - Cells of each row, with or without styles.
+   * @param {string} gap - Space between two cells.
+   * @returns {string} The panel, with a line break at each end.
    */
-  _renderBoxPanel(title, rows) {
-    const contentWidth = Math.max(stringWidth(title), ...rows.map((row) => stringWidth(row)));
-    const totalWidth = contentWidth + 2;
-
-    const paddedRows = rows.map((row) => `${chalk.blue("│")} ${pad(row, contentWidth)} ${chalk.blue("│")}`);
-    const paddedTitle = `${chalk.blue("│")} ${pad(chalk.bold(title), contentWidth)} ${chalk.blue("│")}`;
-
-    let output = `\n${chalk.blue(`┌${"─".repeat(totalWidth)}┐`)}\n`;
-    output += `${paddedTitle}\n`;
-    output += `${chalk.blue(`├${"─".repeat(totalWidth)}┤`)}\n`;
-    output += `${paddedRows.join("\n")}\n`;
-    output += `${chalk.blue(`└${"─".repeat(totalWidth)}┘`)}\n`;
-    return output;
+  #renderPanel(title, rows, gap) {
+    const available = (process.stdout.columns || Infinity) - PANEL_BORDERS;
+    const widths = rows.length ? columnWidths(rows, available - gap.length, 1) : [];
+    const content = rows.flatMap((row) => breakRow(row, widths)).map((cells) => cells.join(gap));
+    const width = Math.max(Math.min(stringWidth(title), available), ...content.map((line) => stringWidth(line)));
+    /**
+     * @param {string} text - Line of the panel.
+     * @returns {string} The same with its borders.
+     */
+    const enclose = (text) => `${chalk.blue("│")} ${pad(text, width)} ${chalk.blue("│")}`;
+    /**
+     * @param {string} left - Left corner.
+     * @param {string} right - Right corner.
+     * @returns {string} Horizontal border.
+     */
+    const border = (left, right) => chalk.blue(left + "─".repeat(width + 2) + right);
+    const lines = [
+      border("┌", "┐"),
+      ...wrap(chalk.bold(title), width).map(enclose),
+      border("├", "┤"),
+      ...content.map(enclose),
+      border("└", "┘"),
+    ];
+    return `\n${lines.join("\n")}\n`;
   }
 
   /**
@@ -200,9 +225,7 @@ class TerminalRenderer {
    * @returns {string} The rendered panel string.
    */
   renderInfoPanel(title, data) {
-    const maxKeyLength = Math.max(...data.map(([key]) => stringWidth(key)));
-    const rows = data.map(([key, value]) => `${pad(key, maxKeyLength)}   ${value}`);
-    return this._renderBoxPanel(title, rows);
+    return this.#renderPanel(title, data, "   ");
   }
 
   /**
@@ -212,8 +235,8 @@ class TerminalRenderer {
    * @returns {string} The rendered menu string.
    */
   renderMenu(title, items) {
-    const rows = items.map((item, i) => `${chalk.cyan(`${i}.`)} ${item}`);
-    return this._renderBoxPanel(title, rows);
+    const rows = items.map((item, index) => [chalk.cyan(`${index}.`), item]);
+    return this.#renderPanel(title, rows, " ");
   }
 }
 

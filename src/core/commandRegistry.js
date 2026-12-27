@@ -95,7 +95,7 @@ export const COMMANDS = [
   {
     names: ["/continue"],
     args: "optional",
-    help: [["/continue [n]", "Go on with a saved conversation of this project"]],
+    help: [["/continue [n]", "Go on with another saved conversation"]],
     run: ({ cm, ui, payload }) => SessionCommands.handleContinue(cm, ui, payload),
   },
   {
