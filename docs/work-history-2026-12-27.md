@@ -88,3 +88,13 @@
 - **`/rewrite`:** también reemplaza un turno que falló después de usar herramientas. Antes respondía que no había nada para reemplazar.
 - **Pruebas:** se rompieron a propósito 11 protecciones, y las pruebas las detectaron todas.
 - **Sin cubrir:** si falla el reemplazo de `/rewrite`, se restaura la conversación anterior, como está documentado, y se pierde lo que hicieron sus herramientas.
+
+**D60 · `url` puede agotar la memoria con una página grande.** Terminada.
+
+- **Medido con la misma página, de 5,1 MB:** `elinks` pasó de 890 a 253 MB, y la conversión, de 5,5 a 2,1 s.
+- **Límite de 1 MB:** con ese tamaño, el peor de cinco tipos de página usó 246 MB. Los otros cuatro, con enlaces, tablas o muchas etiquetas, 109 o menos. Por eso no hizo falta `prlimit`.
+- **Primero se quita lo que no se ve:** scripts, estilos, dibujos y comentarios, que en muchas páginas grandes son la mayor parte. `elinks` ya los ignoraba, así que el texto no cambia. Las páginas de hasta 1 MB no se tocan.
+- **Si todavía no entra,** se lee el principio, y la respuesta empieza avisándolo y sugiriendo `fetch` con `searchQuery` para buscar en el resto.
+- **Páginas hostiles:** el filtro recorre la página una sola vez. Seis páginas de 8 MB hechas para trabarlo tardaron alrededor de un segundo o menos.
+- **Pruebas:** se rompieron a propósito 8 protecciones, y las pruebas las detectaron todas.
+- **Sin cubrir:** `search` también usa `elinks`, que descarga por su cuenta la página del buscador.

@@ -12,6 +12,8 @@ const SEARCH_TIMEOUT_MS = 20000;
 const FETCH_TIMEOUT_MS = 15000;
 const RENDER_TIMEOUT_MS = 30000;
 const MAX_PDF_BUFFER = 10 * 1024 * 1024;
+/** Longest page for elinks, which uses up to 250 times its size in memory. */
+const MAX_PAGE_BYTES = 1024 * 1024;
 const DEFAULT_CACHE_TTL_MS = 60 * 1000;
 const MAX_FETCH_BUFFER = 10 * 1024 * 1024;
 const SEARCH_WINDOW_CHARS = 500;
@@ -137,6 +139,43 @@ function sizeLimitError(maxBytes) {
  */
 function isPdfResponse(contentType, bufferData) {
   return contentType.includes("application/pdf") || bufferData.slice(0, 4).toString("latin1") === "%PDF";
+}
+
+/**
+ * Removes the scripts, styles, drawings and comments of a page. Like a browser, it takes one that is not
+ * closed as the rest of the page. It reads the page once, whatever it contains.
+ * @param {string} html - Page.
+ * @returns {string} What the page can show.
+ */
+function withoutHiddenParts(html) {
+  const lower = html.toLowerCase();
+  const opening = /<(?:!--|(script|style|svg)\b)/g;
+  const visible = [];
+  let start = 0;
+  for (let match = opening.exec(lower); match; match = opening.exec(lower)) {
+    visible.push(html.slice(start, match.index));
+    const closing = lower.indexOf(match[1] ? `</${match[1]}` : "-->", opening.lastIndex);
+    const end = closing < 0 ? -1 : lower.indexOf(">", closing);
+    if (end < 0) return visible.join("");
+    start = end + 1;
+    opening.lastIndex = start;
+  }
+  return visible.join("") + html.slice(start);
+}
+
+/**
+ * Shortens a page that would take too much memory: first what it does not show, and then its end.
+ * @param {Buffer} page - Page in any encoding.
+ * @returns {{bytes: Buffer, notice: string}} Page to convert, and an explanation if something is missing.
+ */
+function shortenPage(page) {
+  if (page.byteLength <= MAX_PAGE_BYTES) return { bytes: page, notice: "" };
+  // Latin-1 has one character for each byte, so every encoding stays as it was.
+  const visible = Buffer.from(withoutHiddenParts(page.toString("latin1")), "latin1");
+  if (visible.byteLength <= MAX_PAGE_BYTES) return { bytes: visible, notice: "" };
+  const size = (page.byteLength / 1024 / 1024).toFixed(1);
+  const notice = `[The page has ${size} MB and only its beginning was read. To look for something in the rest, use fetch with a searchQuery.]\n`;
+  return { bytes: visible.subarray(0, MAX_PAGE_BYTES), notice };
 }
 
 /**
@@ -449,13 +488,15 @@ export default class WebTools {
    * @param {Buffer} bufferData - Response bytes.
    * @returns {Promise<string>} Rendered text.
    */
-  #renderHtml(bufferData) {
-    return this.#convertTempFile(bufferData, "html", "Rendering failed: ", (tempPath) =>
+  async #renderHtml(bufferData) {
+    const { bytes, notice } = shortenPage(bufferData);
+    const text = await this.#convertTempFile(bytes, "html", "Rendering failed: ", (tempPath) =>
       this.#execFilePromise("elinks", ["-dump", "-force-html", tempPath], {
         timeout: this.#renderTimeoutMs,
         maxBuffer: MAX_PDF_BUFFER,
       }),
     );
+    return notice + text;
   }
 
   /**
