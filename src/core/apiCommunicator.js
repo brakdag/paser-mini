@@ -10,7 +10,7 @@ class ApiCommunicator {
   /**
    * Initializes the ApiCommunicator.
    * @param {BaseAdapter} assistant - The assistant instance for sending messages.
-   * @param {Pick<Ui, "displayError">} ui - The UI instance for displaying errors.
+   * @param {Pick<Ui, "showActivity">} ui - Where it says that it is waiting.
    */
   constructor(assistant, ui) {
     this.assistant = assistant;
@@ -38,6 +38,7 @@ class ApiCommunicator {
     if (this.pendingRequest) throw new Error("An API request is already active");
     const controller = new AbortController();
     this.pendingRequest = controller;
+    this.ui.showActivity?.("Waiting for the model");
     try {
       const response = await this.assistant.sendMessage(message, role, { signal: controller.signal });
       controller.signal.throwIfAborted();
@@ -46,6 +47,7 @@ class ApiCommunicator {
       controller.signal.throwIfAborted();
       throw error;
     } finally {
+      this.ui.showActivity?.("");
       this.pendingRequest = null;
     }
   }

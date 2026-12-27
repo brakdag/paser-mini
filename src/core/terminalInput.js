@@ -58,6 +58,8 @@ export class TerminalInput {
     this.rl.on("SIGCONT", () => {
       this.rl?.resume();
       this.#setPasteMode(true);
+      // Readline still has to write its line.
+      queueMicrotask(() => this.preview?.restore());
     });
     this.rl.once("close", () => {
       this.closed = true;

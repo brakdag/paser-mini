@@ -258,7 +258,9 @@ class SystemCommands {
     }
     ui.displayChatMessage(chatManager.user.nickname, `! ${command}`);
     // This is a user action, independent of the agent's tool catalog and permissions.
+    ui.showActivity("Running your command");
     const result = await new SystemTools().execute(command, { loginShell: true });
+    ui.showActivity("");
     const outcome = normalizeToolResult(result);
     ui.displayMessage(`\n[Shell Output]\n${toolResultText(outcome)}\n`);
     // Store the result before requesting guidance so it survives provider failures.

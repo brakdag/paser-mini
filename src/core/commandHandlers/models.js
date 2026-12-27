@@ -68,6 +68,7 @@ class ModelCommands {
       let modelName = arg;
 
       if (arg === undefined || isIndex || chatManager.assistant.providerId !== "GEMINI") {
+        ui.showActivity("Asking for the list of models");
         const allModels = await chatManager.assistant.getAvailableModels();
         const unavailable = unavailableByProvider(chatManager.configManager)[chatManager.assistant.providerId] || [];
         const models = allModels.filter((m) => !unavailable.includes(m));

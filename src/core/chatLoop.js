@@ -40,9 +40,8 @@ export default class ChatLoop {
   interrupt() {
     if (!this.#request || this.#request.signal.aborted) return false;
     const { ui, turnProcessor } = this.#session;
-    // Some commands take seconds to stop. The next thing that is shown erases this notice.
-    ui.previewResponse?.("");
-    ui.previewResponse?.("Stopping. Press Ctrl+C again to exit. ");
+    // Some commands take seconds to stop.
+    ui.showActivity?.("Stopping", "Press Ctrl+C again to exit.");
     this.#request.abort(new UserInterruptException());
     turnProcessor.cancelPendingTurn();
     return true;
@@ -117,7 +116,7 @@ export default class ChatLoop {
       this.#report(error);
     } finally {
       this.#request = null;
-      ui.previewResponse?.("");
+      ui.showActivity?.("");
     }
   }
 

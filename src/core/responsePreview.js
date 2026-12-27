@@ -1,3 +1,4 @@
+import chalk from "chalk";
 import terminalText from "../utils/terminalText.js";
 import stringWidth from "../utils/stringWidth.js";
 
@@ -24,6 +25,7 @@ const sanitize = (text) => terminalText(text).replace(/\t/g, "  ");
  * complete words are added on the right and long lines continue on the next row.
  * When the screen is full the view starts a new page, so it can always be erased.
  * What the user types meanwhile has its own rows, below the response.
+ * While there is no response, a notice can say what is happening.
  */
 export default class ResponsePreview {
   /** Characters of the response that are on the screen. */
@@ -39,6 +41,12 @@ export default class ResponsePreview {
 
   /** Whether the line that the user edits is below. */
   inputShown = false;
+
+  /** What is happening, until it ends. */
+  notice = "";
+
+  /** Whether the view has the notice, instead of a response. */
+  noticeShown = false;
 
   /**
    * @param {import("node:tty").WriteStream} [stream] - Terminal stream; defaults to stderr.
@@ -61,6 +69,7 @@ export default class ResponsePreview {
     this.columns = 0;
     this.rows = 0;
     this.inputShown = false;
+    this.noticeShown = false;
   }
 
   /**
@@ -74,18 +83,44 @@ export default class ResponsePreview {
     const resized = this.visible && (columns !== this.columns || rows !== this.rows);
     if (!text || text.length < this.consumed || resized) this.clear();
 
-    const added = text.slice(this.consumed);
-    const ready = this._readyText(added);
-    if (!ready) return;
+    const ready = this._readyText(text.slice(this.consumed));
+    if (!ready) {
+      this.restore();
+      return;
+    }
+    if (this.noticeShown) this.clear();
     this.consumed += ready.length;
-    this.columns = columns;
-    this.rows = rows;
-    let output = this._leaveInput() + this._start();
-    const tokens = sanitize(ready).match(/\n| +|[^\n ]+/g) || [];
-    tokens.forEach((token) => {
-      output += this._append(token);
-    });
-    this.stream.write(output);
+    this._write(ready);
+  }
+
+  /**
+   * Says what is happening while there is no response.
+   * @param {string} text - Notice, or empty when it ends.
+   */
+  notify(text) {
+    this.notice = text;
+    this.clear();
+    this.restore();
+  }
+
+  /** Shows the notice again, after something else erased it. */
+  restore() {
+    if (!this.notice || this.visible || !this.stream.isTTY) return;
+    this._write(this.notice, chalk.dim);
+    this.noticeShown = true;
+  }
+
+  /**
+   * Adds text to the view, and shows the line that the user edits below it.
+   * @param {string} text - Text that will not change.
+   * @param {(output: string) => string} [style] - Colour of the text.
+   */
+  _write(text, style = (output) => output) {
+    this.columns = this.stream.columns || DEFAULT_COLUMNS;
+    this.rows = this.stream.rows || DEFAULT_ROWS;
+    const start = this._leaveInput() + this._start();
+    const tokens = sanitize(text).match(/\n| +|[^\n ]+/g) || [];
+    this.stream.write(start + style(tokens.map((token) => this._append(token)).join("")));
     this.showInput();
   }
 
@@ -106,8 +141,9 @@ export default class ResponsePreview {
     this._reset();
   }
 
-  /** Leaves on the screen what is shown. The next update writes the whole response again, below it. */
+  /** Leaves the response on the screen. The next update writes it again from its beginning, below. */
   leave() {
+    if (this.noticeShown) this.clear();
     this.hideInput();
     this._reset();
   }

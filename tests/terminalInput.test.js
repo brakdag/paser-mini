@@ -216,7 +216,7 @@ test("Ctrl+C stops the response, and the conversation goes on with what was type
   await h.cancelled;
   await h.until(/<user> First question\n[^\n]*Interrupted\.\n> second$/, () => h.screen);
   // This notice takes the place of the response, and disappears in turn.
-  assert.match(h.output, /Stopping\. Press Ctrl\+C again to exit\. /);
+  assert.match(h.output, /Stopping\. Press Ctrl\+C again to exit\./);
   h.type(" question");
   await h.until(/<assistant> Final reply/);
   assert.deepEqual(h.requests, ["First question", "First question\n\nsecond question"]);
@@ -242,6 +242,25 @@ test("Ctrl+C has to be repeated to exit, without another key in between", { time
   assert.doesNotMatch(h.screen, /not sent|Invalid provider/);
   assert.equal(existsSync(path.join(h.project, "pasted")), false);
   assert.deepEqual(h.requests, []);
+});
+
+test("the terminal says what it is waiting for, with what is typed below", { timeout: 20000 }, async (t) => {
+  const reply = Promise.withResolvers();
+  const h = await startChat(t, [() => reply.promise], { args: ["--no-system-instruction"] });
+  h.type("Question");
+  await h.until(/<user> Question\nWaiting for the model\. Ctrl\+C stops it\.$/, () => h.screen);
+  h.process.write("next");
+  await h.until(/<user> Question\nWaiting for the model\. Ctrl\+C stops it\.\n> next$/, () => h.screen);
+  // What is shown meanwhile goes above.
+  reply.resolve("First reply");
+  await h.until(/<user> Question\n[^\n]*<assistant> First reply\n> next$/, () => h.screen);
+  h.process.write(`\x15! echo one; sleep 300${ENTER}`);
+  await h.until(/<user> ! echo one; sleep 300\nRunning your command\. Ctrl\+C stops it\.$/, () => h.screen);
+  h.type("/usage");
+  await h.until(/Token Usage[^]*┘\nRunning your command\. Ctrl\+C stops it\.$/, () => h.screen);
+  h.process.write(CTRL_C);
+  await h.until(/Interrupted\.\n>$/, () => h.screen);
+  assert.doesNotMatch(h.screen, /Waiting|Running|Stopping/);
 });
 
 const MENU = ["", "┌──────┐", "│ M    │", "├──────┤", "│ 0. x │", "└──────┘"];
@@ -333,6 +352,39 @@ async function checkScreens(t, steps) {
 }
 
 test("a response and what is typed meanwhile never share a row", { timeout: 15000 }, (t) => checkScreens(t, typing));
+
+test("what is happening is shown while there is no response", { timeout: 15000 }, async (t) => {
+  await checkScreens(t, [
+    ["something starts", 'ui.showActivity("Busy", "Wait.")', ["Busy. Wait."]],
+    ["a key", 'type("hi")', ["Busy. Wait.", "> hi"]],
+    ["half a word of the response", 'say("On")', ["Busy. Wait.", "> hi"]],
+    ["the response", 'say("One two three four ")', ["One two three four", "> hi"]],
+    ["the response is lost", 'say("")', ["Busy. Wait.", "> hi"]],
+    ["another output", 'ui.displayThought("note"); await null', ["🗬  note", "Busy. Wait.", "> hi"]],
+    ["Ctrl+Z", 'key("\\x1a", "z", true); process.stdout.write("$ fg\\n")', ["🗬  note", "$ fg", ""]],
+    ["it goes on", 'process.emit("SIGCONT"); await null', ["🗬  note", "$ fg", "Busy. Wait.", "> hi"]],
+    [
+      "a tool with a long argument of several lines",
+      'ui.startToolMonitoring("run", "a\\n" + "b".repeat(60))',
+      ["🗬  note", "$ fg", "Running run (a bbbb", "b".repeat(19), `${"b".repeat(15)}).`, "Ctrl+C stops it.", "> hi"],
+    ],
+    [
+      "the tool ends",
+      'ui.displayToolStatus = () => ui.displayThought("x"); ui.endToolMonitoring("run", true, "a"); await null',
+      ["🗬  note", "$ fg", "🗬  x", ""],
+    ],
+    [
+      "Ctrl+Z and fg with nothing typed",
+      'press("backspace"); press("backspace"); ui.showActivity("Busy", "Wait."); key("\\x1a", "z", true); process.emit("SIGCONT"); await null',
+      ["🗬  note", "$ fg", "🗬  x", "Busy. Wait."],
+    ],
+    [
+      "an output after closing",
+      'ui.showActivity("Busy"); ui.close(); ui.displayThought("y"); await null',
+      ["🗬  note", "$ fg", "🗬  x", "🗬  y", ""],
+    ],
+  ]);
+});
 
 test("a response starts again below what the shell wrote after Ctrl+Z", { timeout: 15000 }, async (t) => {
   await checkScreens(t, [

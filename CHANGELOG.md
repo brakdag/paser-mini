@@ -41,6 +41,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - `/think [minimal|low|medium|high]` shows or sets how much the model thinks in Gemini, OpenRouter, Z.AI, GPT-OSS on Groq and NVIDIA Nemotron 3.5 Super. In Gemini the output limit follows the level automatically.
 
 - `/usage` shows the tokens of the last turn and of the session, as the provider counts them: input, cache, output and thinking.
+- The terminal says what it is waiting for: the model, the tool that runs, your own `!` or the list of `/models`. Nothing was shown until it ended.
 - `--version`, or `-v`.
 - `--github-mode` tells the model that it works alone on an issue and that its last message is published by itself, and asks for a short plan before it changes files. That text existed, but the model never received it.
 - `npm run evaluate` measures how many of 14 small tasks a real model completes, with its requests, tokens and time.
