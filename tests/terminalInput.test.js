@@ -258,6 +258,8 @@ test("the terminal says what it is waiting for, with what is typed below", { tim
   await h.until(/<user> ! echo one; sleep 300\nRunning your command\. Ctrl\+C stops it\.$/, () => h.screen);
   h.type("/usage");
   await h.until(/Token Usage[^]*┘\nRunning your command\. Ctrl\+C stops it\.$/, () => h.screen);
+  h.type("/clear");
+  await h.until(/^Running your command\. Ctrl\+C stops it\.$/, () => h.screen);
   h.process.write(CTRL_C);
   await h.until(/Interrupted\.\n>$/, () => h.screen);
   assert.doesNotMatch(h.screen, /Waiting|Running|Stopping/);

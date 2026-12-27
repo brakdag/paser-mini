@@ -9,13 +9,13 @@ import IRCFormat from "../formats/ircFormat.js";
 import CleanFormat from "../formats/cleanFormat.js";
 import FountainFormat from "../formats/fountainFormat.js";
 
-/** Characters of the arguments of a tool that are shown while it runs, to take a single row. */
-const MAX_ACTIVITY_DETAIL = 40;
-
 /** @import ChatManager from "./chatManager.js" */
 /** @import {Identity, ModelIdentity, Ui} from "../shared/contracts.js" */
 /** @import CommandHandler from "./commandHandler.js" */
 /** @import {SshResult} from "./sshSession.js" */
+
+/** Characters of the arguments of a tool that are shown while it runs, to take a single row. */
+const MAX_ACTIVITY_DETAIL = 40;
 
 /**
  * Manages the terminal user interface, including message display,
@@ -301,11 +301,12 @@ class TerminalUI {
   }
 
   /**
-   * Clears the terminal screen.
+   * Clears the terminal screen, except what is still going on.
    */
   clear() {
     this.preview.clear();
     this.input.clearScreen();
+    this.preview.restore();
   }
 
   /**
