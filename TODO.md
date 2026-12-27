@@ -27,9 +27,14 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
 
 ### Menos tokens
 
-- [ ] **D44 · Media · M · Medir si el agente completa tareas.**
-  - **Problema:** las pruebas verifican el código, no al agente. Cambiar el prompt, el catálogo o el protocolo de la Ə es hoy una apuesta, y D25 mostró que ese protocolo choca con las llamadas nativas de Gemini.
-  - **Propuesta:** entre 10 y 15 tareas chicas con verificación automática, corridas a mano contra modelos reales y fuera de la CI, que informen éxito, pedidos, tokens y tiempo. Con esos datos, decidir si conviene ofrecer llamadas nativas por proveedor.
+- [ ] **D44 · Media · S · Medir el agente con modelos reales.** `npm run evaluate -- --provider groq --repeat 3` le pide 14 tareas chicas y muestra éxito, pedidos, tokens y llamadas mal escritas. Usa las claves de la persona, así que lo corre ella. Con esos datos, decidir si conviene ofrecer llamadas nativas por proveedor: D25 mostró que el protocolo de la Ə choca con las de Gemini. Para saber si D41 mejoró el prompt, comparar con el anterior:
+
+  ```bash
+  git worktree add /tmp/antes 80b8b6d && ln -s "$PWD/node_modules" /tmp/antes/node_modules
+  node -e 'import("/tmp/antes/src/infrastructure/registry.js").then(({ AVAILABLE_TOOLS: t, generateSystemInstruction: g }) => { console.log(g(Object.keys(t))); process.exit(); })' > /tmp/antes.txt
+  npm run evaluate -- --provider groq --repeat 3 --prompt /tmp/antes.txt
+  npm run evaluate -- --provider groq --repeat 3
+  ```
 
 ### Mantenimiento
 

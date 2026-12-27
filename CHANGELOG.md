@@ -41,6 +41,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 
 - `/usage` shows the tokens of the last turn and of the session, as the provider counts them: input, cache, output and thinking.
 - `--version`, or `-v`.
+- `npm run evaluate` measures how many of 14 small tasks a real model completes, with its requests, tokens and time.
 - `npm run check:models` looks for the default models in public catalogs, and GitHub runs it every week. A retired model is noticed before the first message of somebody fails. With `-- --live`, it asks the default model of each provider that has a key.
 
 ### Removed
