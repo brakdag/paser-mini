@@ -41,6 +41,9 @@ export default class BaseAdapter {
   /** @type {string|null|undefined} System prompt. */
   systemInstruction = null;
 
+  /** @type {number|undefined} Sampling temperature. */
+  temperature;
+
   /** Model that answers. */
   currentModel = "";
 

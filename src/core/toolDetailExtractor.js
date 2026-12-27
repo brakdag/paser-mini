@@ -6,6 +6,7 @@ const PATH_KEYS = ["path", "filepath", "file_path", "filePath"];
 const TRUNCATED_KEYS = ["command", "message", "user_message"];
 const PASSTHROUGH_KEYS = ["url", "query", "pattern", "scene", "title", "ids", "action", "newNickname", "filter"];
 
+/** @type {Record<string, string>} */
 const TOOL_DEFAULTS = {
   push: "insight",
   token: "tokens",
@@ -26,10 +27,11 @@ const lineRange = ({ from, to }) => (from || to ? `:${from ?? 1}-${to ?? ""}` : 
  * Extracts a human-readable detail string from tool arguments dynamically,
  * avoiding rigid tool-name coupling (Open/Closed Principle).
  * @param {string} toolName - The name of the tool being executed.
- * @param {object} args - The arguments passed to the tool.
+ * @param {object} [values] - The arguments passed to the tool.
  * @returns {string} A descriptive string identifying the target of the tool operation.
  */
-function getToolDetail(toolName, args = {}) {
+function getToolDetail(toolName, values = {}) {
+  const args = /** @type {Record<string, string|undefined>} */ (values);
   // 1. Handle structural and multi-argument cases first
   if (args.origin && args.destination) {
     return `${path.basename(args.origin)} -> ${path.basename(args.destination)}`;

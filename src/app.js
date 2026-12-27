@@ -12,9 +12,12 @@ import { shutdownTools } from "./infrastructure/registry.js";
 import logger from "./shared/logger.js";
 import ApplicationLifecycle, { runProcess } from "./core/applicationLifecycle.js";
 
+/** @import {CliOptions} from "./core/cliOptions.js" */
+/** @import {SessionPrompt} from "./core/systemPromptManager.js" */
+
 /**
  * Lets the user decide what the files of the project may activate, before using any of them.
- * @param {object} options - Command-line options.
+ * @param {CliOptions} options - Command-line options.
  * @param {ConfigManager} configManager - Configuration.
  * @param {TerminalUI} ui - Interface of the session.
  * @returns {Promise<ProjectTrust>} The decision, already applied.
@@ -44,9 +47,9 @@ async function reviewProject(options, configManager, ui) {
  * Processes the issues of the repository and exits.
  * @param {ApplicationLifecycle} lifecycle - Application resource owner.
  * @param {object} session - Data to create the sessions.
- * @param {object} session.options - Parsed command-line options.
+ * @param {CliOptions} session.options - Parsed command-line options.
  * @param {ConfigManager} session.configManager - Configuration.
- * @param {object} session.prompt - System prompt, tools and execution mode.
+ * @param {SessionPrompt} session.prompt - System prompt, tools and execution mode.
  * @returns {Promise<void>} Every issue has been processed.
  */
 async function runGitHubMode(lifecycle, { options, configManager, prompt }) {
@@ -58,6 +61,7 @@ async function runGitHubMode(lifecycle, { options, configManager, prompt }) {
     configManager,
     limits,
   });
+  /** @type {Promise<void>|undefined} */
   let githubRun;
   /**
    * Cancels the active issue and waits for final GitHub publications.
@@ -76,10 +80,10 @@ async function runGitHubMode(lifecycle, { options, configManager, prompt }) {
  * Runs an interactive or pipeline session.
  * @param {ApplicationLifecycle} lifecycle - Application resource owner.
  * @param {object} session - Session dependencies.
- * @param {object} session.options - Command-line options.
+ * @param {CliOptions} session.options - Command-line options.
  * @param {ConfigManager} session.configManager - Configuration.
  * @param {TerminalUI} session.ui - Interface of the session.
- * @param {object} session.prompt - System prompt, tools and execution mode.
+ * @param {SessionPrompt} session.prompt - System prompt, tools and execution mode.
  * @returns {Promise<void>} Session completion.
  */
 async function runSession(lifecycle, { options, configManager, ui, prompt }) {
@@ -90,6 +94,7 @@ async function runSession(lifecycle, { options, configManager, ui, prompt }) {
     chatManager.requestExit();
     return;
   }
+  /** @type {Promise<unknown>|undefined} */
   let running;
   /**
    * Cancels the turn before waiting for its final publications.

@@ -65,7 +65,7 @@ export default class PipelineUI extends TerminalUI {
     if (this.outputError) throw this.outputError;
     const shown = "isTTY" in this.output && this.output.isTTY;
     const reply = shown ? terminalText(this.response) : this.response;
-    await new Promise((resolve, reject) => {
+    await new Promise((/** @type {(value?: void) => void} */ resolve, reject) => {
       this.output.write(`${reply}\n`, (error) => (error ? reject(error) : resolve()));
     });
     if (this.outputError) throw this.outputError;

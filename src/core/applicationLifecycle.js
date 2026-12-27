@@ -12,6 +12,7 @@ export default class ApplicationLifecycle {
   constructor({ timeoutMs = 7500, flush = () => {} } = {}) {
     this.timeoutMs = timeoutMs;
     this.flush = flush;
+    /** @type {Array<() => unknown>} */
     this.resources = [];
     this.closing = false;
     this.completion = null;
@@ -36,6 +37,7 @@ export default class ApplicationLifecycle {
     // Defer callbacks so a reentrant close sees the same completion promise.
     this.completion = Promise.resolve().then(async () => {
       const deadline = Date.now() + this.timeoutMs;
+      /** @type {Error[]} */
       const errors = [];
       /**
        * Bounds a phase and always removes its timer.
@@ -77,6 +79,7 @@ export default class ApplicationLifecycle {
  * @returns {Promise<number>} Exit status after cleanup.
  */
 export async function runProcess(work, lifecycle) {
+  /** @type {PromiseWithResolvers<void>} */
   const stopped = Promise.withResolvers();
   const reported = new Set();
   let exitCode = 0;
@@ -126,7 +129,7 @@ export async function runProcess(work, lifecycle) {
     } catch (error) {
       exitCode = 1;
       // A failed session gives its error again to whoever closes it.
-      const failures = (error.errors ?? [error]).filter((failure) => !reported.has(failure));
+      const failures = /** @type {Error[]} */ (error.errors ?? [error]).filter((failure) => !reported.has(failure));
       if (failures.length)
         console.error("Paser Mini shutdown error:", failures.map((one) => describeError(one)).join("\n"));
     }

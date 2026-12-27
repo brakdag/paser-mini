@@ -13,21 +13,25 @@ class GitHubUI {
    * Initializes the GitHubUI instance.
    * @param {number} issueNumber - The GitHub issue number to interact with.
    * @param {string|null} [repo] - The repository name, if different from the default.
-   * @param {object} [githubApi] - Injectable GitHub client.
+   * @param {{postComment: (issue: number, text: string, repo?: string|null) => Promise<unknown>}} [githubApi] - Injectable GitHub client.
    */
   constructor(issueNumber, repo = null, githubApi = new GithubTools()) {
     this.issueNumber = issueNumber;
     this.repo = repo;
     this.bashEnabled = false;
+    /** @type {ModelIdentity} */
+    this.model = { nickname: "assistant" };
     this.githubApi = githubApi;
+    /** @type {Promise<unknown>} */
     this.pending = Promise.resolve();
+    /** @type {Error[]} */
     this.publicationErrors = [];
   }
 
   /**
    * Rejects interactive input; the orchestrator must use a single turn.
-   * @param {string} _prompt - The prompt to display (unused in GitHub mode).
-   * @returns {Promise<string>} Always rejects because this UI has no input source.
+   * @param {string} [_prompt] - The prompt to display (unused in GitHub mode).
+   * @returns {Promise<never>} Always rejects because this UI has no input source.
    */
   async requestInput(_prompt) {
     throw new Error("GitHub mode accepts one turn; interactive input is unavailable.");
@@ -36,7 +40,7 @@ class GitHubUI {
   /**
    * Posts a message as a comment to the GitHub issue.
    * @param {string} text - The text to post as a comment.
-   * @returns {Promise<void>}
+   * @returns {Promise<unknown>} Confirmation of the publication.
    */
   displayMessage(text) {
     const publication = this.pending.then(() => this.githubApi.postComment(this.issueNumber, text, this.repo));
@@ -174,7 +178,7 @@ class GitHubUI {
   /**
    * Publishes raw tool output using the same ordered queue as chat messages.
    * @param {string} text - The raw tool output.
-   * @returns {Promise<void>} The queued publication.
+   * @returns {Promise<unknown>} The queued publication.
    */
   displayRawMessage(text) {
     return this.displayMessage(text);
@@ -184,7 +188,7 @@ class GitHubUI {
    * Displays a chat message by posting it to the GitHub issue.
    * @param {string} _nickname - The nickname of the sender.
    * @param {string} text - The message text.
-   * @returns {Promise<void>}
+   * @returns {Promise<unknown>} Confirmation of the publication.
    */
   displayChatMessage(_nickname, text) {
     return this.displayMessage(text);

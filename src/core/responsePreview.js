@@ -26,14 +26,27 @@ const sanitize = (text) => terminalText(text).replace(/\t/g, "  ");
  * What the user types meanwhile has its own rows, below the response.
  */
 export default class ResponsePreview {
+  /** Characters of the response that are on the screen. */
+  consumed = 0;
+
+  /** @type {number[]} Width of each written row; empty while nothing is shown. */
+  rowWidths = [];
+
+  /** Size of the terminal when the view was written. */
+  columns = 0;
+
+  rows = 0;
+
+  /** Whether the line that the user edits is below. */
+  inputShown = false;
+
   /**
-   * @param {object} [stream] - Terminal stream; defaults to stderr.
+   * @param {import("node:tty").WriteStream} [stream] - Terminal stream; defaults to stderr.
    * @param {import("./terminalInput.js").TerminalInput|null} [input] - Owner of the line that the user edits.
    */
   constructor(stream = process.stderr, input = null) {
     this.stream = stream;
     this.input = input;
-    this._reset();
   }
 
   /** @returns {boolean} Whether a part of the response is on the screen. */
@@ -44,7 +57,6 @@ export default class ResponsePreview {
   /** Forgets the current view without touching the terminal. */
   _reset() {
     this.consumed = 0;
-    /** @type {number[]} Width of each written row; empty while nothing is shown. */
     this.rowWidths = [];
     this.columns = 0;
     this.rows = 0;
@@ -102,11 +114,12 @@ export default class ResponsePreview {
 
   /** Shows the line that the user edits below the response, if there is something in it. */
   showInput() {
-    const height = this.input?.lineRows ?? 0;
-    if (!height) return;
+    const { input } = this;
+    const height = input?.lineRows ?? 0;
+    if (!input || !height) return;
     const page = this.rowWidths.length + height > this.rows ? this._newPage() : "";
     this.stream.write(`${page}\r\n`);
-    this.input.drawLine();
+    input.drawLine();
     this.inputShown = true;
   }
 
@@ -120,9 +133,9 @@ export default class ResponsePreview {
    * @returns {string} Output that erases the line that the user edits, and goes back to the end of the response.
    */
   _leaveInput() {
-    if (!this.inputShown) return "";
+    if (!this.input || !this.inputShown) return "";
     this.inputShown = false;
-    const column = this.rowWidths.at(-1);
+    const column = this.rowWidths.at(-1) ?? 0;
     return `\x1b[${this.input.leaveLine() + 1}A\r${column ? `\x1b[${column}C` : ""}\x1b[J`;
   }
 
@@ -148,7 +161,7 @@ export default class ResponsePreview {
     // The last column stays free to avoid terminal-dependent automatic wrapping.
     const limit = Math.max(1, this.columns - 1);
     const width = stringWidth(token);
-    const used = this.rowWidths.at(-1);
+    const used = this.rowWidths.at(-1) ?? 0;
     if (used + width <= limit) {
       this.rowWidths[this.rowWidths.length - 1] += width;
       return token;
@@ -157,7 +170,8 @@ export default class ResponsePreview {
     let output = used > 0 && width <= limit ? this._newRow() : "";
     graphemes(token).forEach((char) => {
       const charWidth = stringWidth(char);
-      if (this.rowWidths.at(-1) > 0 && this.rowWidths.at(-1) + charWidth > limit) output += this._newRow();
+      const filled = this.rowWidths.at(-1) ?? 0;
+      if (filled > 0 && filled + charWidth > limit) output += this._newRow();
       this.rowWidths[this.rowWidths.length - 1] += charWidth;
       output += char;
     });

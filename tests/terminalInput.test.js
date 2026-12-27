@@ -4,6 +4,7 @@ import readline from "node:readline";
 import { PassThrough } from "node:stream";
 import { TerminalInput } from "../src/core/terminalInput.js";
 import { screenOf, startChat, Terminal } from "./terminalHarness.js";
+import stub from "./stub.js";
 
 const MODULE = new URL("../src/core/terminalInput.js", import.meta.url).href;
 const UI_MODULE = new URL("../src/core/terminalUI.js", import.meta.url).href;
@@ -145,7 +146,7 @@ test("a line submitted while the agent works interrupts it and waits; a model ch
   input.init();
   const interruptions = [];
   const ran = [];
-  input.commandHandler = {
+  input.commandHandler = stub({
     isNonBlocking(line) {
       return line === "/config";
     },
@@ -156,7 +157,7 @@ test("a line submitted while the agent works interrupts it and waits; a model ch
       interruptions.push(line);
       return line.startsWith("/models");
     },
-  };
+  });
   ["one", "", "/config", " two ", "/models 1"].forEach((line) => input.rl.emit("line", line));
   assert.deepEqual(interruptions, ["one", "two", "/models 1"]);
   assert.deepEqual(input.inputQueue, ["/models 1", "one", "two"]);

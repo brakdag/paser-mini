@@ -4,11 +4,19 @@ import mcpManager from "../infrastructure/mcpManager.js";
 import { ROLE_FILE } from "./projectTrust.js";
 import logger from "../shared/logger.js";
 
+/** @import {CliOptions} from "./cliOptions.js" */
+/** @import {Tools} from "../shared/contracts.js" */
+
+/**
+ * System prompt, the tools that it describes, and whether they are all disabled.
+ * @typedef {{systemInstruction: string, filteredTools: Tools, pureMode: boolean}} SessionPrompt
+ */
+
 /**
  * Keeps built-in tools named in the list, plus every MCP tool.
- * @param {object} availableTools - Built-in and MCP tools.
+ * @param {Tools} availableTools - Built-in and MCP tools.
  * @param {string[]} names - Built-in tool names to keep.
- * @returns {object} Filtered tools.
+ * @returns {Tools} Filtered tools.
  */
 function selectTools(availableTools, names) {
   return Object.fromEntries(
@@ -20,8 +28,8 @@ function selectTools(availableTools, names) {
  * Applies a TOOLS_AVAILABLE list found in an instruction file, keeping all tools if it cannot be parsed.
  * @param {string} injection - Instruction file text.
  * @param {string} injectionFile - Instruction file path, used in warnings.
- * @param {object} availableTools - Built-in and MCP tools.
- * @returns {object} Allowed tools.
+ * @param {Tools} availableTools - Built-in and MCP tools.
+ * @returns {Tools} Allowed tools.
  */
 function toolsForInjection(injection, injectionFile, availableTools) {
   const toolsMatch = injection.match(/TOOLS_AVAILABLE\s*=\s*(\[.*?\])/s);
@@ -37,10 +45,10 @@ function toolsForInjection(injection, injectionFile, availableTools) {
 
 /**
  * Reads the instruction file or inline injection and derives the tools it allows.
- * @param {object} options - The parsed CLI options.
+ * @param {Partial<CliOptions>} options - The parsed CLI options.
  * @param {string | null} injectionFile - Instruction file in use, if any.
- * @param {object} availableTools - Built-in and MCP tools.
- * @returns {Promise<{injection: string, filteredTools: object}>} Injected text and allowed tools.
+ * @param {Tools} availableTools - Built-in and MCP tools.
+ * @returns {Promise<{injection: string, filteredTools: Tools}>} Injected text and allowed tools.
  */
 async function readInjection(options, injectionFile, availableTools) {
   if (options.injectSystemInstruction) {
@@ -104,8 +112,8 @@ export class SystemPromptManager {
 
   /**
    * Builds the system prompt and selects the tools that the model can use.
-   * @param {object} options - The parsed CLI options from commander.
-   * @returns {Promise<{systemInstruction: string, filteredTools: object, pureMode: boolean}>} The prompt, tools and explicit execution mode.
+   * @param {Partial<CliOptions>} options - The parsed CLI options from commander.
+   * @returns {Promise<SessionPrompt>} The prompt, tools and explicit execution mode.
    */
   async buildPrompt(options) {
     this._options = options;
@@ -127,7 +135,7 @@ export class SystemPromptManager {
 
   /**
    * Builds the prompt again with the same options, to use what changed in the role and the MCP servers.
-   * @returns {Promise<{systemInstruction: string, filteredTools: object, pureMode: boolean}>} The new prompt, tools and execution mode.
+   * @returns {Promise<SessionPrompt>} The new prompt, tools and execution mode.
    * @throws {Error} If no prompt was built before.
    */
   async rebuildPrompt() {

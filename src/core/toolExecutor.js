@@ -5,6 +5,14 @@ import { UserInterruptException } from "../shared/exceptions.js";
 /** @import BaseAdapter from "../infrastructure/baseAdapter.js" */
 /** @import SmartToolParser from "./smartParser.js" */
 /** @import {Ui} from "../shared/contracts.js" */
+/** @import ExecutionEngine, {Execution} from "./executionEngine.js" */
+/** @import {ToolCall} from "./smartParser.js" */
+/** @import {CollectedResult} from "./toolResult.js" */
+
+/**
+ * Results of the calls of one reply, and how many could not be read or failed.
+ * @typedef {{results: Array<CollectedResult|string>, errorCount: number, executionErrorCount: number, terminate: boolean, interruption?: Error}} Batch
+ */
 
 /**
  * Constant for the special Fountain injection result type.
@@ -23,12 +31,13 @@ const STOPS = [UserInterruptException, TurnLimitError];
 
 /**
  * Reads the local action requested by a successful tool.
- * @param {object} execution The engine result.
- * @returns {{type?: string, content?: string}} The action, or an empty object.
+ * @param {Execution} execution The engine result.
+ * @returns {{type?: string, content: string}} The action, or an empty one.
  */
 function localAction(execution) {
-  if (execution.success === false) return {};
-  return (execution.outcome ? execution.outcome.action : execution.result) || {};
+  if (execution.success === false) return { content: "" };
+  const action = execution.outcome ? execution.outcome.action : execution.result;
+  return { content: "", ...Object(action) };
 }
 
 /**
@@ -39,15 +48,16 @@ class ToolExecutor {
    * Executes a set of tool calls and handles their results.
    * What stops the turn, such as an interruption by the user, is returned with the results obtained so far, so
    * that they are not lost.
-   * @param {Array} toolCalls The list of tool calls to execute.
-   * @param {object} engine The execution engine.
+   * @param {ToolCall[]} toolCalls The list of tool calls to execute.
+   * @param {Pick<ExecutionEngine, "executeToolCall">} engine The execution engine.
    * @param {Ui} ui The UI instance.
    * @param {BaseAdapter} assistant The assistant instance.
-   * @param {object} parser The parser instance.
-   * @param {import("./turnControl.js").default} [control] The active turn budget.
-   * @returns {Promise<{results: Array, errorCount: number, executionErrorCount: number, terminate: boolean, interruption?: Error}>} The execution results.
+   * @param {Pick<SmartToolParser, "formatToolResponse">} parser The parser instance.
+   * @param {import("./turnControl.js").default|null} [control] The active turn budget.
+   * @returns {Promise<Batch>} The execution results.
    */
   static async execute(toolCalls, engine, ui, assistant, parser, control) {
+    /** @type {Batch} */
     const batch = { results: [], errorCount: 0, executionErrorCount: 0, terminate: false };
     try {
       for (const call of toolCalls) {
@@ -81,12 +91,12 @@ class ToolExecutor {
   /**
    * Builds the result that the model receives, drawing QR codes only in the user's terminal.
    * @param {string} name The tool name.
-   * @param {object} execution The engine result.
-   * @param {{type?: string, content?: string}} action The local action, if any.
+   * @param {Execution} execution The engine result.
+   * @param {{type?: string, content: string}} action The local action, if any.
    * @param {object} session The terminal interface and the parser.
    * @param {Ui} session.ui The UI instance.
-   * @param {SmartToolParser} session.parser The parser instance.
-   * @returns {object} The collected result.
+   * @param {Pick<SmartToolParser, "formatToolResponse">} session.parser The parser instance.
+   * @returns {CollectedResult} The collected result.
    */
   static #collect(name, execution, action, { ui, parser }) {
     const { response, result, outcome, success } = execution;
@@ -102,11 +112,11 @@ class ToolExecutor {
   /**
    * Adds a Fountain scene to the conversation, after the results of the tools that preceded it.
    * @param {string} content The scene.
-   * @param {Array} results The previous results.
+   * @param {Batch["results"]} results The previous results.
    * @param {object} session The session that receives the scene.
    * @param {Ui} session.ui The UI instance.
    * @param {BaseAdapter} session.assistant The assistant instance.
-   * @param {SmartToolParser} session.parser The parser instance.
+   * @param {Pick<SmartToolParser, "formatToolResponse">} session.parser The parser instance.
    */
   static #injectScene(content, results, { ui, assistant, parser }) {
     if (results.length) assistant.injectMessage("user", toolResultsContent(results));

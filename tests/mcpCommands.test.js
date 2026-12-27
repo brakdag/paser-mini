@@ -117,6 +117,11 @@ test("/mcp reports an unreadable or invalid mcp.json without throwing", async (t
   const malformed = harness(t);
   assert.equal(await runCommand(malformed, "/mcp on 1"), true);
   assert.match(malformed.errors[0], /^Could not read mcp\.json: /);
+
+  await fsp.writeFile(configPath, "null", "utf8");
+  const empty = harness(t);
+  assert.equal(await runCommand(empty, "/mcp "), true);
+  assert.match(empty.infos[0], /^No MCP servers configured/);
 });
 
 test("/mcp on without an index shows usage and changes nothing", async (t) => {

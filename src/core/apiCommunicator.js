@@ -28,10 +28,10 @@ class ApiCommunicator {
 
   /**
    * Sends a message to the assistant with cancellation; the adapter owns transport retries.
-   * @param {string|Array} message - The message to send.
+   * @param {string|object} message - The message to send.
    * @param {object} [options] - The options for the send operation.
    * @param {string} [options.role] - The role of the sender.
-   * @returns {Promise<string|object>} The response from the assistant.
+   * @returns {Promise<string>} The response from the assistant.
    * @throws {Error} If the maximum number of retries is reached or a non-retryable error occurs.
    */
   async send(message, { role = "user" } = {}) {

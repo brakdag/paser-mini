@@ -5,8 +5,19 @@ import ConfigManager from "../shared/configManager.js";
 import createSession from "./sessionFactory.js";
 
 /** @import {SettingsStore, Tools} from "../shared/contracts.js" */
+/** @import {ApiEntry} from "../tools/githubTools.js" */
+/** @typedef {(issue: number, text: string, repo?: string|null) => Promise<unknown>} Publish */
+/** @typedef {Pick<GithubTools, "getAuthenticatedUser"|"listIssues"|"getIssueComments"> & Record<"addLabel"|"removeLabel"|"postComment", Publish>} GitHubApi */
+/** @typedef {Parameters<typeof createSession>[0]} SessionOptions */
+/** @typedef {Pick<Awaited<ReturnType<typeof createSession>>, "runOnce"|"requestExit">} OneTurnSession */
 
 const TRUSTED_ASSOCIATIONS = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
+
+/**
+ * @param {ApiEntry} entry - Issue or comment.
+ * @returns {boolean} Whether its author can give work to the agent.
+ */
+const isTrusted = ({ author_association: association = "" }) => TRUSTED_ASSOCIATIONS.has(association);
 
 /**
  * Processes a finite snapshot of triggered issues, recording completed input versions.
@@ -18,9 +29,9 @@ class GitHubModeOrchestrator {
    * @param {Tools} tools - Available tools.
    * @param {boolean} [pureMode] - Whether tools are disabled.
    * @param {object} [options] - Client, configuration and session factory overrides.
-   * @param {object} [options.githubApi] - GitHub API client.
-   * @param {SettingsStore} [options.configManager] - Configuration storage.
-   * @param {(options: object) => Promise<object>} [options.sessionFactory] - Configured session factory.
+   * @param {GitHubApi} [options.githubApi] - GitHub API client.
+   * @param {SettingsStore|null} [options.configManager] - Configuration storage.
+   * @param {(options: SessionOptions) => Promise<OneTurnSession>} [options.sessionFactory] - Configured session factory.
    * @param {string|null} [options.repo] - Explicit target repository.
    * @param {{maxRequests?: number, maxErrors?: number}} [options.limits] - When the turn of an issue stops by itself.
    */
@@ -46,9 +57,11 @@ class GitHubModeOrchestrator {
     this.limits = limits;
     this.processingLabel = "paser-processing";
     this.triggerHashtag = "#ai-assistance";
+    /** @type {string|null} */
     this.botLogin = null;
     this.activeIssues = new Set();
     this.stopped = false;
+    /** @type {OneTurnSession|null} */
     this.activeSession = null;
   }
 
@@ -71,9 +84,9 @@ class GitHubModeOrchestrator {
       if (
         !issue.pull_request &&
         issue.state !== "closed" &&
-        TRUSTED_ASSOCIATIONS.has(issue.author_association) &&
+        isTrusted(issue) &&
         (issue.body || "").includes(this.triggerHashtag) &&
-        !(issue.labels || []).some((label) => (label.name || label) === this.processingLabel)
+        !(issue.labels || []).some((label) => (typeof label === "string" ? label : label.name) === this.processingLabel)
       ) {
         try {
           await this.processIssue(issue);
@@ -87,7 +100,7 @@ class GitHubModeOrchestrator {
 
   /**
    * @param {GitHubUI} ui - Interface that publishes in an issue.
-   * @returns {Promise<object>} Session for that issue.
+   * @returns {Promise<OneTurnSession>} Session for that issue.
    */
   #createSession(ui) {
     return this.sessionFactory({
@@ -105,11 +118,11 @@ class GitHubModeOrchestrator {
    * Runs one issue turn, publishes completion or error, and always releases its label.
    * Completion receipts prevent repeating unchanged inputs across invocations.
    * Labels are advisory and do not provide a distributed lock.
-   * @param {object} issue - The issue to process.
+   * @param {ApiEntry} issue - The issue to process.
    * @returns {Promise<void>} Resolves after comment publication and label removal.
    */
   async processIssue(issue) {
-    const { number } = issue;
+    const number = Number(issue.number);
     if (this.activeIssues.has(number)) return;
     this.activeIssues.add(number);
     let labeled = false;
@@ -117,9 +130,7 @@ class GitHubModeOrchestrator {
     try {
       if (!this.botLogin) this.botLogin = (await this.githubApi.getAuthenticatedUser()).login;
       const comments = await this.githubApi.getIssueComments(number, this.repo);
-      const inputs = comments.filter(
-        (comment) => comment.user?.login !== this.botLogin && TRUSTED_ASSOCIATIONS.has(comment.author_association),
-      );
+      const inputs = comments.filter((comment) => comment.user?.login !== this.botLogin && isTrusted(comment));
       const version = createHash("sha256")
         .update(
           JSON.stringify([

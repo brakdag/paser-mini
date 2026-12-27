@@ -2,11 +2,11 @@
 
 ## Tareas pendientes
 
-Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, D33, D36, D37, D54, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md), igual que [D32, D34, D35, D38 a D43, D45, D46, D50 a D53, D55, D57, D59 y D60](docs/work-history-2026-12-27.md).
+Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, D33, D36, D37, D54, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md), igual que [D32, D34, D35, D38 a D43, D45, D46, D49 a D53, D55, D57, D59 y D60](docs/work-history-2026-12-27.md).
 
 **Estado al 2026-12-27:** 1.595 pruebas aprobadas y 97,14 % de líneas cubiertas. En seguridad no queda ninguna tarea.
 
-**Para retomar:** no quedan tareas de prioridad alta. La que se puede hacer sin decidir nada es D49, que es larga. D47, D48, D61 y D63 esperan una decisión. D44 y D62 ya tienen su herramienta, pero las corre la persona, porque usan sus claves: hasta entonces no se sabe si los modelos predeterminados responden, ni si el catálogo nuevo funciona mejor.
+**Para retomar:** no quedan tareas de prioridad alta. Las que quedan esperan una decisión (D47, D48, D61 y D63) o las claves de la persona. Las de las claves son D44 y D62, que ya tienen su herramienta: hasta entonces no se sabe si los modelos predeterminados responden, ni si el catálogo nuevo funciona mejor.
 
 **Al terminar una tarea:** sale de este archivo y pasa al historial del día, `docs/work-history-AAAA-MM-DD.md`, y el cambio se anota en `CHANGELOG.md`. Cómo correr las pruebas y los controles está en `docs/development.md`.
 
@@ -45,11 +45,6 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
 
 - [ ] **D48 · Baja · S · Decidir qué hacer con `github_instruction`.** Está en `systemInstruction.json` y nunca llega al modelo: pide un plan de trabajo antes de los cambios y avances en los comentarios. Conectarla al modo GitHub o borrarla.
 
-- [ ] **D49 · Media · M · Extender el modo estricto de los tipos.**
-  - **Hecho:** los contratos están en `src/shared/contracts.js`, y `formats`, `infrastructure`, `shared`, `tools` y `utils` se controlan en modo estricto, sin excepciones.
-  - **Falta:** 340 avisos estrictos en `core` y `app.js`. La mayoría son parámetros documentados como `object`.
-  - **Propuesta:** corregirlos y sumar `src/core` a `STRICT_FOLDERS`, en `scripts/typecheck.js`. Con `core` ya se puede activar `strict` en `jsconfig.json` para todo `src`.
-
 - [ ] **D63 · Baja · S · Decidir si cada parámetro necesita una descripción.** ESLint la exige, y 109 solo repiten el nombre, como `@param {string} name - Tool name`. La alternativa es pedir solo el tipo, con `require-param-description` y `require-returns-description` apagadas, y activar `informative-docs`, que marca las descripciones que no dicen nada.
 
 ### Ideas para decidir
@@ -69,7 +64,7 @@ Son funciones nuevas, no fallas. Falta elegir cuáles valen la pena.
 
 Los trabajos completados y sus verificaciones se conservan en:
 
-- [D32, D34, D35, D38 a D43, D45, D46, D50 a D53, D55, D57, D59 y D60, y partes de D44, D48, D49 y D62: búsquedas con `grep` y `glob`, pegado de texto, mensajes durante una respuesta, comandos que no se detenían, esperas y bloqueos de Gemini, límites sin supervisión, tope para los resultados, lectura por líneas, resultados que se perdían al fallar el proveedor, control de los modelos predeterminados, memoria de `url`, prompt y catálogo de herramientas, tokens reales, arranque, código sin uso, repositorios ajenos, medición del agente, documentación y controles — 2026-12-27](docs/work-history-2026-12-27.md).
+- [D32, D34, D35, D38 a D43, D45, D46, D49 a D53, D55, D57, D59 y D60, y partes de D44, D48 y D62: búsquedas con `grep` y `glob`, pegado de texto, mensajes durante una respuesta, comandos que no se detenían, esperas y bloqueos de Gemini, límites sin supervisión, tope para los resultados, lectura por líneas, resultados que se perdían al fallar el proveedor, control de los modelos predeterminados, memoria de `url`, prompt y catálogo de herramientas, tokens reales, arranque, código sin uso, repositorios ajenos, medición del agente, documentación y controles — 2026-12-27](docs/work-history-2026-12-27.md).
 - [D27 a D31, D33, D36, D37, D54, D56 y D58, confianza por proyecto, credenciales, repositorios git, cabeceras web, modelos predeterminados, terminal, formato de las respuestas, `/execute`, codificación, interrupciones y respuestas cortadas — 2026-12-26](docs/work-history-2026-12-26.md).
 - [D25 y D26, respuestas vacías, llamadas rechazadas y límite de salida — 2026-12-25](docs/work-history-2026-12-25.md).
 - [Correcciones, diagnóstico D01–D24 y versión 4.0.0 — 2026-12-23](docs/work-history-2026-12-23.md).

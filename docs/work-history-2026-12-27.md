@@ -260,18 +260,17 @@
 - **Sin cubrir:** mientras corre una herramienta no hay vista previa, y lo escrito se borra de la pantalla cuando ella termina. Vuelve a verse con la respuesta siguiente o con el prompt, y el mensaje no se pierde.
 - **`Ctrl+Z`, que había quedado sin probar:** al volver con `fg`, la respuesta seguía por la mitad y al terminar borraba renglones de la shell. Pasaba también antes. Ahora lo que había llegado queda en la pantalla, y la respuesta se escribe otra vez, completa, debajo. Se probó en una sesión real de `bash`.
 
-**D49 · Describir los contratos principales.** Primera parte: los contratos, y el modo estricto en todo menos `core`, que sigue en el TODO.
+**D49 · Describir los contratos principales.** Terminada, con más alcance que la propuesta: todo `src/` se controla en modo estricto.
 
-- **`src/shared/contracts.js`** describe la interfaz, la configuración, quién participa en la conversación y las herramientas. Para la sesión, los proveedores y la configuración completa ya había clases, así que se usan esas.
-- **Dónde se aplican:** en los comandos, la sesión, los turnos, los proveedores y las herramientas que las usan. `TerminalUI` y `GitHubUI` declaran que cumplen el contrato de la interfaz.
+- **`src/shared/contracts.js`** describe lo que las capas esperan unas de otras: la interfaz, la configuración, quién participa en la conversación, los mensajes, las herramientas y los servidores MCP. Para la sesión, los proveedores y la configuración completa ya había clases, así que se usan esas. `TerminalUI` y `GitHubUI` declaran que cumplen el contrato de la interfaz.
+- **Modo estricto:** había 1.372 avisos y ahora no hay ninguno. `npm run typecheck` lo controla sin lista de excepciones, y tarda unos 15 segundos más.
 - **Lo que apareció:**
-  - `/fav` fallaba si `favorites` no era una lista en la configuración. Ahora la ignora, y el comando está dividido en funciones chicas.
+  - `/fav` fallaba si `favorites` no era una lista en la configuración, y `/mcp`, si `mcp.json` tenía `null`. El primero está dividido en funciones chicas.
   - Varios valores de la configuración se usaban como texto sin comprobarlo. Los escribe una persona, así que ahora se convierten.
-  - El adaptador base no declaraba `providerId`, `currentModel`, `lastPayload` ni `hardReset`, que la sesión le pide a todos los proveedores.
-- **Pruebas:** los objetos simulados pasan por `stub()`, que les da el tipo esperado y controla los miembros que sí tienen. Antes, si un método cambiaba de nombre, la prueba seguía simulando el viejo y pasaba igual.
-- **Modo estricto:** `infrastructure` tenía 259 avisos, `tools`, 178, y `formats`, `shared` y `utils`, 111. Ahora no tienen ninguno. `npm run typecheck` las controla aparte y sin lista de excepciones. Tarda unos 10 segundos más.
-- **Lo que queda:** 340 avisos estrictos en `core` y `app.js`. Antes de los contratos eran 1.372 en total.
+  - El adaptador base no declaraba cosas que la sesión le pide a todos los proveedores, como `providerId`, `currentModel` y `hardReset`.
+- **Pruebas:** los objetos simulados pasan por `stub()`, que les da el tipo esperado y controla los miembros que sí tienen. Antes, si un método cambiaba de nombre, la prueba seguía simulando el viejo y pasaba igual. Los avisos conocidos bajaron de 90 a 73, todos en las pruebas.
 - **Comprobado:** se rompieron a propósito 7 contratos, y el control de tipos los detectó todos.
+- **Sin cubrir:** las pruebas y los scripts no se controlan en modo estricto.
 
 **D50 · Menos comentarios y más útiles.** Terminada, salvo una decisión.
 

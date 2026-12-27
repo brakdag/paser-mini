@@ -7,6 +7,7 @@ import TerminalUI from "../src/core/terminalUI.js";
 import ConfigManager from "../src/shared/configManager.js";
 import createSession from "../src/core/sessionFactory.js";
 import GeminiAdapter from "../src/infrastructure/gemini/adapter.js";
+import stub from "./stub.js";
 
 /**
  * Builds a terminal session with persisted identities and an offline provider.
@@ -44,7 +45,7 @@ async function fixture(t, mode, immersion, reply = "Respuesta") {
   });
   const providerManager = {
     getProviders() {
-      return [{ id: "GEMINI", defaultModel: "test-model" }];
+      return [{ id: "GEMINI", name: "Gemini", defaultModel: "test-model" }];
     },
     async createAdapter() {
       return assistant;
@@ -53,7 +54,7 @@ async function fixture(t, mode, immersion, reply = "Respuesta") {
   const manager = await createSession({
     ui,
     configManager,
-    providerManager,
+    providerManager: stub(providerManager),
     tools: {},
     systemInstruction: "",
     pureMode: true,

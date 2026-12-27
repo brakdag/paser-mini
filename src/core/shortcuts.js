@@ -6,7 +6,7 @@ const NAME_PATTERN = /^[a-z][a-z0-9_-]*$/;
 
 /**
  * Reads and validates the personal shortcuts file of the working project.
- * @returns {Promise<object|null>} The validated shortcut map, or null when the file does not exist.
+ * @returns {Promise<Record<string, string>|null>} The validated shortcut map, or null when the file does not exist.
  * @throws {Error} When the file cannot be read, is not a JSON object or contains an invalid entry.
  */
 async function readShortcuts() {

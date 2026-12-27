@@ -15,7 +15,16 @@ import TokenUsage from "../infrastructure/tokenUsage.js";
 import { UserInterruptException } from "../shared/exceptions.js";
 
 /** @import BaseAdapter from "../infrastructure/baseAdapter.js" */
-/** @import {Identity, ModelIdentity, SettingsStore, Tools, Ui} from "../shared/contracts.js" */
+/** @import {Identity, Message, ModelIdentity, SettingsStore, Tools, Ui} from "../shared/contracts.js" */
+/** @import ProviderManager from "../infrastructure/providerManager.js" */
+
+/**
+ * Tools that act on the session.
+ * @typedef {object} ToolContexts
+ * @property {{setMemoryContext: (session: ChatManager) => void}} memory - Counts its tokens.
+ * @property {{setContext: (assistant: BaseAdapter, session: ChatManager) => void}} system - Starts it again.
+ * @property {{setIdentityContext: (model: ModelIdentity, save: (key: string, value: unknown) => void) => void}} util - Changes its name.
+ */
 
 /**
  * ChatManager orchestrates the interaction between the user, the AI assistant,
@@ -28,6 +37,9 @@ class ChatManager {
   /** Tokens of the session, which does not start again when the provider changes. */
   usage = new TokenUsage();
 
+  /** Format of the messages. */
+  renderingMode = "IRC";
+
   /**
    * Initializes a new instance of the ChatManager.
    * @param {object} params - The constructor parameters.
@@ -37,7 +49,7 @@ class ChatManager {
    * @param {boolean} [params.pureMode] - Whether tool execution is explicitly disabled.
    * @param {Ui} params.ui - The user interface handler.
    * @param {Identity} params.user - The shared user identity object.
-   * @param {ModelIdentity} params.model - The shared model identity object.
+   * @param {Required<ModelIdentity>} params.model - The shared model identity object.
    * @param {boolean} [params.instanceMode] - Whether this is a sub-instance of the agent.
    * @param {SettingsStore|null} [params.configManager] - Optional injected configuration manager.
    */
@@ -61,8 +73,11 @@ class ChatManager {
     this.user = user;
     this.model = model;
     this.instanceMode = instanceMode;
+    /** @type {Pick<ProviderManager, "getProviders"|"createAdapter">|null} */
     this.providerManager = null;
+    /** @type {ToolContexts|null} */
     this.toolContexts = null;
+    /** @type {(() => Promise<void>)|null} */
     this.prepareToolContexts = null;
     this._reconfiguring = false;
     this.configManager = configManager || new ConfigManager();
@@ -97,6 +112,7 @@ class ChatManager {
       this.assistant.setImmersionMode(this.immersionMode);
     }
     this.stopRequested = false;
+    /** @type {{assistant: BaseAdapter, before: Message[], after: Message[]}|null} */
     this._lastTurn = null;
     this._turnInProgress = false;
   }
@@ -134,7 +150,7 @@ class ChatManager {
    * @param {string} params.providerId - The target provider ID.
    * @param {string} params.modelName - The target model name.
    * @param {number} params.temp - The target temperature.
-   * @param {object} [params.configOverrides] - Candidate configuration, applied before persisting a successful switch.
+   * @param {Record<string, unknown>} [params.configOverrides] - Candidate configuration, applied before persisting a successful switch.
    */
   async switchProvider({ providerId, modelName, temp, configOverrides = {} }) {
     this._assertReconfigurable();
@@ -165,7 +181,7 @@ class ChatManager {
   /**
    * Makes a prepared adapter the active one and discards state tied to the previous one.
    * @param {BaseAdapter} assistant - Started adapter.
-   * @param {ModelIdentity} model - Model settings it was started with.
+   * @param {Required<ModelIdentity>} model - Model settings it was started with.
    */
   _activateAssistant(assistant, model) {
     assistant.setIdentities(this.user, this.model);

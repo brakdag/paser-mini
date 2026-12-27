@@ -10,6 +10,7 @@ class RepetitionDetector {
   constructor(n = 20, maxRepeats = Infinity) {
     this.n = n;
     this.maxRepeats = maxRepeats;
+    /** @type {string[]} */
     this.buffer = [];
     this.maxBufferSize = n * maxRepeats * 2;
   }

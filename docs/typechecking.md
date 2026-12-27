@@ -8,7 +8,7 @@ the reviewed inventory in `typecheck-baseline.json`. There are no per-file
 This is a regression control with existing debt, **not a clean TypeScript build**.
 `npm run typecheck:raw` prints every diagnostic and currently exits nonzero.
 `skipLibCheck` skips checking dependency declaration bodies; application calls to
-those APIs are still checked. JavaScript is not strict, except in [some folders](#strict-folders). See [TypeScript's checkJs documentation](https://www.typescriptlang.org/tsconfig/checkJs.html).
+those APIs are still checked. The tests and the scripts are not [strict](#strict-mode). See [TypeScript's checkJs documentation](https://www.typescriptlang.org/tsconfig/checkJs.html).
 
 ## Contracts
 
@@ -23,13 +23,12 @@ A setting has the type `unknown`, because a person writes the file by hand: conv
 In a test, wrap an incomplete object with `stub()`, from `tests/stub.js`. It takes the type that the code
 expects there, and the members that it has are still checked.
 
-## Strict folders
+## Strict mode
 
-`src/formats`, `src/infrastructure`, `src/shared`, `src/tools` and `src/utils` are also checked in strict mode,
-where `object` has no properties and a value that can be missing has to be checked. They have no reviewed debt: every diagnostic is an error. Only
-`useUnknownInCatchVariables` is off, because checking each caught error would add noise, and a dependency that
-does not describe its types, such as `qrcode`, is not reported. When another folder has no
-diagnostics, add it to `STRICT_FOLDERS` in `scripts/typecheck.js`.
+The code in `src/` is also checked in strict mode, where `object` has no properties and a value that can be missing
+has to be checked. It has no reviewed debt: every diagnostic is an error. Only `useUnknownInCatchVariables` is off,
+because checking each caught error would add noise, and a dependency that does not describe its types, such as
+`qrcode`, is not reported. The tests and the scripts are not strict: see `STRICT_FOLDERS` in `scripts/typecheck.js`.
 
 ## Reviewed debt (T21, 2026-11-09)
 
@@ -88,7 +87,7 @@ inventory now contains **104 diagnostics** (0 in production, 104 in tests).
 
 Typing the simulated process and the assertion message in two tests (2026-12-23) leaves
 **97 diagnostics**, all in tests. Removing the `snapshot` tool (2026-12-26) leaves **96**,
-removing the prompt cache and five tools (2026-12-27), **90**, and describing the contracts, **89**.
+removing the prompt cache and five tools (2026-12-27), **90**, and describing the contracts, **73**.
 
 ## Maintaining the inventory
 

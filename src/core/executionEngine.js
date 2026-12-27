@@ -6,6 +6,13 @@ import TOOL_DEFINITIONS from "../infrastructure/toolDefinitions.js";
 import { runCancellable } from "../shared/cancellation.js";
 
 /** @import {Ui} from "../shared/contracts.js" */
+/** @import SmartToolParser from "./smartParser.js" */
+/** @import {Outcome} from "./toolResult.js" */
+
+/**
+ * What happened with a call: the text for the model, what the tool returned and whether the turn has to stop.
+ * @typedef {{response: string, result: unknown, outcome: Outcome, success: boolean, terminate: boolean}} Execution
+ */
 
 /**
  * Explains to the model why a tool gave no result.
@@ -33,7 +40,7 @@ class ExecutionEngine {
   /**
    * Initializes a new instance of the ExecutionEngine.
    * @param {{[key: string]: (...args: unknown[]) => unknown}} tools - A map of available tool functions.
-   * @param {object} toolParser - The parser used to handle tool arguments and format responses.
+   * @param {Pick<SmartToolParser, "isPositional"|"buildPositionalArgs"|"formatToolResponse">} toolParser - The parser used to handle tool arguments and format responses.
    * @param {Pick<Ui, "bashEnabled"|"startToolMonitoring"|"endToolMonitoring">} ui - The UI interface for tool monitoring and user interaction.
    * @param {object} [options] - Execution policy.
    * @param {ToolAttemptTracker|null} [options.tracker] - Tool attempt tracker.
@@ -70,7 +77,7 @@ class ExecutionEngine {
    * @param {string} name - The name of the tool to be executed.
    * @param {object} args - The arguments passed to the tool.
    * @param {AbortSignal} [signal] - Cancellation of the turn.
-   * @returns {Promise<{response: string, result: unknown, outcome: object, success: boolean, terminate: boolean}>} An object containing the formatted response, the raw result, and the success status.
+   * @returns {Promise<Execution>} An object containing the formatted response, the raw result, and the success status.
    */
   async executeToolCall(name, args, signal) {
     let result;
@@ -94,7 +101,9 @@ class ExecutionEngine {
         this.ui.startToolMonitoring(name, detail);
 
         const toolFunc = this.tools[name];
-        const toolArgs = this.toolParser.isPositional(name) ? this.toolParser.buildPositionalArgs(name, args) : [args];
+        const toolArgs = this.toolParser.isPositional(name)
+          ? this.toolParser.buildPositionalArgs(name, Object(args))
+          : [args];
         result = await runCancellable(() => toolFunc(...toolArgs), signal);
         outcome = normalizeToolResult(result);
         success = !outcome.isError;

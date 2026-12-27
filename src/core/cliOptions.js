@@ -1,6 +1,20 @@
 import { createRequire } from "node:module";
 import { Command } from "commander";
 
+/**
+ * Options of the command line.
+ * @typedef {object} CliOptions
+ * @property {boolean} [pipeline] - Reads one document and writes one reply.
+ * @property {boolean} [githubMode] - Works on the issues of a repository.
+ * @property {string} [message] - First message.
+ * @property {string} [systemInstruction] - Replaces the system prompt.
+ * @property {string} [injectSystemInstruction] - Goes before the system prompt.
+ * @property {string} [fileSystemInstruction] - File with a text that goes before the system prompt.
+ * @property {boolean} pureMode - Without system prompt or tools.
+ * @property {boolean} [trustProject] - Accepts what the project asks for in this run.
+ * @property {{maxRequests?: number, maxErrors?: number}} limits - When a turn stops by itself.
+ */
+
 const { version } = createRequire(import.meta.url)("../../package.json");
 
 /** Short names of several letters, which commander does not accept as option flags. */
@@ -64,7 +78,7 @@ function initialMessage(words, message) {
 /**
  * Parses CLI arguments without starting a session.
  * @param {string[]} [argv] - Arguments including the Node executable and script.
- * @returns {object} The CLI options, with an explicit pure-mode flag and the limits of a turn.
+ * @returns {CliOptions} The CLI options, with an explicit pure-mode flag and the limits of a turn.
  */
 export default function parseCliOptions(argv = process.argv) {
   const program = new Command();
