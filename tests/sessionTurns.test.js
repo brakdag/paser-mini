@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import ChatManager from "../src/core/chatManager.js";
 import CerebrasAdapter from "../src/infrastructure/cerebras/adapter.js";
 import { SystemTools } from "../src/tools/systemTools.js";
+import stub from "./stub.js";
 
 /** @returns {object} Offline session with the real asynchronous adapter. */
 function harness() {
@@ -43,7 +44,7 @@ function harness() {
     },
     close() {},
   };
-  const assistant = new CerebrasAdapter({ ui, configManager });
+  const assistant = new CerebrasAdapter({ ui: stub(ui), configManager });
   const payloads = [];
   Object.assign(assistant.client, {
     /**
@@ -59,7 +60,7 @@ function harness() {
   });
   const manager = new ChatManager({
     assistant,
-    ui,
+    ui: stub(ui),
     configManager,
     tools: {},
     systemInstruction: "POLICY",

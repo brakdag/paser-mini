@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import IRCFormatter from "../src/utils/ircFormatter.js";
 import ProviderManager from "../src/infrastructure/providerManager.js";
+import stub from "./stub.js";
 
 test("IRC reply normalization removes consecutive leading self headers literally", () => {
   const nickname = "Paser.+[ñ]";
@@ -44,7 +45,7 @@ test("IRC reply normalization preserves quoted/code transcripts, other speakers 
 async function fixture(providerId, rawReply = null) {
   const adapter = await new ProviderManager().createAdapter({
     providerId,
-    ui: {},
+    ui: stub({}),
     configManager: {
       get(key, fallback) {
         const values = { rpm_limit: 60000000, compatible_base_url: "http://localhost:9999/v1", model_name: "fixture" };

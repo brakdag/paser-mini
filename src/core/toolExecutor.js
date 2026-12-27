@@ -2,6 +2,10 @@ import { toolResultsContent } from "./toolResult.js";
 import TurnLimitError from "../shared/exceptions/turnLimitError.js";
 import { UserInterruptException } from "../shared/exceptions.js";
 
+/** @import BaseAdapter from "../infrastructure/baseAdapter.js" */
+/** @import SmartToolParser from "./smartParser.js" */
+/** @import {Ui} from "../shared/contracts.js" */
+
 /**
  * Constant for the special Fountain injection result type.
  * Used by the scene tool to interrupt normal execution flow and inject content directly.
@@ -37,8 +41,8 @@ class ToolExecutor {
    * that they are not lost.
    * @param {Array} toolCalls The list of tool calls to execute.
    * @param {object} engine The execution engine.
-   * @param {object} ui The UI instance.
-   * @param {object} assistant The assistant instance.
+   * @param {Ui} ui The UI instance.
+   * @param {BaseAdapter} assistant The assistant instance.
    * @param {object} parser The parser instance.
    * @param {import("./turnControl.js").default} [control] The active turn budget.
    * @returns {Promise<{results: Array, errorCount: number, executionErrorCount: number, terminate: boolean, interruption?: Error}>} The execution results.
@@ -81,8 +85,8 @@ class ToolExecutor {
    * @param {object} execution The engine result.
    * @param {{type?: string, content?: string}} action The local action, if any.
    * @param {object} session The terminal interface and the parser.
-   * @param {object} session.ui The UI instance.
-   * @param {object} session.parser The parser instance.
+   * @param {Ui} session.ui The UI instance.
+   * @param {SmartToolParser} session.parser The parser instance.
    * @returns {object} The collected result.
    */
   static #collect(name, execution, action, { ui, parser }) {
@@ -101,9 +105,9 @@ class ToolExecutor {
    * @param {string} content The scene.
    * @param {Array} results The previous results.
    * @param {object} session The session that receives the scene.
-   * @param {object} session.ui The UI instance.
-   * @param {object} session.assistant The assistant instance.
-   * @param {object} session.parser The parser instance.
+   * @param {Ui} session.ui The UI instance.
+   * @param {BaseAdapter} session.assistant The assistant instance.
+   * @param {SmartToolParser} session.parser The parser instance.
    */
   static #injectScene(content, results, { ui, assistant, parser }) {
     if (results.length) assistant.injectMessage("user", toolResultsContent(results));

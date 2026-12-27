@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Readable } from "node:stream";
 import ProviderManager from "../src/infrastructure/providerManager.js";
+import stub from "./stub.js";
 
 /**
  * @param {object} choice - First choice of the event.
@@ -27,13 +28,13 @@ async function fixture(providerId, reply, settings = {}) {
   };
   const adapter = await new ProviderManager().createAdapter({
     providerId,
-    ui: {
+    ui: stub({
       previewResponse() {},
       displayInfo() {},
       displayError(message) {
         errors.push(message);
       },
-    },
+    }),
     configManager: {
       get(key, fallback = null) {
         return values[key] ?? fallback;

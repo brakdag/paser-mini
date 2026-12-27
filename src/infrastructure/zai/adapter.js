@@ -4,6 +4,8 @@ import { contextSettings } from "../contextBudget.js";
 import { environmentVariable } from "../../shared/environment.js";
 import { thinkingLevel } from "../../shared/thinkingLevels.js";
 
+/** @import {ProviderUi, Settings} from "../../shared/contracts.js" */
+
 const CODING_URL = "https://api.z.ai/api/coding/paas/v4";
 const STANDARD_URL = "https://api.z.ai/api/paas/v4";
 const MAX_TOKENS = 8192;
@@ -19,7 +21,7 @@ const EFFORTS = new Map([
 
 /**
  * Chooses the endpoint: explicit URL, coding plan or standard API.
- * @param {object} [configManager] - Configuration storage.
+ * @param {Settings} [configManager] - Configuration storage.
  * @returns {string} API root.
  */
 function resolveBaseURL(configManager) {
@@ -28,7 +30,7 @@ function resolveBaseURL(configManager) {
   const configured = configManager?.get?.("zai_base_url");
   if (configured && typeof configured === "string") return configured.trim();
   const codingPlan = environmentVariable("ZAI_CODING_PLAN") || configManager?.get?.("zai_coding_plan");
-  return [true, "true", "1"].includes(codingPlan) ? CODING_URL : STANDARD_URL;
+  return codingPlan === true || codingPlan === "true" || codingPlan === "1" ? CODING_URL : STANDARD_URL;
 }
 
 /** Adapter for Z.AI, which receives the system prompt outside the stored history. */
@@ -39,8 +41,8 @@ export default class ZaiAdapter extends OpenAICompatibleAdapter {
 
   /**
    * @param {object} session - Session dependencies; see OpenAICompatibleAdapter.
-   * @param {object} session.ui - The UI interface.
-   * @param {object} session.configManager - The configuration manager.
+   * @param {ProviderUi} session.ui - The UI interface.
+   * @param {Settings} session.configManager - The configuration manager.
    * @param {string} [session.userNickname] - The user's nickname.
    * @param {string} [session.agentNickname] - The agent's nickname.
    */

@@ -12,7 +12,7 @@ import AICommands from "./commandHandlers/ai.js";
 /**
  * @typedef {object} CommandContext
  * @property {import("./chatManager.js").default} cm The chat manager.
- * @property {object} ui The terminal UI.
+ * @property {import("./terminalUI.js").default} ui The terminal UI.
  * @property {string} input The trimmed input line.
  * @property {string} payload The trimmed text after the command name.
  */

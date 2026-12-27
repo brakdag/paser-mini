@@ -13,6 +13,7 @@ import CompatibleAdapter from "../src/infrastructure/compatible/adapter.js";
 import readChatStream from "../src/infrastructure/chatStream.js";
 import ChatManager from "../src/core/chatManager.js";
 import CommandHandler from "../src/core/commandHandler.js";
+import stub from "./stub.js";
 
 /**
  * @param {object} [values] - Configuration overrides.
@@ -281,7 +282,7 @@ test("tools wait for the complete streamed response and execute once", async () 
   });
   const manager = new ChatManager({
     assistant: a,
-    ui,
+    ui: stub(ui),
     configManager: {
       get(_key, fallback) {
         return fallback;
@@ -343,11 +344,14 @@ async function shortcutsFixture(t) {
       sent.push(text);
     },
   };
-  const handler = new CommandHandler(/** @type {ChatManager} */ (/** @type {unknown} */ (manager)), {
-    displayError(text) {
-      errors.push(text);
-    },
-  });
+  const handler = new CommandHandler(
+    /** @type {ChatManager} */ (/** @type {unknown} */ (manager)),
+    stub({
+      displayError(text) {
+        errors.push(text);
+      },
+    }),
+  );
   return { handler, sent, errors, file: ".paser-mini/config/shortcuts.json" };
 }
 

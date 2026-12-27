@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Readable } from "node:stream";
 import OpenRouterAdapter from "../src/infrastructure/openrouter/adapter.js";
+import stub from "./stub.js";
 
 /**
  * @param {object} choice - First choice of the event.
@@ -20,12 +21,12 @@ function fixture(replies, config = {}) {
   const requests = [];
   const values = { rpm_limit: 60000000, ...config };
   const adapter = new OpenRouterAdapter({
-    ui: {
+    ui: stub({
       previewResponse(text) {
         previews.push(text);
       },
       displayInfo() {},
-    },
+    }),
     configManager: {
       get(key, fallback) {
         return values[key] ?? fallback;

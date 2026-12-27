@@ -1,13 +1,16 @@
 import runCommand from "../../utils/runCommand.js";
 
+/** @import ChatManager from "../chatManager.js" */
+/** @import TerminalUI from "../terminalUI.js" */
+
 /**
  * Handles clipboard pasting into the chat session.
  */
 class PasteCommands {
   /**
    * Reads system clipboard content and sends it as a single user turn.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @param {(command: string, args: string[], options?: object) => Promise<{stdout: string}>} [executor] Optional command runner for testing.
    * @returns {Promise<boolean>} True if handled successfully.
    */

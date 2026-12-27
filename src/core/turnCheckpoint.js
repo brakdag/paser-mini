@@ -1,5 +1,9 @@
 import { replaceHistory } from "./assistantStartup.js";
 
+/** @import BaseAdapter from "../infrastructure/baseAdapter.js" */
+/** @import RepetitionDetector from "./repetitionDetector.js" */
+/** @import ToolTracker from "./toolTracker.js" */
+
 /** Snapshot of the conversation and its loop detectors, taken before rewriting a turn. */
 export default class TurnCheckpoint {
   #assistant;
@@ -15,9 +19,9 @@ export default class TurnCheckpoint {
   #tools;
 
   /**
-   * @param {object} assistant - History owner.
-   * @param {import("./repetitionDetector.js").default} repetitionDetector - Response repetition state.
-   * @param {import("./toolTracker.js").default} toolTracker - Tool attempt state.
+   * @param {Pick<BaseAdapter, "getHistory">} assistant - History owner.
+   * @param {RepetitionDetector} repetitionDetector - Response repetition state.
+   * @param {ToolTracker} toolTracker - Tool attempt state.
    */
   constructor(assistant, repetitionDetector, toolTracker) {
     this.#assistant = assistant;

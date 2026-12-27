@@ -21,7 +21,6 @@ const LAYERS = [
  */
 const DEBT = {
   "src/core/chatManager.js": { lines: 56 },
-  "src/core/commandHandlers/favorites.js": { lines: 64 },
   "src/core/commandHandlers/models.js": { complexity: 13 },
   "src/core/contextUsage.js": { complexity: 16 },
   "src/core/githubModeOrchestrator.js": { complexity: 15, lines: 63 },

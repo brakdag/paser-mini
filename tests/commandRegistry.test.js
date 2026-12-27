@@ -13,6 +13,7 @@ import McpCommands from "../src/core/commandHandlers/mcp.js";
 import SshCommands from "../src/core/commandHandlers/ssh.js";
 import AICommands from "../src/core/commandHandlers/ai.js";
 import PasteCommands from "../src/core/commandHandlers/paste.js";
+import stub from "./stub.js";
 
 const INVALID = "Invalid command. See /help for available commands.";
 const CM = "<chatManager>";
@@ -66,7 +67,7 @@ function session(t, cwd = path.join(os.tmpdir(), "paser-registry-none")) {
   chat.ui = ui;
   t.mock.method(process, "cwd", () => cwd);
   const manager = /** @type {import("../src/core/chatManager.js").default} */ (/** @type {unknown} */ (chat));
-  return { handler: new CommandHandler(manager, ui), chat, ui, infos, errors, panels };
+  return { handler: new CommandHandler(manager, stub(ui)), chat, ui, infos, errors, panels };
 }
 
 /**
@@ -222,7 +223,7 @@ test("config: /config shows the current configuration panel", async (t) => {
       rows: [
         ["Provider", "GEMINI"],
         ["Model", "fixture-model"],
-        ["Temperature", 0.5],
+        ["Temperature", "0.5"],
         ["Rendering Mode", "IRC"],
         ["Truncation Limit", "Disabled (provider limits still apply)"],
         ["RPM Limit", "N/A"],

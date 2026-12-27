@@ -8,6 +8,7 @@ import GitHubModeOrchestrator from "../src/core/githubModeOrchestrator.js";
 import GitHubUI from "../src/core/githubUI.js";
 import createSession from "../src/core/sessionFactory.js";
 import GeminiAdapter from "../src/infrastructure/gemini/adapter.js";
+import stub from "./stub.js";
 
 /**
  * Creates a finite offline issue runner with real sessions and simulated transports.
@@ -514,7 +515,7 @@ test("GitHub mode ignores untrusted issues and comments", async () => {
   const prompts = [];
   const runner = new GitHubModeOrchestrator("system", {}, false, {
     repo: "owner/repo",
-    configManager: {},
+    configManager: stub({}),
     githubApi: {
       async getAuthenticatedUser() {
         return { login: "bot" };

@@ -17,7 +17,7 @@ class RepetitionDetector {
   /**
    * Analyzes text for cyclic repetitions by tokenizing and updating the sliding window buffer.
    * @param {string} text - The text to analyze for repetitions.
-   * @returns {string|boolean} The repeated sequence if a cycle is detected, otherwise true if the text is valid.
+   * @returns {string|true} The repeated sequence if a cycle is detected, otherwise true if the text is valid.
    */
   addText(text) {
     if (this.maxRepeats === Infinity || !text) return true;

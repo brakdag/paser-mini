@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import ProviderManager from "../src/infrastructure/providerManager.js";
+import stub from "./stub.js";
 
 const response = {
   choices: [{ message: { content: "Answer" } }],
@@ -12,7 +13,7 @@ new ProviderManager().getProviders().forEach((provider) => {
   test(`${provider.id}: local defaults, configured wire payload, roles and reset`, async () => {
     const adapter = await new ProviderManager().createAdapter({
       providerId: provider.id,
-      ui: {},
+      ui: stub({}),
       userNickname: "human",
       agentNickname: "bot",
       configManager: {
@@ -75,7 +76,7 @@ new ProviderManager().getProviders().forEach((provider) => {
 
 ["GROQ", "CEREBRAS", "CLOUDFLARE", "HUGGINGFACE", "OPENROUTER", "ZENMUX"].forEach((providerId) => {
   test(`${providerId}: reset normalizes a restored system prompt and owns its history`, async () => {
-    const adapter = await new ProviderManager().createAdapter({ providerId, ui: {}, configManager: {} });
+    const adapter = await new ProviderManager().createAdapter({ providerId, ui: stub({}), configManager: stub({}) });
     adapter.systemInstruction = "Current policy";
     const restored = [
       { role: "system", content: "Old policy" },
@@ -102,7 +103,7 @@ new ProviderManager().getProviders().forEach(({ id }) => {
     const values = { compatible_base_url: "http://localhost:9999/v1", model_name: "fixture" };
     const adapter = await new ProviderManager().createAdapter({
       providerId: id,
-      ui: {},
+      ui: stub({}),
       configManager: {
         get(key, fallback) {
           return values[key] ?? fallback;

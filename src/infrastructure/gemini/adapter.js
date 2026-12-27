@@ -19,6 +19,8 @@ import {
   ApiError,
 } from "../../shared/exceptions.js";
 
+/** @import {ProviderUi, Settings} from "../../shared/contracts.js" */
+
 const BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 
 /** Reasons to stop that are about the content, besides SAFETY. */
@@ -62,8 +64,8 @@ class GeminiAdapter extends BaseAdapter {
   /**
    * Initializes the GeminiAdapter with necessary dependencies and configurations.
    * @param {object} params - The constructor parameters.
-   * @param {object} params.ui - The UI interface for displaying information.
-   * @param {object} params.configManager - The configuration manager.
+   * @param {ProviderUi} params.ui - The UI interface for displaying information.
+   * @param {Settings} params.configManager - The configuration manager.
    * @param {string} [params.userNickname] - The nickname of the user.
    * @param {string} [params.agentNickname] - The nickname of the agent.
    */

@@ -17,6 +17,7 @@ import mcpManager, { McpManager } from "../src/infrastructure/mcpManager.js";
 import ProviderManager from "../src/infrastructure/providerManager.js";
 import ConfigManager from "../src/shared/configManager.js";
 import { environmentVariable, KNOWN_VARIABLES, setProjectVariables } from "../src/shared/environment.js";
+import stub from "./stub.js";
 
 const MAIN = fileURLToPath(new URL("../src/main.js", import.meta.url));
 
@@ -343,7 +344,7 @@ test("every credential that a provider needs can come from .env", async (t) => {
   for (let i = 0; i < ids.length; i += 1) {
     const adapter = await providers.createAdapter({
       providerId: ids[i],
-      ui: {},
+      ui: stub({}),
       configManager: {
         get(key, fallback = null) {
           return { compatible_base_url: "http://localhost/v1", model_name: "m" }[key] ?? fallback;

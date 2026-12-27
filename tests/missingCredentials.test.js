@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import createSession from "../src/core/sessionFactory.js";
 import ProviderManager from "../src/infrastructure/providerManager.js";
 import { SystemTools } from "../src/tools/systemTools.js";
+import stub from "./stub.js";
 
 const EXPECTED = {
   GEMINI: "GEMINI_API_KEY or GOOGLE_API_KEY",
@@ -213,7 +214,7 @@ test("switching to a provider without credentials keeps the previous assistant",
     utilTools: { setIdentityContext() {} },
   };
   const manager = await createSession({
-    ui,
+    ui: stub(ui),
     configManager,
     providerManager: new ProviderManager(),
     systemInstruction: "Session prompt",

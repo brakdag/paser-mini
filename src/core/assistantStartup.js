@@ -1,8 +1,12 @@
+/** @import BaseAdapter from "../infrastructure/baseAdapter.js" */
+/** @import ChatManager from "./chatManager.js" */
+/** @import {ModelIdentity} from "../shared/contracts.js" */
+
 const STARTUP_TIMEOUT_MS = 10000;
 
 /**
  * Replaces a live history in place, because adapters and callers share the array.
- * @param {object} assistant - History owner.
+ * @param {Pick<BaseAdapter, "getHistory">} assistant - History owner.
  * @param {Array} entries - Replacement entries.
  */
 export function replaceHistory(assistant, entries) {
@@ -41,13 +45,13 @@ export async function startWithDeadline(start, controller) {
 
 /**
  * Prepares a replacement adapter without touching the active one, so failures leave the session usable.
- * @param {object} session - Active chat session, only read here.
+ * @param {ChatManager} session - Active chat session, only read here.
  * @param {object} change - Requested change.
  * @param {string} change.providerId - Target provider.
- * @param {object} change.model - Target model identity, name and temperature.
+ * @param {ModelIdentity} change.model - Target model identity, name and temperature.
  * @param {object} change.configOverrides - Candidate configuration, not persisted.
  * @param {boolean} change.preserveHistory - Whether the conversation continues in the candidate.
- * @returns {Promise<object>} Started adapter, ready to be activated.
+ * @returns {Promise<BaseAdapter>} Started adapter, ready to be activated.
  */
 export async function prepareAssistant(session, { providerId, model, configOverrides, preserveHistory }) {
   const { configManager, systemInstruction, user } = session;

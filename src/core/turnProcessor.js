@@ -8,6 +8,12 @@ import ToolExecutor from "./toolExecutor.js";
 import TurnControl from "./turnControl.js";
 import TurnLimitError from "../shared/exceptions/turnLimitError.js";
 
+/** @import BaseAdapter from "../infrastructure/baseAdapter.js" */
+/** @import ExecutionEngine from "./executionEngine.js" */
+/** @import RepetitionDetector from "./repetitionDetector.js" */
+/** @import SmartToolParser from "./smartParser.js" */
+/** @import {Tools, Ui} from "../shared/contracts.js" */
+
 const MAX_EMPTY_RESENDS = 2;
 
 /** Explanations for the model of why it did not receive the results of its tools. */
@@ -55,12 +61,12 @@ class TurnProcessor {
 
   /**
    * Initializes the TurnProcessor with necessary system components.
-   * @param {object} assistant The assistant instance managing conversation state.
-   * @param {object} tools The tools registry.
-   * @param {object} parser The smart parser for tool call extraction.
-   * @param {object} engine The execution engine for tool calls.
-   * @param {object} ui The terminal user interface instance.
-   * @param {object} repetitionDetector The detector for identifying repetitive AI responses.
+   * @param {BaseAdapter} assistant The assistant instance managing conversation state.
+   * @param {Tools} tools The tools registry.
+   * @param {SmartToolParser} parser The smart parser for tool call extraction.
+   * @param {ExecutionEngine} engine The execution engine for tool calls.
+   * @param {Ui} ui The terminal user interface instance.
+   * @param {RepetitionDetector} repetitionDetector The detector for identifying repetitive AI responses.
    * @param {object} [limits] Programmatic turn scheduling limits.
    */
   constructor(assistant, tools, parser, engine, ui, repetitionDetector, limits = {}) {
@@ -78,7 +84,7 @@ class TurnProcessor {
 
   /**
    * Activates another adapter for subsequent turns.
-   * @param {object} assistant The prepared adapter.
+   * @param {BaseAdapter} assistant The prepared adapter.
    */
   setAssistant(assistant) {
     this.assistant = assistant;
@@ -87,7 +93,7 @@ class TurnProcessor {
 
   /**
    * Replaces the tools and execution mode, including those of the engine.
-   * @param {object} tools The new tools registry.
+   * @param {Tools} tools The new tools registry.
    * @param {boolean} pureMode Whether tool execution is disabled.
    */
   setTools(tools, pureMode) {

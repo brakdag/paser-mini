@@ -240,13 +240,6 @@
       "count": 1
     },
     {
-      "file": "tests/modelRecovery.test.js",
-      "code": 2339,
-      "message": "Property 'providerId' does not exist on type 'GeminiAdapter'.",
-      "source": "providerId",
-      "count": 1
-    },
-    {
       "file": "tests/retryHandler.test.js",
       "code": 2341,
       "message": "Property '_getExponentialDelay' is private and only accessible within class 'RetryHandler'.",

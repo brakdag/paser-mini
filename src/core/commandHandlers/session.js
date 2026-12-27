@@ -1,5 +1,8 @@
 import fs from "fs/promises";
 
+/** @import ChatManager from "../chatManager.js" */
+/** @import TerminalUI from "../terminalUI.js" */
+
 /**
  * Handles session-related commands, including history rewriting
  * and payload saving.
@@ -7,8 +10,8 @@ import fs from "fs/promises";
 class SessionCommands {
   /**
    * Rewrites the last complete turn through the session's transactional operation.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} newMessage The new message to send after rewriting.
    * @returns {Promise<boolean>} True if the operation succeeded.
    */
@@ -21,8 +24,8 @@ class SessionCommands {
 
   /**
    * Saves the last request payload to a JSON file for debugging purposes.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} filename The filename to save the payload to.
    * @returns {Promise<boolean>} True if the operation succeeded.
    */
@@ -43,8 +46,8 @@ class SessionCommands {
 
   /**
    * Injects a predefined context-recovery prompt into the chat.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleInjectContext(chatManager, ui) {

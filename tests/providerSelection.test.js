@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import AICommands from "../src/core/commandHandlers/ai.js";
 import ProviderManager from "../src/infrastructure/providerManager.js";
+import stub from "./stub.js";
 
 const providers = new ProviderManager().getProviders();
 
@@ -47,7 +48,7 @@ choices.forEach(([text, expected]) => {
         errors.push(message);
       },
     };
-    await AICommands.handleConnect(chatManager, ui, text);
+    await AICommands.handleConnect(stub(chatManager), stub(ui), text);
     assert.deepEqual(connected, expected ? [expected] : []);
     assert.deepEqual(errors, expected ? [] : [`Unknown provider: ${text}`]);
   });

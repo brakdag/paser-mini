@@ -4,6 +4,8 @@ import logger from "../../shared/logger.js";
 import { ApiError } from "../../shared/exceptions.js";
 import { thinkingLevel } from "../../shared/thinkingLevels.js";
 
+/** @import {ProviderUi, Settings} from "../../shared/contracts.js" */
+
 /**
  * Output limit of a request, twice the common one: at the default level about half of it goes to
  * thinking. The context reserve keeps the common value, so that /trunc works as with other providers.
@@ -16,8 +18,8 @@ export default class OpenRouterAdapter extends OpenAICompatibleAdapter {
 
   /**
    * @param {object} session - Session dependencies; see OpenAICompatibleAdapter.
-   * @param {object} session.ui - The UI interface.
-   * @param {object} session.configManager - The configuration manager.
+   * @param {ProviderUi} session.ui - The UI interface.
+   * @param {Settings} session.configManager - The configuration manager.
    * @param {string} [session.userNickname] - The user's nickname.
    * @param {string} [session.agentNickname] - The agent's nickname.
    */

@@ -1,8 +1,10 @@
 import promptManager from "../systemPromptManager.js";
 
+/** @import ChatManager from "../chatManager.js" */
+
 /**
  * Builds the system prompt again and uses it in the live chat.
- * @param {object} chatManager The chat manager instance.
+ * @param {ChatManager} chatManager The chat manager instance.
  * @returns {Promise<void>} Resolves once the new prompt is active.
  */
 export default async function reloadPrompt(chatManager) {

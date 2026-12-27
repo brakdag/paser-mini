@@ -33,6 +33,7 @@ Do not run `npm run evaluate` or `npm run check:models -- --live`: they send req
 
 - `core` can import `infrastructure` and `tools`, and those can import `shared`, `utils` and `formats`. Never the other way.
 - ESLint limits the length and complexity of each function. `eslint.limits.js` lists the files that exceed it: lower their values after simplifying them, and never raise them or add others.
+- Name the types instead of writing `object`. The ones that several layers share are in `src/shared/contracts.js`, and `stub()` gives them to the incomplete objects of the tests. See [the type control](docs/typechecking.md#contracts).
 - Every function has JSDoc. Other comments explain why, not what.
 - A change in behaviour needs a test that fails without it, and a line in `CHANGELOG.md`.
 - Tests share a process, so they restore any global state that they change. They never use the network, real keys or the configuration of the user.

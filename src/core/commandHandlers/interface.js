@@ -1,3 +1,6 @@
+/** @import ChatManager from "../chatManager.js" */
+/** @import TerminalUI from "../terminalUI.js" */
+
 /**
  * Map of specific channels to their descriptive operational modes.
  */
@@ -13,8 +16,8 @@ const CHANNEL_MODES = {
 class InterfaceCommands {
   /**
    * Internal helper to update rendering mode and notify the UI.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} mode The rendering mode identifier.
    * @param {string} description The human-readable description of the mode.
    * @returns {boolean} True if the operation succeeded.
@@ -28,8 +31,8 @@ class InterfaceCommands {
 
   /**
    * Sets the rendering mode to Fountain (Screenplay).
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @returns {boolean} True if the operation succeeded.
    */
   static handleFountain(chatManager, ui) {
@@ -38,8 +41,8 @@ class InterfaceCommands {
 
   /**
    * Sets the rendering mode to IRC (Default).
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @returns {boolean} True if the operation succeeded.
    */
   static handleIRC(chatManager, ui) {
@@ -48,8 +51,8 @@ class InterfaceCommands {
 
   /**
    * Sets the rendering mode to Clean (Minimalist).
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @returns {boolean} True if the operation succeeded.
    */
   static handleClean(chatManager, ui) {
@@ -58,8 +61,8 @@ class InterfaceCommands {
 
   /**
    * Toggles the Immersion Mode (raw formatting in payloads).
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @returns {boolean} True if the operation succeeded.
    */
   static handleTrue(chatManager, ui) {
@@ -71,8 +74,8 @@ class InterfaceCommands {
 
   /**
    * Changes the current channel topic and notifies the system.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} topic The new topic text.
    * @returns {Promise<boolean>} True if the operation succeeded.
    */
@@ -85,8 +88,8 @@ class InterfaceCommands {
 
   /**
    * Changes the user's nickname and updates the assistant's context.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} newNick The new nickname to set.
    * @returns {Promise<boolean>} True if the operation succeeded.
    */
@@ -98,8 +101,8 @@ class InterfaceCommands {
 
   /**
    * Performs a roleplay action as the user.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} action The action text to perform.
    * @returns {Promise<boolean>} True if the operation succeeded.
    */
@@ -112,8 +115,8 @@ class InterfaceCommands {
 
   /**
    * Performs a narrative action, handling Fountain and IRC modes differently.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} actionText The action text to perform.
    * @returns {Promise<boolean>} True if the operation succeeded.
    */
@@ -126,8 +129,8 @@ class InterfaceCommands {
 
   /**
    * Changes the current channel and adjusts the system mode accordingly.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} channel The channel name (must start with #).
    * @returns {Promise<boolean>} True if the operation succeeded.
    */
@@ -151,7 +154,7 @@ class InterfaceCommands {
 
   /**
    * Displays the help menu with the rows of the command registry.
-   * @param {object} ui The terminal UI instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @param {Array<[string, string]>} rows The help rows, as declared by each command.
    * @returns {boolean} True if the operation succeeded.
    */

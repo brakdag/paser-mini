@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import ChatManager from "../src/core/chatManager.js";
 import PasteCommands from "../src/core/commandHandlers/paste.js";
 import GeminiAdapter from "../src/infrastructure/gemini/adapter.js";
+import stub from "./stub.js";
 
 /**
  * Creates a test harness for the chat manager and assistant.
@@ -36,7 +37,7 @@ function harness(t) {
       messages.push({ nick, message });
     },
   };
-  const assistant = new GeminiAdapter({ ui, configManager });
+  const assistant = new GeminiAdapter({ ui: stub(ui), configManager });
   t.mock.method(assistant.client, "post", async (_url, payload) => {
     payloads.push(structuredClone(payload));
     const answer = answers.shift();
@@ -45,7 +46,7 @@ function harness(t) {
   });
   const manager = new ChatManager({
     assistant,
-    ui,
+    ui: stub(ui),
     configManager,
     tools: {},
     systemInstruction: "Test system",
@@ -122,13 +123,16 @@ test("/paste keeps indentation and leaves turn errors to the chat loop", async (
       turns.push(text);
     },
   };
-  await PasteCommands.handlePaste(manager, ui, clipboard);
+  await PasteCommands.handlePaste(stub(manager), stub(ui), clipboard);
   assert.ok(turns[0].includes("<clipboard>\n    indented\n  code\n"));
 
   /** @returns {Promise<never>} Provider failure. */
   manager.processTurn = async () => {
     throw Object.assign(new Error("quota"), { name: "APIError" });
   };
-  await assert.rejects(PasteCommands.handlePaste(manager, ui, clipboard), { name: "APIError", message: "quota" });
+  await assert.rejects(PasteCommands.handlePaste(stub(manager), stub(ui), clipboard), {
+    name: "APIError",
+    message: "quota",
+  });
   assert.deepEqual(errors, []);
 });

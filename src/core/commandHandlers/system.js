@@ -5,6 +5,9 @@ import { SystemTools } from "../../tools/systemTools.js";
 import reloadPrompt from "./reloadPrompt.js";
 import { THINKING_LEVELS, thinkingLevel } from "../../shared/thinkingLevels.js";
 
+/** @import ChatManager from "../chatManager.js" */
+/** @import TerminalUI from "../terminalUI.js" */
+
 const THINKING_SCOPE = "Gemini, OpenRouter, Z.AI, GPT-OSS on Groq and NVIDIA Nemotron 3.5 Super use it.";
 
 /**
@@ -19,7 +22,7 @@ class SystemCommands {
 
   /**
    * Clears the terminal screen.
-   * @param {object} ui The terminal UI instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @returns {boolean} True if the operation succeeded.
    */
   static handleClear(ui) {
@@ -29,7 +32,7 @@ class SystemCommands {
 
   /**
    * Requests exit through the application resource owner.
-   * @param {object} chatManager The chat manager instance.
+   * @param {ChatManager} chatManager The chat manager instance.
    * @returns {void}
    */
   static handleExit(chatManager) {
@@ -38,8 +41,8 @@ class SystemCommands {
 
   /**
    * Performs a hard reset of the assistant's state.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleReset(chatManager, ui) {
@@ -51,8 +54,8 @@ class SystemCommands {
   /**
    * Toggles or sets the state of bash execution, persisting it to the configuration.
    * Other arguments change nothing: a typing mistake must not enable shell access.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} args The arguments ('on', 'off', or empty for toggle).
    * @returns {Promise<boolean>} True if the operation succeeded.
    */
@@ -84,8 +87,8 @@ class SystemCommands {
 
   /**
    * Handles /trunc with an soft context budget and automatic text truncation.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} input The arguments (e.g., 8000).
    * @returns {Promise<boolean>} True if the operation succeeded.
    */
@@ -124,8 +127,8 @@ class SystemCommands {
 
   /**
    * Handles the /rpm command for setting the Rate Per Minute limit.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} input The arguments (e.g., 60).
    * @returns {Promise<boolean>} True if the operation succeeded.
    */
@@ -147,8 +150,8 @@ class SystemCommands {
 
   /**
    * Handles the /think command, which shows or sets how much the model thinks.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} input The thinking level, or nothing to show the current one.
    * @returns {Promise<boolean>} True if the operation succeeded.
    */
@@ -171,8 +174,8 @@ class SystemCommands {
 
   /**
    * Builds the system prompt and the tool catalog again, and uses them in the conversation.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleReload(chatManager, ui) {
@@ -188,8 +191,8 @@ class SystemCommands {
 
   /**
    * Displays the current system prompt to the user.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleShowSystemPrompt(chatManager, ui) {
@@ -202,8 +205,8 @@ class SystemCommands {
 
   /**
    * Sends a message to the agent and measures response latency in milliseconds.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} message The message to send to the agent.
    * @returns {Promise<boolean>} True if the operation succeeded.
    */
@@ -222,8 +225,8 @@ class SystemCommands {
 
   /**
    * Executes an agent tool directly and shares its result with conversation history.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} rawToolCall The raw tool call expression (e.g. read("file.js")).
    * @returns {Promise<boolean>} True if the operation succeeded.
    */
@@ -263,8 +266,8 @@ class SystemCommands {
 
   /**
    * Executes a user-written shell command and asks the agent for guidance.
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} command The shell command, passed without tool-expression parsing.
    * @returns {Promise<boolean>} True when handled.
    */
@@ -293,8 +296,8 @@ class SystemCommands {
 
   /**
    * Lists all available tools (native and MCP).
-   * @param {object} chatManager The chat manager instance.
-   * @param {object} ui The terminal UI instance.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
    * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleTools(chatManager, ui) {

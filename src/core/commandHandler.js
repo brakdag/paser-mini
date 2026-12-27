@@ -1,12 +1,16 @@
 import { EXIT_NAMES, findCommand } from "./commandRegistry.js";
 import expandShortcut from "./shortcuts.js";
 
+/** @import ChatManager from "./chatManager.js" */
+/** @import TerminalUI from "./terminalUI.js" */
+/** @import {Ui} from "../shared/contracts.js" */
+
 const INVALID_COMMAND = "Invalid command. See /help for available commands.";
 
 /**
  * Expands a personal shortcut, reporting an invalid shortcuts file.
- * @param {import("./chatManager.js").default} chatManager The chat manager instance.
- * @param {object} ui The UI instance.
+ * @param {ChatManager} chatManager The chat manager instance.
+ * @param {Ui} ui The UI instance.
  * @param {string} userInput The raw input from the user.
  * @returns {Promise<boolean>} True if the input was a shortcut or its file was invalid.
  */
@@ -29,8 +33,8 @@ async function runShortcut(chatManager, ui, userInput) {
 class CommandHandler {
   /**
    * Initializes the CommandHandler.
-   * @param {import("./chatManager.js").default} chatManager - The chat manager instance.
-   * @param {object} ui - The UI instance.
+   * @param {ChatManager} chatManager - The chat manager instance.
+   * @param {Ui} ui - The UI instance.
    */
   constructor(chatManager, ui) {
     this.chatManager = chatManager;
@@ -99,7 +103,9 @@ class CommandHandler {
     const input = userInput.trim();
     const found = findCommand(input);
     if (found) {
-      return found.entry.run({ cm: this.chatManager, ui: this.ui, input, payload: this.#complete(found.payload) });
+      // Only a terminal can type a command.
+      const context = { cm: this.chatManager, ui: /** @type {TerminalUI} */ (this.ui), input };
+      return found.entry.run({ ...context, payload: this.#complete(found.payload) });
     }
     if (input.startsWith("/") && (await runShortcut(this.chatManager, this.ui, this.#complete(userInput)))) return true;
     if (input.startsWith("/") || input.startsWith(":")) {

@@ -1,13 +1,16 @@
 import { UserInterruptException } from "../shared/exceptions.js";
 
+/** @import BaseAdapter from "../infrastructure/baseAdapter.js" */
+/** @import {Ui} from "../shared/contracts.js" */
+
 /**
  * Handles communication with the API, including cancellation.
  */
 class ApiCommunicator {
   /**
    * Initializes the ApiCommunicator.
-   * @param {object} assistant - The assistant instance for sending messages.
-   * @param {object} ui - The UI instance for displaying errors.
+   * @param {BaseAdapter} assistant - The assistant instance for sending messages.
+   * @param {Pick<Ui, "displayError">} ui - The UI instance for displaying errors.
    */
   constructor(assistant, ui) {
     this.assistant = assistant;

@@ -7,6 +7,7 @@ import CommandHandler from "../src/core/commandHandler.js";
 import mcpManager from "../src/infrastructure/mcpManager.js";
 import promptManager from "../src/core/systemPromptManager.js";
 import McpCommands from "../src/core/commandHandlers/mcp.js";
+import stub from "./stub.js";
 
 /**
  * Creates an isolated project directory with an mcp.json file and mocks the working directory.
@@ -244,12 +245,12 @@ test("/mcp with an unknown action falls through to the server list", async (t) =
       },
     };
     await McpCommands.handleMcp(
-      {
+      stub({
         async updateSystemContext() {
           return undefined;
         },
-      },
-      ui,
+      }),
+      stub(ui),
       "on 1",
     );
     if (connected) {

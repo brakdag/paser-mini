@@ -10,6 +10,8 @@ import { contextSettings, estimateContextTokens, planContext } from "./contextBu
 import TokenUsage from "./tokenUsage.js";
 import { MissingCredentialError } from "../shared/exceptions.js";
 
+/** @import {Identity, ModelIdentity, ProviderUi, Settings} from "../shared/contracts.js" */
+
 const PROBE_TIMEOUT_MS = 15000;
 /** Requests per minute until the user sets a limit. It fits in most free plans. */
 export const DEFAULT_RPM = 15;
@@ -33,6 +35,15 @@ export default class BaseAdapter {
   /** @type {string[]} Descriptions of credentials this provider needs but does not have; set by subclasses. */
   missingCredentials = [];
 
+  /** Provider that it connects to, such as GROQ. */
+  providerId = "";
+
+  /** Model that answers. */
+  currentModel = "";
+
+  /** @type {object|null} Last request, without credentials, for /save-payload. */
+  lastPayload = null;
+
   /** @type {import("axios").AxiosInstance} HTTP client created by each provider. */
   client;
 
@@ -44,8 +55,8 @@ export default class BaseAdapter {
 
   /**
    * @param {object} config - Configuration object for the adapter.
-   * @param {object} config.ui - The UI interface.
-   * @param {object} config.configManager - The configuration manager.
+   * @param {ProviderUi} config.ui - The UI interface.
+   * @param {Settings} config.configManager - The configuration manager.
    * @param {string} [config.userNickname] - Initial user nickname.
    * @param {string} [config.agentNickname] - Initial assistant nickname.
    * @throws {Error} If instantiated directly.
@@ -75,8 +86,8 @@ export default class BaseAdapter {
 
   /**
    * Injects the shared user and model identity objects.
-   * @param {object} user The user identity object.
-   * @param {object} model The model identity object.
+   * @param {Identity} user The user identity object.
+   * @param {ModelIdentity} model The model identity object.
    */
   setIdentities(user, model) {
     this.user = user;
@@ -105,7 +116,7 @@ export default class BaseAdapter {
    */
   getRpmLimit() {
     const configured = this.configManager.get("rpm_limit", null);
-    return configured === null ? this.defaultRpm : Math.max(1, parseInt(configured, 10) || 1);
+    return configured === null ? this.defaultRpm : Math.max(1, parseInt(String(configured), 10) || 1);
   }
 
   /**
@@ -430,6 +441,16 @@ export default class BaseAdapter {
    */
   getHistory() {
     throw new Error("Method 'getHistory()' must be implemented.");
+  }
+
+  /**
+   * Starts the conversation again, with the same system prompt.
+   * @param {Array|null} [_history] - Conversation that replaces the current one.
+   * @returns {void}
+   * @throws {Error} If the method is not implemented by the subclass.
+   */
+  hardReset(_history) {
+    throw new Error("Method 'hardReset()' must be implemented.");
   }
 
   /**

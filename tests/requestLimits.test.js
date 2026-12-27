@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import axios from "axios";
 import ConfigCommands from "../src/core/commandHandlers/config.js";
 import ProviderManager from "../src/infrastructure/providerManager.js";
+import stub from "./stub.js";
 
 /**
  * @param {string} providerId - Provider.
@@ -16,7 +17,7 @@ function create(providerId, settings = {}) {
       return values[key] ?? fallback;
     },
   };
-  return new ProviderManager().createAdapter({ providerId, ui: {}, configManager });
+  return new ProviderManager().createAdapter({ providerId, ui: stub({}), configManager });
 }
 
 /** @type {Array<[string, string, object, number, string]>} */
@@ -69,7 +70,7 @@ limits.forEach(([label, provider, settings, expected, shown]) => {
         panels.push(rows);
       },
     };
-    await ConfigCommands.handleConfig(chatManager, ui);
+    await ConfigCommands.handleConfig(stub(chatManager), stub(ui));
     assert.equal(Object.fromEntries(panels[0])["RPM Limit"], shown);
   });
 });

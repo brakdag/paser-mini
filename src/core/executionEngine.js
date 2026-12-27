@@ -5,6 +5,8 @@ import getToolDetail from "./toolDetailExtractor.js";
 import TOOL_DEFINITIONS from "../infrastructure/toolDefinitions.js";
 import { runCancellable } from "../shared/cancellation.js";
 
+/** @import {Ui} from "../shared/contracts.js" */
+
 /**
  * Explains to the model why a tool gave no result.
  * @param {Error & {code?: string}} error - Error thrown by the tool.
@@ -32,7 +34,7 @@ class ExecutionEngine {
    * Initializes a new instance of the ExecutionEngine.
    * @param {{[key: string]: (...args: unknown[]) => unknown}} tools - A map of available tool functions.
    * @param {object} toolParser - The parser used to handle tool arguments and format responses.
-   * @param {object} ui - The UI interface for tool monitoring and user interaction.
+   * @param {Pick<Ui, "bashEnabled"|"startToolMonitoring"|"endToolMonitoring">} ui - The UI interface for tool monitoring and user interaction.
    * @param {object} [options] - Execution policy.
    * @param {ToolAttemptTracker|null} [options.tracker] - Tool attempt tracker.
    * @param {boolean} [options.pureMode] - If true, tool execution is disabled.
