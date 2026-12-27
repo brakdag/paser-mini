@@ -357,3 +357,10 @@
 - **De paso,** cuando se agota una cuota, el error también sugiere `/connect`.
 - **Pruebas:** los tres formatos con cada uno de los otros diez proveedores, y la aplicación real con Gemini, Groq y Cohere simulados. Se rompieron a propósito 18 protecciones, y las pruebas las detectaron todas.
 - **Sin cubrir:** no se probó con modelos reales. Si la conversación no entra en el modelo nuevo, hay que acortarla con `/trunc`.
+
+**D71 · `/trunc` borraba lo más reciente.** Terminada. Apareció al revisar cómo se agrupan los turnos para D70.
+
+- **Reproducido con el código real:** con `/trunc` activado y dos `!` en la conversación, el modelo recibía «Explain the result of my ! shell command» sin el resultado, y conservaba turnos más viejos.
+- **La causa:** lo que se agrega fuera de un pedido no tenía turno, y todo eso se borraba junto, en el lugar del primero. Pasaba con la salida de `!`, `/tool` y `/ssh`, con los mensajes interrumpidos y con las notas sobre herramientas detenidas. En Cohere, que une los mensajes seguidos, se podía borrar hasta la pregunta en curso.
+- **Ahora** lo que el modelo todavía no respondió va con el mensaje siguiente.
+- **Pruebas:** con diez proveedores. Se rompieron a propósito 8 protecciones: una sobrevivió, porque nada probaba que se rechace un segundo pedido simultáneo, y ahora tiene su prueba.

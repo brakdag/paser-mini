@@ -215,14 +215,14 @@ const REPLY = {
     });
 });
 
-test("messages that a provider joins stay in the turn of the first one", async () => {
+test("messages that a provider joins go with the answer to the last one", async () => {
   const { manager } = await fixture();
   // The first message was interrupted, so nobody answered it.
   const [first, , , , second, answer] = TALK;
   manager.assistant.continueConversation([first, second, answer]);
   await manager.switchProvider({ providerId: "COHERE", modelName: "target-model", temp: 0.2 });
   assert.deepEqual(neutralConversation(manager.assistant.getHistory()), [
-    { ...first, content: `${first.content}\n${second.content}` },
+    { ...second, content: `${first.content}\n${second.content}`, timestamp: first.timestamp },
     answer,
   ]);
 });

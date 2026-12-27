@@ -241,8 +241,8 @@ export default class BaseAdapter {
   /** @type {string|null} */
   #contextTurn = null;
 
-  /** @type {Set<Message>|null} */
-  #pendingEntries = null;
+  /** Whether a request has not ended. */
+  #sending = false;
 
   #contextNotices = new Set();
 
@@ -272,15 +272,18 @@ export default class BaseAdapter {
   }
 
   /**
-   * Tags entries added during the pending request; system instructions stay pinned.
+   * Puts in the active turn the last message and everything that nobody had answered before it, such as the output
+   * of a command of the user or a note about tools that were stopped. The model needs them to answer, so they are
+   * not removed with the oldest messages.
    */
   _tagContextEntries() {
-    if (!this.#pendingEntries || !this.#contextTurn) return;
-    this.getHistory().forEach((message) => {
-      if (!this.#pendingEntries?.has(message) && !["system", "developer"].includes(message.role)) {
-        Object.assign(message, { contextTurn: this.#contextTurn });
-      }
-    });
+    if (!this.#contextTurn) return;
+    const messages = this.getHistory();
+    const earlier = messages.slice(0, -1);
+    const hasTurns = earlier.some(({ contextTurn }) => contextTurn);
+    // An imported conversation has no turns: only what follows its last answer is new.
+    const last = earlier.findLastIndex(({ role, contextTurn }) => (hasTurns ? contextTurn : role !== "user"));
+    messages.slice(last + 1).forEach((message) => Object.assign(message, { contextTurn: this.#contextTurn }));
   }
 
   /**
@@ -378,13 +381,13 @@ export default class BaseAdapter {
    */
   async sendMessage(message, role = "user", options = {}) {
     this.assertCredentials();
-    if (this.#pendingEntries) throw new Error("A context request is already active");
+    if (this.#sending) throw new Error("A context request is already active");
     const history = this.getHistory();
     const before = structuredClone(history);
     const budget = new RequestBudget(this.retryHandler?.maxElapsedMs ?? 600000, options.signal, this.retryHandler?.now);
     const ownsTurn = !this.#contextTurn;
     if (ownsTurn) this.beginContextTurn();
-    this.#pendingEntries = new Set(history);
+    this.#sending = true;
     try {
       const response = await this._sendMessage(message, role, { ...options, signal: budget.signal, budget });
       budget.remaining();
@@ -397,7 +400,7 @@ export default class BaseAdapter {
       throw error;
     } finally {
       budget.close();
-      this.#pendingEntries = null;
+      this.#sending = false;
       if (ownsTurn) this.endContextTurn();
     }
   }
@@ -445,9 +448,8 @@ export default class BaseAdapter {
   continueConversation(messages) {
     messages.forEach(({ role, content = "", timestamp, contextTurn }) => {
       this.injectMessage(role, content, timestamp);
-      const entry = this.getHistory().at(-1);
-      // Some providers join consecutive messages of one role, which stay in the turn of the first one.
-      if (entry && contextTurn) entry.contextTurn ??= contextTurn;
+      // Some providers join consecutive messages of one role: they go with the answer to the last one.
+      if (contextTurn) Object.assign(this.getHistory().at(-1) ?? {}, { contextTurn });
     });
   }
 
