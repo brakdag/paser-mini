@@ -7,7 +7,8 @@ import { currentSignal } from "../shared/cancellation.js";
 import logger from "../shared/logger.js";
 import IRCFormatter from "../utils/ircFormatter.js";
 import RequestBudget from "../utils/requestBudget.js";
-import { contextSettings, estimateContextTokens, planContext } from "./contextBudget.js";
+import { contextSettings, estimateContextTokens, PROTOCOL_TOKENS } from "./contextBudget.js";
+import planContext from "./contextPlan.js";
 import TokenUsage from "./tokenUsage.js";
 import { MissingCredentialError } from "../shared/exceptions.js";
 
@@ -246,6 +247,9 @@ export default class BaseAdapter {
 
   #contextNotices = new Set();
 
+  /** @type {{complete: Message[], sent: number}|null} Whole conversation, while a request carries less messages. */
+  #omitted = null;
+
   /** Marks one user turn, including its tool exchanges and recovery requests. */
   beginContextTurn() {
     if (this.#contextTurn) throw new Error("A context turn is already active");
@@ -307,25 +311,40 @@ export default class BaseAdapter {
     planContext(this.getHistory(), settings, this.systemInstruction);
   }
 
-  /** Removes old turns, then shortens active text without interrupting the request. */
+  /**
+   * Leaves out of the next request what does not fit in the limit. The conversation has all of it again as soon as
+   * the request ends, for a higher limit or for another model.
+   */
   _enforceContextLimit() {
     this._tagContextEntries();
     const settings = this._contextSettings();
-    if (!settings.limit) return;
     const history = this.getHistory();
     const retained = planContext(history, settings, this.systemInstruction);
-    if (retained.some((message, index) => message !== history[index]) || retained.length !== history.length) {
-      const removed = history.length - retained.length;
-      history.splice(0, history.length, ...retained);
-      const action =
-        removed > 0
-          ? `removed ${removed} messages in complete older turns and shortened remaining text if needed`
-          : "shortened active-turn text";
-      this._reportContext(
-        `trim:${settings.limit}:${settings.output}`,
-        `Context estimate: ${action} (target ${settings.limit} tokens; further trims in this turn are silent).`,
-      );
-    }
+    const removed = history.length - retained.length;
+    if (!removed && retained.every((message, index) => message === history[index])) return;
+    this.#omitted = { complete: history.slice(), sent: retained.length };
+    history.splice(0, history.length, ...retained);
+    this.#reportOmission(settings, removed);
+  }
+
+  /** Puts back in the conversation what the request did not carry, before what the model has answered. */
+  #restoreOmitted() {
+    if (!this.#omitted) return;
+    const { complete, sent } = this.#omitted;
+    this.getHistory().splice(0, sent, ...complete);
+    this.#omitted = null;
+  }
+
+  /**
+   * Says what the model does not receive.
+   * @param {{limit: number, output: number}} settings - Policy of the request.
+   * @param {number} [removed] - Messages that it does not carry at all.
+   */
+  #reportOmission({ limit, output }, removed = 0) {
+    const what = removed
+      ? `the model does not receive the ${removed} oldest messages`
+      : "the model receives some long texts shortened";
+    this._reportContext(`trim:${limit}:${output}`, `Limit of ${limit} tokens: ${what}. The conversation keeps them.`);
   }
 
   /**
@@ -341,33 +360,29 @@ export default class BaseAdapter {
     const original = /** @type {Message[]} */ (messages || contents || []);
     const retained = planContext(original, settings, "", extra);
     Object.assign(payload, { [key]: retained });
-    if (retained.some((message, index) => message !== original[index]) || retained.length !== original.length) {
-      this._reportContext(
-        `trim:${settings.limit}:${settings.output}`,
-        `Context estimate: shortened formatted request text (target ${settings.limit} tokens; further trims in this turn are silent).`,
-      );
-    }
-    const total = estimateContextTokens(retained, "", settings.charsPerToken, extra) + settings.output + 500;
+    // The messages of a formatted request have no turns, so none of them is removed.
+    if (retained.some((message, index) => message !== original[index])) this.#reportOmission(settings);
+    const total =
+      estimateContextTokens(retained, "", settings.charsPerToken, extra) + settings.output + PROTOCOL_TOKENS;
     if (total > settings.limit) {
       this._reportContext(
         `minimum:${settings.limit}:${settings.output}`,
-        `Context estimate: minimum preserved request is ~${total} tokens including response/protocol reserve, above target ${settings.limit}. ` +
-          "Instructions, media, schemas, message structure and up to 128 characters per text block are preserved; the agent continues. " +
-          "Further minimum notices in this turn are silent.",
+        `Limit of ${settings.limit} tokens: the shortest request takes ~${total}, with the instructions and the room for the answer. It is sent anyway.`,
       );
     }
   }
 
   /**
-   * Estimates usage with the same normalization and reserve as request preparation.
+   * Estimates what the model receives now, with the same normalization and reserve as request preparation.
    * @returns {{input: number, output: number, overhead: number, limit: number}} Usage.
    */
   getContextUsage() {
     const settings = this._contextSettings();
+    const sent = planContext(this.getHistory(), settings, this.systemInstruction);
     return {
-      input: estimateContextTokens(this.getHistory(), this.systemInstruction, settings.charsPerToken),
+      input: estimateContextTokens(sent, this.systemInstruction, settings.charsPerToken),
       output: settings.output,
-      overhead: 500,
+      overhead: PROTOCOL_TOKENS,
       limit: settings.limit,
     };
   }
@@ -391,9 +406,11 @@ export default class BaseAdapter {
     try {
       const response = await this._sendMessage(message, role, { ...options, signal: budget.signal, budget });
       budget.remaining();
+      this.#restoreOmitted();
       this._tagContextEntries();
       return response;
     } catch (error) {
+      this.#omitted = null;
       const current = this.getHistory();
       current.splice(0, current.length, ...before);
       budget.signal.throwIfAborted();

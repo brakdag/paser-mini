@@ -1,5 +1,11 @@
 /** @import {Message} from "../shared/contracts.js" */
 
+/** Estimated tokens of an image or another file, whose size says nothing about them. */
+const MEDIA_TOKENS = 2048;
+
+/** Estimated tokens of what each provider adds to a request. */
+export const PROTOCOL_TOKENS = 500;
+
 /**
  * Normalizes provider message shapes without flattening content blocks.
  * @param {Message} message - Raw or formatted message.
@@ -34,6 +40,32 @@ function mediaCount(value) {
 }
 
 /**
+ * Leaves the files in base64 out of a serialized size.
+ * @param {string} key - Field.
+ * @param {unknown} value - Its value.
+ * @returns {unknown} The same value, or an empty text if it is a file.
+ */
+function withoutFiles(key, value) {
+  const isFile = ["data", "blob"].includes(key) || (key === "url" && String(value).startsWith("data:"));
+  return isFile && typeof value === "string" ? "" : value;
+}
+
+/**
+ * @param {object} content - Part of a request.
+ * @param {number} charsPerToken - Positive heuristic ratio.
+ * @returns {number} Estimated tokens, without rounding.
+ */
+const tokensOf = (content, charsPerToken) =>
+  JSON.stringify(content, withoutFiles).length / charsPerToken + mediaCount(content) * MEDIA_TOKENS;
+
+/**
+ * @param {Message} message - Message in any supported provider shape.
+ * @param {number} charsPerToken - Positive heuristic ratio.
+ * @returns {number} Estimated tokens that it adds to a request, without rounding.
+ */
+export const messageTokens = (message, charsPerToken) => tokensOf(normalizeBudgetMessage(message), charsPerToken);
+
+/**
  * Estimates serialized content, framing and media; never claims tokenizer accuracy.
  * @param {Message[]} messages - Messages in any supported provider shape.
  * @param {string|null|undefined} systemInstruction - Separate system text, if not in messages.
@@ -46,8 +78,7 @@ export function estimateContextTokens(messages, systemInstruction, charsPerToken
   const system = normalized.some((message) => message.role === "system" && message.content === systemInstruction)
     ? ""
     : systemInstruction || "";
-  const content = { messages: normalized, ...(system ? { system } : {}), ...extra };
-  return Math.ceil(JSON.stringify(content).length / charsPerToken) + mediaCount(content) * 2048;
+  return Math.ceil(tokensOf({ messages: normalized, ...(system ? { system } : {}), ...extra }, charsPerToken));
 }
 
 /**
@@ -76,102 +107,4 @@ export function contextSettings(limit, output, charsPerToken) {
     );
   }
   return { limit: parsedLimit, output: parsedOutput, charsPerToken };
-}
-
-/**
- * Shortens text only, retaining both ends and leaving binary/structured fields intact.
- * @param {unknown} value - Content tree.
- * @param {number} fraction - Fraction of text to retain.
- * @returns {unknown} Copy with shortened text blocks.
- */
-function shortenText(value, fraction) {
-  if (typeof value === "string") {
-    const length = Math.max(128, Math.floor(value.length * fraction));
-    if (value.length <= length) return value;
-    const marker = "\n[Context truncated]\n";
-    const head = Math.ceil((length - marker.length) / 2);
-    // A cut can split an emoji, and half of one is not valid text.
-    return (value.slice(0, head) + marker + value.slice(-(length - marker.length - head))).toWellFormed();
-  }
-  if (Array.isArray(value)) {
-    const items = value.map((item) => shortenText(item, fraction));
-    return items.some((item, index) => item !== value[index]) ? items : value;
-  }
-  if (!value || typeof value !== "object") return value;
-  // Never slice base64, URLs, tool arguments, identifiers or provider metadata.
-  const entries = Object.entries(value).map(([key, item]) => [
-    key,
-    ["text", "content", "parts", "resource"].includes(key) ? shortenText(item, fraction) : item,
-  ]);
-  return entries.some(([key, item]) => item !== Object(value)[key]) ? Object.fromEntries(entries) : value;
-}
-
-/**
- * Removes complete old turns, then shortens active text when necessary.
- * Instructions, media and protocol structure impose a soft minimum budget;
- * an impossible local limit must never interrupt the agent's tool loop.
- * @param {Message[]} messages - History with optional contextTurn identifiers.
- * @param {object} settings - Validated settings.
- * @param {number} settings.limit - Requested total local budget.
- * @param {number} settings.output - Output reserve.
- * @param {number} settings.charsPerToken - Heuristic ratio.
- * @param {string|null|undefined} systemInstruction - Separate prompt.
- * @param {object} [extra] - Final payload fields, including tool schemas.
- * @returns {Message[]} Retained entries, without mutating any input.
- */
-export function planContext(messages, settings, systemInstruction, extra = {}) {
-  if (!settings.limit) return messages.slice();
-  /**
-   * Identifies instructions that must remain intact.
-   * @param {Message} message - History entry.
-   * @returns {boolean} Whether this entry is pinned.
-   */
-  const pinned = (message) => ["system", "developer"].includes(message.role);
-  /**
-   * Estimates total request usage including reserves.
-   * @param {Message[]} entries - Retained messages.
-   * @returns {number} Estimated total tokens.
-   */
-  const cost = (entries) =>
-    estimateContextTokens(entries, systemInstruction, settings.charsPerToken, extra) + settings.output + 500;
-  const units = [
-    ...new Set(messages.filter((message) => !pinned(message)).map((message) => message.contextTurn || "legacy")),
-  ];
-  let retained = messages.slice();
-  let index = 0;
-  while (cost(retained) > settings.limit && index < units.length - 1) {
-    const removed = units[index];
-    retained = retained.filter((message) => pinned(message) || (message.contextTurn || "legacy") !== removed);
-    index += 1;
-  }
-  if (cost(retained) <= settings.limit) return retained;
-  /**
-   * Copies active content with proportionally shortened text.
-   * @param {number} fraction - Fraction of text to retain.
-   * @returns {Message[]} Shortened history.
-   */
-  const shortened = (fraction) =>
-    retained.map((message) => {
-      if (pinned(message)) return message;
-      const original = Object(message);
-      const copy = Object({ ...message });
-      ["content", "parts", "text", "sourceContent"].forEach((key) => {
-        if (key in copy) copy[key] = shortenText(copy[key], fraction);
-      });
-      return Object.keys(copy).some((key) => copy[key] !== original[key]) ? copy : message;
-    });
-  let result = shortened(0);
-  const target = Math.max(settings.limit, cost(result));
-  let low = 0;
-  let high = 1;
-  // Bounded search also accounts for JSON escaping in the serialized estimate.
-  for (let step = 0; step < 24; step += 1) {
-    const fraction = (low + high) / 2;
-    const candidate = shortened(fraction);
-    if (cost(candidate) <= target) {
-      result = candidate;
-      low = fraction;
-    } else high = fraction;
-  }
-  return result;
 }
