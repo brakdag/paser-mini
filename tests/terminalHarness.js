@@ -128,23 +128,30 @@ export class Terminal {
  * Starts the real application in a temporary project and HOME, connected to a local server that simulates
  * the model, and waits for its prompt.
  * @param {object} t - Test context.
- * @param {Array<string|null|((message: string) => string|Promise<string>)>} replies - Reply to each request, or a function that writes it from the last message, maybe later; null means one that never ends.
+ * @param {Array<string|null|{status: number, body: object}|((message: string, messages: object[]) => string|object|Promise<string>)>} replies - Reply to each request, or a function that writes it from the last message or from all of them, maybe later; null means one that never ends, and an object, one that is rejected.
  * @param {object} [options] - Session options.
  * @param {string[]} [options.args] - Command-line arguments.
  * @param {object} [options.config] - Settings of the user.
  * @param {Record<string, string>} [options.files] - Contents of some files of the project.
  * @param {RegExp} [options.ready] - What to wait for, by default the prompt.
- * @returns {Promise<Terminal & {requests: string[], project: string, cancelled: Promise<unknown>, reopen: (...args: string[]) => Terminal}>} Running chat, the last message of the user in each request, the moment when an endless reply is cancelled, and how to open the application again in the same project.
+ * @returns {Promise<Terminal & {requests: string[], conversations: Array<Array<{role: string, content: string}>>, project: string, cancelled: Promise<unknown>, reopen: (...args: string[]) => Terminal}>} Running chat, the last message of the user in each request, all of its messages, the moment when an endless reply is cancelled, and how to open the application again in the same project.
  */
 export async function startChat(t, replies, { args = [], config = {}, files = {}, ready = /> / } = {}) {
   const requests = [];
+  const conversations = [];
   const cancelled = Promise.withResolvers();
   const server = http.createServer(async (request, response) => {
     const { messages } = /** @type {{messages: Array<{role: string, content: string}>}} */ (await json(request));
     requests.push(messages.filter(({ role }) => role === "user").at(-1).content);
-    response.writeHead(200, { "content-type": "text/event-stream" });
+    conversations.push(messages);
     const next = replies[requests.length - 1];
-    const reply = typeof next === "function" ? await next(requests.at(-1)) : next;
+    const reply = typeof next === "function" ? await next(requests.at(-1), messages) : next;
+    if (reply && typeof reply === "object") {
+      response.writeHead(reply.status, { "content-type": "application/json" });
+      response.end(JSON.stringify(reply.body));
+      return;
+    }
+    response.writeHead(200, { "content-type": "text/event-stream" });
     if (reply === null) response.on("close", cancelled.resolve);
     const choice =
       reply === null ? { delta: { content: "Endless reply " } } : { delta: { content: reply }, finish_reason: "stop" };
@@ -188,5 +195,5 @@ export async function startChat(t, replies, { args = [], config = {}, files = {}
   const reopen = (...options) => new Terminal(t, [MAIN, ...options], { cwd: project, env });
   const terminal = reopen(...args);
   await terminal.until(ready);
-  return Object.assign(terminal, { requests, project, cancelled: cancelled.promise, reopen });
+  return Object.assign(terminal, { requests, conversations, project, cancelled: cancelled.promise, reopen });
 }

@@ -15,6 +15,19 @@ function describeRpm(chatManager) {
 }
 
 /**
+ * @param {ChatManager} chatManager The chat manager instance.
+ * @returns {string} Tokens that a request can take, chosen by the user or learned from the provider.
+ */
+function describeLimit({ assistant, configManager }) {
+  const { limit, isLearned } = assistant.getContextUsage?.() ?? {
+    limit: configManager.get("context_window_limit", 0),
+    isLearned: false,
+  };
+  if (!limit) return "Disabled (provider limits still apply)";
+  return `~${limit} tokens${isLearned ? " (what the model accepts)" : ""}`;
+}
+
+/**
  * Handles configuration-related commands, providing visibility into the current system settings.
  */
 class ConfigCommands {
@@ -26,16 +39,13 @@ class ConfigCommands {
   static async handleConfig(chatManager, ui) {
     const tokenUsage = chatManager.getTokenCount();
 
-    const truncLimit = chatManager.configManager.get("context_window_limit", 0);
-    const truncDisplay = truncLimit === 0 ? "Disabled (provider limits still apply)" : `~${truncLimit} tokens`;
-
     /** @type {Array<[string, string]>} */
     const configData = [
       ["Provider", chatManager.assistant.providerId || "Unknown"],
       ["Model", chatManager.assistant.currentModel],
       ["Temperature", String(chatManager.model.temperature)],
       ["Rendering Mode", ui.renderingMode],
-      ["Truncation Limit", truncDisplay],
+      ["Truncation Limit", describeLimit(chatManager)],
       ["RPM Limit", describeRpm(chatManager)],
       ["Execute", ui.bashEnabled ? "ENABLED" : "DISABLED"],
       ["Estimated Token Usage", tokenUsage],

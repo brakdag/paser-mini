@@ -230,6 +230,22 @@ request leaves the conversation as it was. Already completed tool effects
 persist. `max_tokens` must be a positive integer; any nonnegative integer local
 budget is accepted, including values below the output reserve.
 
+### When the conversation does not fit in the model
+
+Without `/trunc`, each request carries the whole conversation until the provider rejects one for its length. Then
+Paser Mini learns how much the model accepts, leaves out what does not fit in the order above, and sends the message
+again. A notice says it the first time, and `/config` shows the limit. It is not saved: another model, or the next
+session, starts without it. A lower limit of `/trunc` still applies.
+
+- The new size comes from the numbers of the error, such as `Limit 8000, Requested 12203` in Groq. Without them, each
+  request is a third shorter than the previous one. After five of them, or when nothing else can be left out, the
+  error is shown and the conversation stays as it was.
+- A third of what a small model accepts is kept for its answer, instead of the usual 4096 tokens. A free plan of
+  8,000 tokens per minute then leaves two thirds for the conversation, and not half.
+- A rejection is recognized by the status 413, or by the words or the code of the error with 400 and 422. The ways of
+  each provider are in `src/infrastructure/contextOverflow.js`. Some servers, such as Ollama, do not reject anything:
+  they silently ignore the beginning, so set their context to a size that is enough.
+
 Gemini counts thinking tokens against its output limit, so the limit follows
 `thinking_level`, set with `/think <level>`: 17408 tokens for `minimal`, 20480 for
 `low` and 32768 for `medium`, the default, and `high`. With `high`, some models
@@ -275,8 +291,8 @@ Gemini, Cohere and Z.AI do not use streaming, and always count them. The numbers
 ### Local budget
 
 `0` disables the local budget; the UI says so without a percentage against an
-invented model capacity. With a limit enabled, the UI includes the output and
-protocol reserve in its estimate. Provider limits still apply. See the
+invented model capacity. With a limit enabled, or [learned from the provider](#when-the-conversation-does-not-fit-in-the-model),
+the UI includes the output and protocol reserve in its estimate. See the
 [result/media contract](tool-results.md) for block preservation, adapter
 projections and explicit unsupported-content responses.
 

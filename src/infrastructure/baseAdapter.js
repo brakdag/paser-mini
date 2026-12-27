@@ -8,6 +8,7 @@ import logger from "../shared/logger.js";
 import IRCFormatter from "../utils/ircFormatter.js";
 import RequestBudget from "../utils/requestBudget.js";
 import { contextSettings, estimateContextTokens, PROTOCOL_TOKENS } from "./contextBudget.js";
+import { isTooLong, sizeThatFits } from "./contextOverflow.js";
 import planContext from "./contextPlan.js";
 import TokenUsage from "./tokenUsage.js";
 import { MissingCredentialError } from "../shared/exceptions.js";
@@ -15,6 +16,8 @@ import { MissingCredentialError } from "../shared/exceptions.js";
 /** @import {AdapterOptions, Identity, Message, ModelIdentity} from "../shared/contracts.js" */
 
 const PROBE_TIMEOUT_MS = 15000;
+/** Shorter versions of a request that are sent before giving up. One is enough if the provider says its limit. */
+const MAX_SHORTER_REQUESTS = 5;
 /** Requests per minute until the user sets a limit. It fits in most free plans. */
 export const DEFAULT_RPM = 15;
 /** Rejections that retrying cannot fix: invalid, forbidden, missing, unsupported or retired models. */
@@ -250,6 +253,12 @@ export default class BaseAdapter {
   /** @type {{complete: Message[], sent: number}|null} Whole conversation, while a request carries less messages. */
   #omitted = null;
 
+  /** @type {import("./contextOverflow.js").RequestSize|null} What the model accepts, once it has rejected a request. */
+  #learned = null;
+
+  /** @type {Set<string>} What the user already knows about that limit. */
+  #learnedNotices = new Set();
+
   /** Marks one user turn, including its tool exchanges and recovery requests. */
   beginContextTurn() {
     if (this.#contextTurn) throw new Error("A context turn is already active");
@@ -290,16 +299,26 @@ export default class BaseAdapter {
     messages.slice(last + 1).forEach((message) => Object.assign(message, { contextTurn: this.#contextTurn }));
   }
 
+  /** @returns {number} Longest answer that leaves room for the conversation in a small model, or Infinity. */
+  get answerLimit() {
+    return this.#learned?.answer ?? Infinity;
+  }
+
   /**
-   * Reads and validates the common context settings.
-   * @returns {{limit: number, output: number, charsPerToken: number}} Policy.
+   * Reads and validates the common context settings, with what the provider has shown that it accepts.
+   * @returns {{limit: number, output: number, charsPerToken: number, isLearned: boolean}} Policy.
    */
   _contextSettings() {
-    return contextSettings(
+    const chosen = contextSettings(
       this.configManager.get("context_window_limit", 0),
       this.getMaxOutputTokens(),
       this.getCharsPerToken(),
     );
+    if (!this.#learned) return { ...chosen, isLearned: false };
+    const output = Math.min(chosen.output, this.answerLimit);
+    const learned = this.#learned.input + output + PROTOCOL_TOKENS;
+    const isLearned = !chosen.limit || learned < chosen.limit;
+    return { ...chosen, limit: isLearned ? learned : chosen.limit, output, isLearned };
   }
 
   /**
@@ -319,12 +338,11 @@ export default class BaseAdapter {
     this._tagContextEntries();
     const settings = this._contextSettings();
     const history = this.getHistory();
-    const retained = planContext(history, settings, this.systemInstruction);
-    const removed = history.length - retained.length;
-    if (!removed && retained.every((message, index) => message === history[index])) return;
-    this.#omitted = { complete: history.slice(), sent: retained.length };
-    history.splice(0, history.length, ...retained);
-    this.#reportOmission(settings, removed);
+    const plan = planContext(history, settings, this.systemInstruction);
+    if (!plan.removed && !plan.isShortened) return;
+    this.#omitted = { complete: history.slice(), sent: plan.messages.length };
+    history.splice(0, history.length, ...plan.messages);
+    this.#reportOmission(settings, plan);
   }
 
   /** Puts back in the conversation what the request did not carry, before what the model has answered. */
@@ -336,15 +354,24 @@ export default class BaseAdapter {
   }
 
   /**
-   * Says what the model does not receive.
-   * @param {{limit: number, output: number}} settings - Policy of the request.
-   * @param {number} [removed] - Messages that it does not carry at all.
+   * Says what the model does not receive. If the limit was learned, nobody chose it: it is enough to say it once.
+   * @param {{limit: number, output: number, isLearned: boolean}} settings - Policy of the request.
+   * @param {{removed: number, isShortened: boolean}} plan - What the request does not carry.
    */
-  #reportOmission({ limit, output }, removed = 0) {
-    const what = removed
-      ? `the model does not receive the ${removed} oldest messages`
-      : "the model receives some long texts shortened";
-    this._reportContext(`trim:${limit}:${output}`, `Limit of ${limit} tokens: ${what}. The conversation keeps them.`);
+  #reportOmission({ limit, output, isLearned }, { removed, isShortened }) {
+    const how = [removed && `without the ${removed} oldest messages`, isShortened && "with some long texts shortened"];
+    const received = `${how.filter(Boolean).join(" and ")}. Nothing is erased.`;
+    if (!isLearned) {
+      const notice = `Limit of ${limit} tokens: the model receives the conversation ${received}`;
+      this._reportContext(`trim:${limit}:${output}`, notice);
+      return;
+    }
+    const kind = removed ? "removed" : "shortened";
+    if (this.#learnedNotices.has(kind)) return;
+    this.#learnedNotices.add(kind);
+    this.ui?.displayInfo?.(
+      `The whole conversation does not fit in ${this.currentModel}, which receives it ${received}`,
+    );
   }
 
   /**
@@ -354,17 +381,20 @@ export default class BaseAdapter {
   _validateContextPayload(payload) {
     const settings = this._contextSettings();
     if (!settings.limit) return;
+    if ("max_tokens" in payload)
+      Object.assign(payload, { max_tokens: Math.min(Number(payload.max_tokens), this.answerLimit) });
     const { messages, contents, ...extra } = payload;
     // Include physical system fields and schemas in the soft minimum, never slice them.
     const key = messages ? "messages" : "contents";
     const original = /** @type {Message[]} */ (messages || contents || []);
-    const retained = planContext(original, settings, "", extra);
-    Object.assign(payload, { [key]: retained });
     // The messages of a formatted request have no turns, so none of them is removed.
-    if (retained.some((message, index) => message !== original[index])) this.#reportOmission(settings);
+    const plan = planContext(original, settings, "", extra);
+    Object.assign(payload, { [key]: plan.messages });
+    if (plan.isShortened) this.#reportOmission(settings, plan);
     const total =
-      estimateContextTokens(retained, "", settings.charsPerToken, extra) + settings.output + PROTOCOL_TOKENS;
-    if (total > settings.limit) {
+      estimateContextTokens(plan.messages, "", settings.charsPerToken, extra) + settings.output + PROTOCOL_TOKENS;
+    // If the limit is the one of the provider, it will say whether that is too long.
+    if (total > settings.limit && !settings.isLearned) {
       this._reportContext(
         `minimum:${settings.limit}:${settings.output}`,
         `Limit of ${settings.limit} tokens: the shortest request takes ~${total}, with the instructions and the room for the answer. It is sent anyway.`,
@@ -374,16 +404,17 @@ export default class BaseAdapter {
 
   /**
    * Estimates what the model receives now, with the same normalization and reserve as request preparation.
-   * @returns {{input: number, output: number, overhead: number, limit: number}} Usage.
+   * @returns {{input: number, output: number, overhead: number, limit: number, isLearned: boolean}} Usage.
    */
   getContextUsage() {
     const settings = this._contextSettings();
-    const sent = planContext(this.getHistory(), settings, this.systemInstruction);
+    const { messages } = planContext(this.getHistory(), settings, this.systemInstruction);
     return {
-      input: estimateContextTokens(sent, this.systemInstruction, settings.charsPerToken),
+      input: estimateContextTokens(messages, this.systemInstruction, settings.charsPerToken),
       output: settings.output,
       overhead: PROTOCOL_TOKENS,
       limit: settings.limit,
+      isLearned: settings.isLearned,
     };
   }
 
@@ -404,7 +435,10 @@ export default class BaseAdapter {
     if (ownsTurn) this.beginContextTurn();
     this.#sending = true;
     try {
-      const response = await this._sendMessage(message, role, { ...options, signal: budget.signal, budget });
+      const response = await this.#sendWhatFits(
+        () => this._sendMessage(message, role, { ...options, signal: budget.signal, budget }),
+        before,
+      );
       budget.remaining();
       this.#restoreOmitted();
       this._tagContextEntries();
@@ -420,6 +454,51 @@ export default class BaseAdapter {
       this.#sending = false;
       if (ownsTurn) this.endContextTurn();
     }
+  }
+
+  /**
+   * Sends a message and, while the provider says that the request is too long, sends it again with less of the
+   * conversation.
+   * @param {() => Promise<string>} send - Adds the message to the history and sends everything.
+   * @param {Message[]} before - History without the message.
+   * @returns {Promise<string>} Model response.
+   */
+  async #sendWhatFits(send, before) {
+    const known = this.#learned;
+    for (let shorter = 0; ; shorter += 1) {
+      try {
+        return await send();
+      } catch (error) {
+        if (!isTooLong(error)) throw error;
+        if (shorter === MAX_SHORTER_REQUESTS || !this.#learnLimit(error)) {
+          // The length was not the problem, or nothing else can be left out.
+          this.#learned = known;
+          throw error;
+        }
+        this.#omitted = null;
+        const history = this.getHistory();
+        history.splice(0, history.length, ...structuredClone(before));
+      }
+    }
+  }
+
+  /**
+   * Learns how much the model accepts from the request that it has just rejected.
+   * @param {Error} error - Rejection.
+   * @returns {boolean} Whether the next request can be shorter.
+   */
+  #learnLimit(error) {
+    const { output, charsPerToken } = this._contextSettings();
+    const { messages, contents, max_tokens: answer = output, ...extra } = Object(this.lastPayload);
+    const input = estimateContextTokens(messages ?? contents ?? [], "", charsPerToken, extra);
+    // The last one had already lost everything that it could.
+    if (this.#learned && input > this.#learned.input) return false;
+    const size = sizeThatFits(error.message, { input, answer });
+    this.#learned = {
+      input: Math.floor(size.input),
+      answer: size.answer < answer ? Math.floor(size.answer) : this.answerLimit,
+    };
+    return true;
   }
 
   /**

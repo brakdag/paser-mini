@@ -412,3 +412,15 @@
 - **Caché del proveedor:** cada vez que hay que recortar se libera un cuarto del lugar. Así el comienzo de los pedidos siguientes no cambia, y Groq no lo cuenta en su cuota.
 - **Imágenes:** contaban por el tamaño del archivo. Con `/trunc`, una foto podía dejar afuera casi todo lo demás. Ahora cuentan 2.048 tokens.
 - **Dos fallas de la primera versión, encontradas por sus pruebas:** el comienzo del pedido cambiaba igual, porque el margen dependía de la cantidad de mensajes, y se quitaban turnos viejos solo para dejar ese margen.
+
+**D78 · Una conversación que no entra en el modelo sigue sola.** Terminada. Era la idea «Contexto lleno» del TODO.
+
+- **Antes,** cuando el historial ya no entraba, cada mensaje nuevo fallaba hasta adivinar un número para `/trunc` o borrar todo con `/reset`. En `--pipeline` y `--github-mode` no había salida.
+- **Ahora** el rechazo enseña cuánto acepta el modelo, se deja afuera lo más viejo con el orden de D77 y se reenvía el mensaje. Un aviso lo dice la primera vez, y `/config` muestra el límite. No se guarda: otro modelo empieza sin él.
+- **Los números salen del error,** como `Limit 8000, Requested 12203`. Los proveedores cuentan tokens reales y acá se estiman, así que lo que se usa es la proporción. Con ella alcanza con un solo reenvío. Si el error no dice nada, cada intento es un tercio más corto, hasta cinco.
+- **Unos proveedores cuentan la reserva para la respuesta y otros no,** y casi ninguno lo aclara: se deduce de los mismos números. La primera versión los trataba igual, y la prueba en la aplicación real mostró que a un servidor propio le quedaban unos 300 tokens para contestar.
+- **Más lugar en los planes gratuitos:** la respuesta reservaba 4.096 tokens, la mitad de los 8.000 por minuto de Groq. Ahora reserva un tercio de lo que acepta un modelo chico.
+- **De paso,** los servidores propios, HuggingFace y ZenMux recibían dos veces el pedido rechazado, por un campo opcional que nada tenía que ver.
+- **De dónde salen los mensajes:** 24 textos reales, de la documentación, del código de vLLM y llama.cpp, y de informes públicos de otros agentes. Están en `tests/contextOverflow.test.js`.
+- **Pruebas:** diez proveedores simulados, cada uno con su forma de rechazar y de contar, y la aplicación real en una terminal. Entre D75, D77 y D78 se rompieron a propósito 84 protecciones. Seis no las detectaba nadie, y ahora tienen su prueba.
+- **Sin cubrir:** no se probó con modelos reales. Z.AI solo recibe lo que es común a todos. Ollama no rechaza: ignora el comienzo sin avisar, y desde acá no se puede saber.

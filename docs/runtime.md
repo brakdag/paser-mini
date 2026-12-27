@@ -263,7 +263,9 @@ integer within Node's timer range. These are not CLI/config-file options.
 
 Retryable failures are HTTP 429/500/502/503/504, recognized connection errors and
 provider-specific degraded/empty-response policies. Other HTTP statuses and
-cancellation are terminal, even when their text matches a recoverable error.
+cancellation are terminal, even when their text matches a recoverable error. A request that is
+[too long for the model](operations.md#when-the-conversation-does-not-fit-in-the-model) is sent again without a part of
+the conversation, within the same ten minutes.
 Backoff starts at two seconds and doubles to a five-minute cap. `Retry-After`
 accepts seconds or an HTTP date and is a minimum delay, even beyond that cap. So is the wait that Gemini gives in
 the body of the error. If its daily quota is used up, the request fails at once and says when the quota
@@ -303,7 +305,8 @@ that did not run. Send another message to go on: the model will not repeat what 
 The note holds about 20,000 characters: longer results are shortened and media is only named.
 When the results themselves may be the problem, the note only has the status of each call, because their
 content would make every later request fail. That is the case of the HTTP statuses 400, 403, 413 and 422, of a
-safety block and of repeated empty responses.
+safety block and of repeated empty responses. If they are only too long, the model receives them shortened and the turn
+goes on.
 Programmatic callers can explicitly opt into finite limits
 using positive integers as the final `TurnProcessor` constructor argument;
 `Infinity` disables each limit. Interactive sessions do not enable these limits, unless you start them with
