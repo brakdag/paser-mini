@@ -1,12 +1,10 @@
-import { execFile } from "child_process";
-import { promisify } from "util";
 import fs from "fs/promises";
 import path from "path";
 import os from "os";
 import ConfigManager from "../shared/configManager.js";
 import PathValidator from "../utils/pathValidator.js";
+import runCommand from "../utils/runCommand.js";
 
-const execFilePromise = promisify(execFile);
 const AGENT_NICKNAME_CONFIG_KEY = "agent_nickname";
 const IMAGE_RESIZE_DIMENSION = "512x512";
 const IMAGE_QUALITY = "75";
@@ -24,9 +22,9 @@ export default class UtilTools {
   /**
    * Creates utilities with an injectable image command executor.
    * @param {object} [options] - Command dependencies.
-   * @param {typeof execFilePromise} [options.executor] - Promise-based execFile implementation.
+   * @param {(file: string, args: string[]) => Promise<{stdout: string}>} [options.executor] - Command runner.
    */
-  constructor({ executor = execFilePromise } = {}) {
+  constructor({ executor = runCommand } = {}) {
     this.#executor = executor;
   }
 

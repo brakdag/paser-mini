@@ -1,6 +1,7 @@
 import axios from "axios";
 import axiosRetry from "axios-retry";
 import GitTools from "./gitTools.js";
+import { currentSignal } from "../shared/cancellation.js";
 import { environmentVariable } from "../shared/environment.js";
 
 /**
@@ -121,7 +122,9 @@ export default class GithubTools {
   async #getPages(url, headers, params = {}) {
     const entries = [];
     for (let page = 1; page <= 1000; page += 1) {
-      const response = await this.#client.get(url, { headers, params: { ...params, per_page: 100, page } });
+      // Only reads can be cancelled: nobody would know whether a cancelled write was published.
+      const options = { headers, params: { ...params, per_page: 100, page }, signal: currentSignal() };
+      const response = await this.#client.get(url, options);
       if (!Array.isArray(response.data)) throw new Error("Invalid GitHub list response");
       entries.push(...response.data);
       const link = response.headers?.link;

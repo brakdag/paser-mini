@@ -22,4 +22,17 @@
 - **Terminales sin pegado entre corchetes:** cada línea sigue siendo un mensaje o un comando, pero el modelo recibe todos los mensajes junto con el último.
 - **Una falla que no estaba anotada:** `Ctrl+Z` y después `fg` cerraban la aplicación, y se perdía la conversación.
 - **Pruebas:** la entrada se prueba en un pseudoterminal, y la aplicación real, contra un modelo simulado. Se rompieron a propósito 31 protecciones, y las pruebas las detectaron todas.
-- **Sin cubrir:** una herramienta en marcha termina antes de que se interrumpa el turno, que es D35. Lo que se escribe durante una respuesta se mezcla con ella en la pantalla, que pasó a D53.
+- **Sin cubrir:** una herramienta en marcha terminaba antes de que se interrumpiera el turno, que se corrigió en D35. Lo que se escribe durante una respuesta se mezcla con ella en la pantalla, que pasó a D53.
+
+**D35 · Salir o interrumpir no detiene el comando en marcha.** Terminada, con un cambio respecto de la propuesta.
+
+- **Medido en la aplicación real:** con un comando en marcha, `/exit` cierra en 0,5 s y antes seguía abierta a los 9 s. `Ctrl+C` cierra en 0,4 s con código 130; antes tardaba 6 s y mostraba un error. Un mensaje nuevo sale en 0,4 s.
+- **Todo lo que arrancó el comando:** termina también lo que quedó en segundo plano o en otra sesión, al interrumpir, al salir y al vencer los 60 s. Primero se pide con `SIGTERM` y a los dos segundos se mata. Después se espera hasta medio segundo a que terminen de verdad: tardaban unos 45 ms, y el comando se daba por detenido antes.
+- **Sin un grupo de procesos propio, que era la propuesta:** un grupo aparte pierde la terminal, y `! sudo ...` ya no podría pedir la contraseña. Los procesos se reconocen por una variable de entorno y por su padre, en `src/utils/commandProcesses.js`.
+- **Cancelación común:** `src/shared/cancellation.js` la deja al alcance de cualquier herramienta, sin sumar un parámetro a cada una. Ya la usan los comandos, las descargas, los servidores MCP, `run` y la lista de issues. Si algo no se detiene en tres segundos, el turno sigue sin esperarlo y el modelo se entera.
+- **Lo que no se corta:** los archivos, Git y lo que se publica en GitHub, porque la mitad de una operación sería peor.
+- **Al salir:** ya no empieza otro turno. Un `!` interrumpido le pedía igual al modelo que explicara el resultado.
+- **Interrumpir ahora tiene más consecuencias,** así que `/help`, `/tools`, `/sp`, `/clear`, `/think` y `/rpm` dejaron de hacerlo, como ya pasaba con `/config`.
+- **Entrada de los comandos:** está vacía. Los que esperaban datos se quedaban los 60 s.
+- **Pruebas:** se rompieron a propósito 30 protecciones, y las pruebas las detectaron todas. La aplicación real se probó en un pseudoterminal y desde una shell.
+- **Sin cubrir:** los procesos de otro usuario, como los que arranca `sudo`, no se pueden detener. Un `!` propio solo se corta al salir; hacerlo sin salir queda en la idea de `Ctrl+C`.

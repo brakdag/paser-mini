@@ -1,9 +1,8 @@
-import { exec, execFile } from "child_process";
-import { promisify } from "util";
 import fs from "fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
 import PathValidator from "../utils/pathValidator.js";
+import runCommand from "../utils/runCommand.js";
 import { commandEnvironment, hideCredentials } from "../shared/environment.js";
 import { registerSchemas } from "../infrastructure/schemaRegistry.js";
 
@@ -29,7 +28,10 @@ export class SystemTools {
    * @param {(command: string, options: object) => Promise<{stdout: string, stderr: string}>} [options.execRunner] - Shell runner.
    * @param {(command: string, args: string[], options: object) => Promise<{stdout: string, stderr?: string}>} [options.execFileRunner] - Subprocess runner.
    */
-  constructor({ execFileRunner = promisify(execFile), execRunner = promisify(exec) } = {}) {
+  constructor({
+    execFileRunner = runCommand,
+    execRunner = (command, options) => runCommand(command, [], { ...options, shell: true }),
+  } = {}) {
     this.#execPromise = execRunner;
     this.#execFilePromise = execFileRunner;
   }

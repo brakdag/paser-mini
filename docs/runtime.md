@@ -153,10 +153,10 @@ explicitly after 1,000 pages rather than silently dropping further results.
 
 ## Writing while the agent works
 
-Whatever you submit interrupts the turn at once, except `/config`. With any provider, the
-pending request is cancelled, including rate-limit and retry waits, and no other tool starts.
-A tool that is already running finishes first. The provider may still count what it had
-generated.
+Whatever you submit interrupts the turn at once. With any provider, the pending request is
+cancelled, including rate-limit and retry waits; the provider may still count what it had
+generated. The tool in progress [is stopped](#stopping-commands-and-tools) and no other starts.
+Only `/help`, `/config`, `/tools`, `/sp`, `/clear`, `/think` and `/rpm` run without interrupting.
 
 The interrupted message stays in the history, so the next one can complete or correct it. To
 withdraw it, use `/rewrite`. See [what happens with tool results](#unlimited-turns-and-interruption).
@@ -167,6 +167,26 @@ never run as a command, but they can complete one that you type, such as `/rewri
 needs a terminal with bracketed paste, which most have. In the others each line is submitted on
 its own, so check for lines that start with `!` or `/`; the model receives all the messages with
 the last one.
+
+## Stopping commands and tools
+
+Interrupting a turn stops its command, download, MCP tool or `run` code. The model receives what a
+command had printed until then. Operations on files and Git, and writes in GitHub, are completed,
+because half of one would be worse. If something has not stopped after three seconds, the turn
+goes on without it, and the model is told that it may still finish.
+
+A command is stopped together with every process that it started, also in the background or in
+another session. They receive `SIGTERM` and, if they are still running two seconds later,
+`SIGKILL`. The same happens to a command that reaches its 60 seconds. Processes of another user,
+such as those started with `sudo`, cannot be stopped. A command that ends by itself leaves its
+background processes running, provided that they do not keep its output:
+`npm run dev > dev.log 2>&1 &`.
+
+Exiting also stops your own `!` command, with the same rules. A message does not stop it: it waits
+until the command ends.
+
+Commands have an empty standard input, but they keep the terminal, where `sudo` can ask for your
+password. The variable `PASER_MINI_COMMAND` identifies their processes, which are found in `/proc`.
 
 ## Switching models
 

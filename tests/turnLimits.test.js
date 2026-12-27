@@ -197,8 +197,8 @@ test("changed output permits progress but cannot bypass the action budget within
     const starts = [];
     /** Records the counters before the new turn's first model request. */
     h.processor.assistant.beginContextTurn = () => {
-      const { actions, requests, errors, cancelled } = h.processor.control;
-      starts.push({ actions, requests, errors, cancelled });
+      const { actions, requests, errors, signal } = h.processor.control;
+      starts.push({ actions, requests, errors, cancelled: signal.aborted });
       assert.equal(h.engine.toolTracker.attempts.size, 0);
       assert.equal(h.engine.toolTracker.outcomes.size, 0);
       assert.deepEqual(h.processor.repetitionDetector.buffer, []);

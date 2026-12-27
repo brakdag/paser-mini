@@ -1,7 +1,4 @@
-import { execFile } from "child_process";
-import { promisify } from "util";
-
-const execFilePromise = promisify(execFile);
+import runCommand from "../../utils/runCommand.js";
 
 /**
  * Handles clipboard pasting into the chat session.
@@ -11,10 +8,10 @@ class PasteCommands {
    * Reads system clipboard content and sends it as a single user turn.
    * @param {object} chatManager The chat manager instance.
    * @param {object} ui The terminal UI instance.
-   * @param {(command: string, args: string[], options?: object) => Promise<{stdout: string}>} [executor] Optional custom execFile runner for testing.
+   * @param {(command: string, args: string[], options?: object) => Promise<{stdout: string}>} [executor] Optional command runner for testing.
    * @returns {Promise<boolean>} True if handled successfully.
    */
-  static async handlePaste(chatManager, ui, executor = execFilePromise) {
+  static async handlePaste(chatManager, ui, executor = runCommand) {
     let content;
     try {
       ({ stdout: content } = await executor("xclip", ["-selection", "clipboard", "-o"]));

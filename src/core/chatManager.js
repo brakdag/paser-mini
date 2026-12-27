@@ -19,6 +19,8 @@ import { UserInterruptException } from "../shared/exceptions.js";
  * configuration, and turn processing.
  */
 class ChatManager {
+  #exit = new AbortController();
+
   /**
    * Initializes a new instance of the ChatManager.
    * @param {object} params - The constructor parameters.
@@ -106,10 +108,18 @@ class ChatManager {
    */
   requestExit() {
     this.stopRequested = true;
+    this.#exit.abort(new UserInterruptException("Session closed"));
     this.sshSession.disconnect();
     this._initialization?.abort(new Error("Session startup cancelled"));
     this.turnProcessor.cancelPendingTurn();
     this.ui.close?.();
+  }
+
+  /**
+   * @returns {AbortSignal} Cancellation of everything that the session runs, once it is asked to exit.
+   */
+  get exitSignal() {
+    return this.#exit.signal;
   }
 
   /**
@@ -357,6 +367,8 @@ class ChatManager {
    */
   async processTurn(userInput) {
     if (!userInput?.trim()) return undefined;
+    // A command that was stopped to exit must not ask the model about its result.
+    this.exitSignal.throwIfAborted();
     if (this._turnInProgress) throw new Error("A turn is already active.");
     if (this._initialization || this._reconfiguring) throw new Error("Session reconfiguration is in progress.");
     const { assistant } = this;

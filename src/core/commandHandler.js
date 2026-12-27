@@ -43,7 +43,20 @@ class CommandHandler {
    * @returns {boolean} True if the command is non-blocking.
    */
   isNonBlocking(input) {
-    return input.trim().toLowerCase() === "/config";
+    return findCommand(input.trim())?.entry.immediate === true;
+  }
+
+  /**
+   * Runs a non-blocking command. Nobody waits for it, so it has to report its own failures.
+   * @param {string} input - The raw input from the user.
+   * @returns {Promise<void>} Completion.
+   */
+  async runNonBlocking(input) {
+    try {
+      await this.handle(input);
+    } catch (error) {
+      this.ui.displayError(error.message);
+    }
   }
 
   /**

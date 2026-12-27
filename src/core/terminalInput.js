@@ -80,14 +80,21 @@ export class TerminalInput {
 
     if (this.commandHandler?.interruptForExit?.(trimmed)) return;
 
-    // Intercept non-blocking commands before they enter the queue
-    if (this.commandHandler && this.commandHandler.isNonBlocking(trimmed)) {
-      await this.commandHandler.handle(trimmed);
+    // Nobody waits for a line while the agent works. Some commands do not have to interrupt it.
+    if (!this.inputResolver && this.commandHandler?.isNonBlocking(trimmed)) {
+      await this.commandHandler.runNonBlocking(trimmed);
       return;
     }
 
-    const goesFirst = this.commandHandler?.interruptTurn(trimmed);
+    this.#deliver(submitted, this.commandHandler?.interruptTurn(trimmed));
+  }
 
+  /**
+   * Hands an input to the chat, or leaves it waiting until the interrupted turn ends.
+   * @param {string} submitted - Input.
+   * @param {boolean} [goesFirst] - Whether it goes before the ones already waiting.
+   */
+  #deliver(submitted, goesFirst) {
     if (this.inputResolver) {
       const resolve = this.inputResolver;
       this.inputResolver = null;
