@@ -12,7 +12,6 @@ class AICommands {
    * @param {ChatManager} chatManager - Session manager.
    * @param {TerminalUI} ui - Terminal UI.
    * @param {string} payload - Endpoint URL; authentication comes from CUSTOM_API_KEY.
-   * @returns {Promise<boolean>} Whether the command was handled.
    */
   static async handleCustom(chatManager, ui, payload) {
     try {
@@ -41,7 +40,6 @@ class AICommands {
     } catch (error) {
       ui.displayError(error.message);
     }
-    return true;
   }
 
   /**
@@ -49,12 +47,10 @@ class AICommands {
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} message The message to inject.
-   * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handlePaim(chatManager, ui, message) {
     chatManager.assistant.injectMessage("model", message);
     ui.displayChatMessage(chatManager.model.nickname, message);
-    return true;
   }
 
   /**
@@ -87,7 +83,6 @@ class AICommands {
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} [providerArg] - Optional provider name, id, or index.
-   * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleConnect(chatManager, ui, providerArg = "") {
     const providers = chatManager.providerManager.getProviders();
@@ -98,7 +93,7 @@ class AICommands {
       selectedProvider = AICommands._resolveProvider(providers, trimmedArg);
       if (!selectedProvider) {
         ui.displayError(`Unknown provider: ${trimmedArg}`);
-        return true;
+        return;
       }
     } else {
       const providerNames = providers.map((p) => p.name);
@@ -108,7 +103,7 @@ class AICommands {
 
       if (Number.isNaN(selectedIndex) || selectedIndex < 0 || selectedIndex >= providers.length) {
         ui.displayError("Invalid provider.");
-        return true;
+        return;
       }
       selectedProvider = providers[selectedIndex];
     }
@@ -120,7 +115,6 @@ class AICommands {
     chatManager.saveConfig("provider", id);
     chatManager.saveConfig("model_name", defaultModel);
     ui.displayInfo(`Connected to ${id}`);
-    return true;
   }
 }
 

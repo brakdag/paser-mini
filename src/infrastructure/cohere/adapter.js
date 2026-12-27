@@ -10,7 +10,7 @@ import RetryHandler from "../../utils/retryHandler.js";
 import { normalizeRole, normalizeContent } from "../historyNormalizer.js";
 import { cohereTokens } from "../tokenUsage.js";
 
-/** @import {ProviderUi, Settings} from "../../shared/contracts.js" */
+/** @import {AdapterOptions} from "../../shared/contracts.js" */
 
 const BASE_URL = "https://api.cohere.com/v2";
 const WIRE_MARKER = "@@call:";
@@ -22,11 +22,7 @@ const SCHWA = String.fromCharCode(399); // Uso el codigo Unicode para evitar que
  */
 class CohereAdapter extends BaseAdapter {
   /**
-   * @param {object} params - The constructor parameters.
-   * @param {ProviderUi} params.ui - The UI interface.
-   * @param {Settings} params.configManager - The configuration manager.
-   * @param {string} [params.userNickname] - The user's nickname.
-   * @param {string} [params.agentNickname] - The agent's nickname.
+   * @param {AdapterOptions} params - What it receives from the session.
    */
   constructor({ ui, configManager, userNickname = "user", agentNickname = "assistant" }) {
     super({ ui, configManager, userNickname, agentNickname });

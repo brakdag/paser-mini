@@ -4,7 +4,7 @@ import { contextSettings } from "../contextBudget.js";
 import { environmentVariable } from "../../shared/environment.js";
 import { thinkingLevel } from "../../shared/thinkingLevels.js";
 
-/** @import {ProviderUi, Settings} from "../../shared/contracts.js" */
+/** @import {AdapterOptions, Settings} from "../../shared/contracts.js" */
 
 const CODING_URL = "https://api.z.ai/api/coding/paas/v4";
 const STANDARD_URL = "https://api.z.ai/api/paas/v4";
@@ -40,11 +40,7 @@ export default class ZaiAdapter extends OpenAICompatibleAdapter {
   supportsStreaming = false;
 
   /**
-   * @param {object} session - Session dependencies; see OpenAICompatibleAdapter.
-   * @param {ProviderUi} session.ui - The UI interface.
-   * @param {Settings} session.configManager - The configuration manager.
-   * @param {string} [session.userNickname] - The user's nickname.
-   * @param {string} [session.agentNickname] - The agent's nickname.
+   * @param {AdapterOptions} session - What it receives from the session.
    */
   constructor(session) {
     super(session, {

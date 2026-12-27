@@ -1,18 +1,14 @@
 import DEFAULT_MODELS, { BUNDLED_MODELS } from "../providerDefaults.js";
 import OpenAICompatibleAdapter from "../openAICompatibleAdapter.js";
 
-/** @import {ProviderUi, Settings} from "../../shared/contracts.js" */
+/** @import {AdapterOptions} from "../../shared/contracts.js" */
 
 /** Adapter for the HuggingFace chat-completions API. */
 export default class HuggingFaceAdapter extends OpenAICompatibleAdapter {
   asksForUsage = true;
 
   /**
-   * @param {object} session - Session dependencies; see OpenAICompatibleAdapter.
-   * @param {ProviderUi} session.ui - The UI interface.
-   * @param {Settings} session.configManager - The configuration manager.
-   * @param {string} [session.userNickname] - The user's nickname.
-   * @param {string} [session.agentNickname] - The agent's nickname.
+   * @param {AdapterOptions} session - What it receives from the session.
    */
   constructor(session) {
     super(session, {

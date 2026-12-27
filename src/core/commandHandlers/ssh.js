@@ -13,7 +13,6 @@ class SshCommands {
    * @param {ChatManager} chatManager - Chat owning the SSH session.
    * @param {TerminalUI} ui - Interactive user interface.
    * @param {string} payload - SSH subcommand and its literal arguments.
-   * @returns {Promise<boolean>} Whether handled.
    */
   static async handleSsh(chatManager, ui, payload) {
     const [, action = "status", argument = ""] = /^(\S+)?(?:\s+([\s\S]*))?$/.exec(payload) || [];
@@ -31,7 +30,6 @@ class SshCommands {
     } else {
       ui.displayError("Usage: /ssh connect [user@]host | /ssh run <command> | /ssh status | /ssh disconnect");
     }
-    return true;
   }
 
   /**

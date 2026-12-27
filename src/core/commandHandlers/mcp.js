@@ -27,7 +27,6 @@ class McpCommands {
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} payload The arguments (e.g., '-1', 'on 1', 'off 2').
-   * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleMcp(chatManager, ui, payload) {
     const configPath = path.join(process.cwd(), CONFIG_FILE);
@@ -39,7 +38,7 @@ class McpCommands {
       // A project without servers usually has no file.
       if (e.code !== "ENOENT") {
         ui.displayError(`Could not read mcp.json: ${e.message}`);
-        return true;
+        return;
       }
     }
 
@@ -54,7 +53,6 @@ class McpCommands {
     } else {
       McpCommands.list(state);
     }
-    return true;
   }
 
   /**

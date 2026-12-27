@@ -99,9 +99,7 @@ class McpManager {
         }),
       );
       // Stable configuration order also makes collision diagnostics deterministic.
-      const entries = Object.entries(servers);
-      for (let index = 0; index < entries.length; index += 1) {
-        const [name, config] = entries[index];
+      for (const [name, config] of Object.entries(servers)) {
         if (config && config.enabled !== false) await this._connectServer(name, config);
       }
     });

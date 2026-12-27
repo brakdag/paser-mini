@@ -66,8 +66,8 @@ class GitHubModeOrchestrator {
     this.botLogin = (await this.githubApi.getAuthenticatedUser()).login;
     const issues = await this.githubApi.listIssues(this.repo);
     const failures = [];
-    for (let index = 0; index < issues.length && !this.stopped; index += 1) {
-      const issue = issues[index];
+    for (const issue of issues) {
+      if (this.stopped) break;
       if (
         !issue.pull_request &&
         issue.state !== "closed" &&

@@ -25,8 +25,7 @@ class RepetitionDetector {
     // Simple tokenization based on words
     const tokens = text.match(/\w+/g) || [];
 
-    for (let i = 0; i < tokens.length; i += 1) {
-      const token = tokens[i];
+    for (const token of tokens) {
       this.buffer.push(token);
       if (this.buffer.length > this.maxBufferSize) {
         this.buffer.shift();

@@ -30,9 +30,9 @@ export default class NotificationTools {
    */
   async notifyUser(message) {
     let lastError;
-    for (let i = 0; i < PLAYERS.length; i += 1) {
+    for (const player of PLAYERS) {
       try {
-        await this.#execute(PLAYERS[i], [SOUND_PATH], { timeout: PLAY_TIMEOUT_MS });
+        await this.#execute(player, [SOUND_PATH], { timeout: PLAY_TIMEOUT_MS });
         logger.info(`[NOTIFICATION]: ${message}`);
         return;
       } catch (error) {

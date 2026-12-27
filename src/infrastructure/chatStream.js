@@ -77,7 +77,6 @@ export default async function readChatStream(stream, options = {}) {
     }
   };
   try {
-    // eslint-disable-next-line no-restricted-syntax -- Decode streamed chunks with backpressure and automatic iterator cleanup.
     for await (const chunk of stream) {
       signal?.throwIfAborted();
       pending += typeof chunk === "string" ? chunk : decoder.decode(chunk, { stream: true });

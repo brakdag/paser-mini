@@ -10,7 +10,7 @@ import { contextSettings, estimateContextTokens, planContext } from "./contextBu
 import TokenUsage from "./tokenUsage.js";
 import { MissingCredentialError } from "../shared/exceptions.js";
 
-/** @import {Identity, ModelIdentity, ProviderUi, Settings} from "../shared/contracts.js" */
+/** @import {AdapterOptions, Identity, ModelIdentity} from "../shared/contracts.js" */
 
 const PROBE_TIMEOUT_MS = 15000;
 /** Requests per minute until the user sets a limit. It fits in most free plans. */
@@ -54,11 +54,7 @@ export default class BaseAdapter {
   usage = new TokenUsage();
 
   /**
-   * @param {object} config - Configuration object for the adapter.
-   * @param {ProviderUi} config.ui - The UI interface.
-   * @param {Settings} config.configManager - The configuration manager.
-   * @param {string} [config.userNickname] - Initial user nickname.
-   * @param {string} [config.agentNickname] - Initial assistant nickname.
+   * @param {AdapterOptions} config - What it receives from the session.
    * @throws {Error} If instantiated directly.
    */
   constructor({ ui, configManager, userNickname = "user", agentNickname = "assistant" }) {

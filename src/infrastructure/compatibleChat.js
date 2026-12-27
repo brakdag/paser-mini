@@ -32,7 +32,6 @@ export async function readErrorBody(error, signal) {
   let size = 0;
   let data = null;
   try {
-    // eslint-disable-next-line no-restricted-syntax -- Bounded read with automatic stream cleanup.
     for await (const chunk of stream) {
       chunks.push(Buffer.from(chunk));
       size += chunk.length;

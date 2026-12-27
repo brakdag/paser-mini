@@ -22,7 +22,6 @@ class ConfigCommands {
    * Displays the current system configuration, including provider, model, and resource limits.
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
-   * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleConfig(chatManager, ui) {
     const tokenUsage = chatManager.getTokenCount();
@@ -43,14 +42,12 @@ class ConfigCommands {
     ];
 
     ui.displayInfoPanel("Current Configuration", configData);
-    return true;
   }
 
   /**
    * Displays the tokens that the provider counted.
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
-   * @returns {boolean} The command was handled.
    */
   static handleUsage(chatManager, ui) {
     const { turn, session } = chatManager.usage;
@@ -58,7 +55,6 @@ class ConfigCommands {
       ["Last turn", describeTokens(turn)],
       ["Session", describeTokens(session)],
     ]);
-    return true;
   }
 }
 

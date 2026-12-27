@@ -13,13 +13,11 @@ class SessionCommands {
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} newMessage The new message to send after rewriting.
-   * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleRewrite(chatManager, ui, newMessage) {
     if (await chatManager.rewriteLastTurn(newMessage)) {
       ui.displayInfo("Last turn rewritten.");
     }
-    return true;
   }
 
   /**
@@ -27,13 +25,12 @@ class SessionCommands {
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} filename The filename to save the payload to.
-   * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleSavePayload(chatManager, ui, filename) {
     const { lastPayload } = chatManager.assistant;
     if (!lastPayload) {
       ui.displayError("No request payload available to save.");
-      return true;
+      return;
     }
     try {
       await fs.writeFile(filename, JSON.stringify(lastPayload, null, 4), "utf8");
@@ -41,20 +38,17 @@ class SessionCommands {
     } catch (e) {
       ui.displayError(`Error saving payload: ${e.message}`);
     }
-    return true;
   }
 
   /**
    * Injects a predefined context-recovery prompt into the chat.
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
-   * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleInjectContext(chatManager, ui) {
     const contextPrompt = "Read the last messages from the log ./.paser-mini/log/session.log to get into context.";
     ui.displayChatMessage(chatManager.user.nickname, contextPrompt);
     await chatManager.processTurn(contextPrompt);
-    return true;
   }
 }
 

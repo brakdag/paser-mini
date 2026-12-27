@@ -8,7 +8,7 @@ import logger from "../shared/logger.js";
 import IRCFormatter from "../utils/ircFormatter.js";
 import RetryHandler from "../utils/retryHandler.js";
 
-/** @import {ProviderUi, Settings} from "../shared/contracts.js" */
+/** @import {AdapterOptions} from "../shared/contracts.js" */
 
 const DEFAULT_TEMPERATURE = 0.7;
 const REQUEST_TIMEOUT_MS = 10 * 60 * 1000;
@@ -27,11 +27,7 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
   asksForUsage = false;
 
   /**
-   * @param {object} session - Session dependencies accepted by BaseAdapter.
-   * @param {ProviderUi} session.ui - The UI interface.
-   * @param {Settings} session.configManager - The configuration manager.
-   * @param {string} [session.userNickname] - The user's nickname.
-   * @param {string} [session.agentNickname] - The agent's nickname.
+   * @param {AdapterOptions} session - What it receives from the session.
    * @param {object} provider - Connection declared by the subclass.
    * @param {string} provider.label - Provider name shown in messages.
    * @param {string} provider.baseURL - API root.
