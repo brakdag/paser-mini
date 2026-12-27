@@ -20,7 +20,7 @@ disabled in this mode, so failed or incomplete turns publish no reply. Tool side
 effects already performed are retained. Terminal control sequences are disarmed in stderr, and in
 stdout only when it is a terminal: a redirected reply is not modified. The mode exits with 0 after completion;
 startup failures, [turn limits](runtime.md#unlimited-turns-and-interruption), an output pipe closing early, and interruptions
-exit nonzero. SIGINT and SIGTERM request cleanup and return 130.
+exit nonzero. SIGINT, SIGTERM and SIGHUP request cleanup and return 130.
 
 The input document and final reply are buffered in memory. This mode does not
 stream arbitrarily large input documents. Normal interactive input remains line

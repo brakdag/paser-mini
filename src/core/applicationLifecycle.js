@@ -1,5 +1,8 @@
 import describeError from "../utils/describeError.js";
 
+/** What asks the application to end: Ctrl+C, the system, and a terminal or an SSH connection that closes. */
+const TERMINATION_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"];
+
 /** Owns application cleanup, including a final log flush, under one deadline. */
 export default class ApplicationLifecycle {
   /**
@@ -115,8 +118,7 @@ export async function runProcess(work, lifecycle) {
    */
   const ignoreClosedStderr = () => {};
   process.stderr.on("error", ignoreClosedStderr);
-  process.on("SIGINT", signal);
-  process.on("SIGTERM", signal);
+  TERMINATION_SIGNALS.forEach((name) => process.on(name, signal));
   process.on("uncaughtException", fatal);
   process.on("unhandledRejection", fatal);
   try {
@@ -134,8 +136,7 @@ export async function runProcess(work, lifecycle) {
         console.error("Paser Mini shutdown error:", failures.map((one) => describeError(one)).join("\n"));
     }
     process.stderr.off("error", ignoreClosedStderr);
-    process.off("SIGINT", signal);
-    process.off("SIGTERM", signal);
+    TERMINATION_SIGNALS.forEach((name) => process.off(name, signal));
     process.off("uncaughtException", fatal);
     process.off("unhandledRejection", fatal);
   }

@@ -76,6 +76,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - A message sent while the model answers cancels that request at once. It used to wait for the complete response, which was never shown.
 - `/exit` and a new message stop the command in progress, with every process that it started. `/exit` used to wait for it up to a minute.
 - A command that exceeds 60 seconds no longer leaves processes running.
+- Closing the terminal, or losing an SSH connection, ends Paser Mini in order, like `/exit`. The results that were saved for the model used to stay in the project, and an issue in `--github-mode` kept its label, so nobody took it again.
 - Results are not repeated to the model. The output of a failed command was sent two or three times, and the result of `run` and of many MCP tools, twice.
 - `issues` sends what matters of each issue, a quarter of the text. Each one used to arrive after a notice that said that it could not be shown.
 - `run` no longer fails when the result is a `BigInt`.
