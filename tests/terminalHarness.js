@@ -51,10 +51,13 @@ export function screenOf(output, columns = 80, height = 24) {
     x += 1;
   };
   // eslint-disable-next-line no-control-regex -- Terminal sequences are the subject under test.
-  const pieces = output.matchAll(/\x1b\[\??([\d;]*)([A-Za-z])|\x1b\][^\x07]*\x07|[\s\S]/gu);
+  const pieces = output.matchAll(/\x1b\[\??([\d;]*)([A-Za-z])|\x1b\][^\x07]*\x07|\x1bc|[\s\S]/gu);
   Array.from(pieces).forEach(([text, number, name]) => {
     if (name) run(name, Number(number));
-    else if (text === "\r") x = 0;
+    else if (text === "\x1bc") {
+      rows.splice(0, rows.length, []);
+      [top, y, x] = [0, 0, 0];
+    } else if (text === "\r") x = 0;
     else if (text === "\n") newRow();
     else if (!text.startsWith("\x1b")) write(text);
   });

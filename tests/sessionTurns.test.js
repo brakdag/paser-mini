@@ -335,7 +335,7 @@ const interruptible = [
   ["question", /question/, ["Waiting for the model", "Stopping", "", ""]],
   ["/ping question", /question/, ["Waiting for the model", "Stopping", "", ""]],
   ["/models", /^$/, ["Asking for the list of models", "Stopping", ""]],
-  ["/mchk", /^$/, ["Stopping", ""]],
+  ["/mchk", /^$/, ["Asking for the list of models", "", "Stopping", ""]],
   ['/tool read("file")', /User invoked \/tool.*Interrupted by the user\./s, ["Stopping", ""]],
 ];
 interruptible.forEach(([input, kept, notices]) => {

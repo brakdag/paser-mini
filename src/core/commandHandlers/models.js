@@ -17,6 +17,19 @@ function unavailableByProvider(configManager) {
 }
 
 /**
+ * Asks the provider for its models, and says so because it can take several seconds.
+ * @param {ChatManager} chatManager - Session manager.
+ * @param {TerminalUI} ui - Terminal UI.
+ * @returns {Promise<string[]>} Model identifiers.
+ */
+async function availableModels(chatManager, ui) {
+  ui.showActivity("Asking for the list of models");
+  const models = await chatManager.assistant.getAvailableModels();
+  ui.showActivity("");
+  return models;
+}
+
+/**
  * Explains why the model did not change, unless the user stopped the command.
  * @param {TerminalUI} ui - Terminal UI.
  * @param {Error} error - Failure.
@@ -68,8 +81,7 @@ class ModelCommands {
       let modelName = arg;
 
       if (arg === undefined || isIndex || chatManager.assistant.providerId !== "GEMINI") {
-        ui.showActivity("Asking for the list of models");
-        const allModels = await chatManager.assistant.getAvailableModels();
+        const allModels = await availableModels(chatManager, ui);
         const unavailable = unavailableByProvider(chatManager.configManager)[chatManager.assistant.providerId] || [];
         const models = allModels.filter((m) => !unavailable.includes(m));
 
@@ -108,7 +120,7 @@ class ModelCommands {
    */
   static async handleModelsCheck(chatManager, ui) {
     const { providerId } = chatManager.assistant;
-    const models = await chatManager.assistant.getAvailableModels();
+    const models = await availableModels(chatManager, ui);
     if (models.length === 0) {
       ui.displayError("No models found to check.");
       return;
