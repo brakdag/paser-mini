@@ -503,10 +503,12 @@ test("/mcp shows a server without approval, and /mcp on approves and connects it
     mcpManager.trust = null;
   });
   t.mock.method(process, "cwd", () => h.root);
-  const connect = t.mock.method(mcpManager, "connectServer", async () => {});
-  t.mock.method(promptManager, "rebuildPrompt", async () => ({}));
-  // The connection is simulated, so the command finds the server connected.
-  t.mock.method(mcpManager.clients, "has", () => true);
+  // Rebuilding the prompt connects the servers that are approved by then.
+  const approved = [];
+  t.mock.method(promptManager, "rebuildPrompt", async () => {
+    approved.push(trust.allowsServer("db", { command: "server" }));
+    return {};
+  });
   const messages = [];
   const ui = {
     ...silentUI(),
@@ -515,10 +517,9 @@ test("/mcp shows a server without approval, and /mcp on approves and connects it
     },
   };
   await McpCommands.handleMcp(manager(config), ui, "");
-  assert.deepEqual(messages, ["[1] [NOT APPROVED] db (server )"]);
+  assert.deepEqual(messages, ["[1] [NOT APPROVED] db (server)"]);
   await McpCommands.handleMcp(manager(config), ui, "on 1");
-  assert.equal(connect.mock.callCount(), 1);
-  assert.equal(trust.allowsServer("db", { command: "server" }), true);
+  assert.deepEqual(approved, [true]);
   assert.deepEqual((await h.open(false)).questions, []);
   // Turning it off and on again is the same server.
   assert.equal(trust.allowsServer("db", { command: "server", enabled: true }), true);
@@ -539,7 +540,8 @@ test("a server without approval is never started, neither at startup nor on relo
   await servers.initialize();
   await servers.connectServer("db", { command: "server" });
   assert.equal(transports, 0);
-  assert.match(servers.errors.get("db"), /not approved/);
+  // The user has just decided it, so it is not a failure.
+  assert.equal(servers.errors.size, 0);
 });
 
 test("the prompt only includes an approved role, and a reload reviews the project first", async (t) => {

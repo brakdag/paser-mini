@@ -99,24 +99,34 @@ class McpCommands {
     ui.displayInfo("--- MCP Servers ---");
     serverNames.forEach((name, i) => {
       const server = config.mcpServers[name];
-      let status = mcpManager.isApproved(name, server) ? "[ON]" : "[NOT APPROVED]";
-      if (server.enabled === false) status = "[OFF]";
-      const connectionInfo = server.type === "http" ? server.url : `${server.command} ${(server.args || []).join(" ")}`;
-      ui.displayMessage(`[${i + 1}] ${status} ${name} (${connectionInfo})`);
+      const connectionInfo = server.type === "http" ? server.url : [server.command, ...(server.args || [])].join(" ");
+      const [status, reason] = McpCommands.stateOf(name, server);
+      ui.displayMessage(`[${i + 1}] [${status}] ${name} (${connectionInfo})${reason ? `: ${reason}` : ""}`);
     });
     ui.displayInfo("-------------------");
   }
 
   /**
-   * Checks whether a server already has the requested state. An enabled server without approval does not.
+   * @param {string} name The server name.
+   * @param {ServerConfig} config The server configuration.
+   * @returns {[string, string?]} Its state in this session, and the reason if it should be connected and is not.
+   */
+  static stateOf(name, config) {
+    if (config.enabled === false) return ["OFF"];
+    if (!mcpManager.isApproved(name, config)) return ["NOT APPROVED"];
+    if (mcpManager.clients.has(name)) return ["ON"];
+    return ["NOT CONNECTED", mcpManager.errors.get(name) ?? "/reload connects it"];
+  }
+
+  /**
+   * Checks whether a server already has the requested state. An enabled server that is not connected does not.
    * @param {string} name The server name.
    * @param {ServerConfig} config The server configuration.
    * @param {boolean} desiredState True to enable, false to disable.
    * @returns {boolean} Whether there is nothing to change.
    */
   static isSettled(name, config, desiredState) {
-    const isEnabled = config.enabled !== false;
-    return isEnabled === desiredState && (!desiredState || mcpManager.isApproved(name, config));
+    return McpCommands.stateOf(name, config)[0] === (desiredState ? "ON" : "OFF");
   }
 
   /**
@@ -148,21 +158,12 @@ class McpCommands {
     targetConfig.enabled = desiredState;
     try {
       await McpCommands.writeConfig(state);
-      if (desiredState) {
-        mcpManager.trust?.approveServer(targetServer, targetConfig);
-        await mcpManager.connectServer(targetServer, targetConfig);
-      } else {
-        await mcpManager.disconnectServer(targetServer);
-      }
+      if (desiredState) mcpManager.trust?.approveServer(targetServer, targetConfig);
+      else await mcpManager.disconnectServer(targetServer);
+      // It also connects the server, and tells the user if it cannot.
       await reloadPrompt(chatManager);
-
-      if (desiredState && !mcpManager.clients.has(targetServer)) {
-        ui.displayError(
-          `MCP server '${targetServer}' is enabled but not connected: ${mcpManager.errors.get(targetServer) || "unknown error"}`,
-        );
-      } else {
-        ui.displayInfo(`MCP server '${targetServer}' is now ${desiredState ? "ENABLED" : "DISABLED"}.`);
-      }
+      if (mcpManager.errors.has(targetServer)) return;
+      ui.displayInfo(`MCP server '${targetServer}' is now ${desiredState ? "ENABLED" : "DISABLED"}.`);
     } catch (e) {
       ui.displayError(`Failed to toggle MCP server: ${e.message}`);
     }

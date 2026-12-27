@@ -16,6 +16,13 @@ import ApplicationLifecycle, { runProcess } from "./core/applicationLifecycle.js
 /** @import {SessionPrompt} from "./core/systemPromptManager.js" */
 
 /**
+ * @param {CliOptions} options - Command-line options.
+ * @returns {boolean} Whether a person can answer in the terminal.
+ */
+const isInteractive = (options) =>
+  !options.pipeline && !options.githubMode && Boolean(process.stdin.isTTY) && Boolean(process.stdout.isTTY);
+
+/**
  * Lets the user decide what the files of the project may activate, before using any of them.
  * @param {CliOptions} options - Command-line options.
  * @param {ConfigManager} configManager - Configuration.
@@ -23,8 +30,6 @@ import ApplicationLifecycle, { runProcess } from "./core/applicationLifecycle.js
  * @returns {Promise<ProjectTrust>} The decision, already applied.
  */
 async function reviewProject(options, configManager, ui) {
-  const interactive =
-    !options.pipeline && !options.githubMode && Boolean(process.stdin.isTTY) && Boolean(process.stdout.isTTY);
   /**
    * @param {string} message - Question for the user.
    * @returns {Promise<boolean>} Whether the user accepted.
@@ -38,7 +43,7 @@ async function reviewProject(options, configManager, ui) {
    * @returns {void}
    */
   const notify = (message) => (options.githubMode ? console.error(message) : ui.displayInfo(message));
-  const trust = new ProjectTrust({ configManager, options, confirm: interactive ? confirm : null, notify });
+  const trust = new ProjectTrust({ configManager, options, confirm: isInteractive(options) ? confirm : null, notify });
   await trust.review();
   return trust;
 }
@@ -139,10 +144,13 @@ async function main(lifecycle) {
   const trust = await reviewProject(options, configManager, ui);
   if (lifecycle.closing) return;
   mcpManager.trust = trust;
+  mcpManager.ui = options.githubMode ? { displayError: (message) => console.error(message) } : ui;
   promptManager.trust = trust;
   // The log is inside the project, so it is not opened before the decision.
   logger.start();
   if (!trust.restricted) configManager.migrateGlobalKeys();
+  // What is typed while the servers connect waits for the conversation.
+  if (isInteractive(options)) ui.initInput();
   const prompt = await promptManager.buildPrompt(options);
   if (lifecycle.closing) return;
   if (options.githubMode) await runGitHubMode(lifecycle, { options, configManager, prompt });

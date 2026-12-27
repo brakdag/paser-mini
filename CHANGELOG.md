@@ -86,6 +86,8 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - What the model writes between its calls, or after them, is shown.
 - `/connect` with something that is not a provider, such as `/connect .`, no longer connects to the first one that has something in common.
 - `/mcp` in a project without servers says so, instead of showing an error.
+- The terminal says which MCP server it is connecting, and why one cannot be used. With one that did not answer, Paser Mini showed nothing for a minute when it started, and a missing server was only noticed in the log.
+- `/mcp` shows the servers that are not connected as `[NOT CONNECTED]`, with the reason, instead of `[ON]`, and `/mcp on <n>` tries again with them.
 - `/models` waits up to 15 seconds for a catalog. With some providers it could wait ten minutes, or forever.
 - `url` no longer takes up to 890 MB of memory with a page of 5 MB. Beyond 1 MB, it removes what the page does not show and reads its beginning.
 - Downloads, MCP tools and the code of `run` also stop when you interrupt the agent.

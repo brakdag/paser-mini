@@ -81,6 +81,12 @@ attempts close the client and can be retried on the next prompt rebuild. There i
 no background reconnection loop. An unexpected connection close immediately
 retires its executable tools; the prompt catalog refreshes on its next rebuild.
 
+Servers connect one after another, and each one has 60 seconds to answer. The terminal says which one it is
+connecting. If one cannot be used, it says why, and the session goes on without it. `/mcp` shows it as
+`[NOT CONNECTED]`, and `/reload` or `/mcp on <n>` try again. During these two commands, `Ctrl+C` goes on without
+the servers that have not answered; when Paser Mini starts, it exits. What you type while it starts waits for the
+conversation.
+
 Names exposed to the model use `mcp_<server>_<tool>`, replacing characters outside
 `A-Z`, `a-z`, `0-9` and `_` with `_`. The original remote tool name is used for
 requests. Colliding normalized server names, duplicate tool names and collisions

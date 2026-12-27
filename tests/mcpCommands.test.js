@@ -6,7 +6,6 @@ import path from "node:path";
 import CommandHandler from "../src/core/commandHandler.js";
 import mcpManager from "../src/infrastructure/mcpManager.js";
 import promptManager from "../src/core/systemPromptManager.js";
-import McpCommands from "../src/core/commandHandlers/mcp.js";
 import stub from "./stub.js";
 
 /**
@@ -30,17 +29,16 @@ async function projectWithConfig(t, config) {
 /**
  * Mocks the MCP manager and the prompt so no real server is touched.
  * @param {object} t - The test context used for mocks.
- * @returns {{connect: object, disconnect: object, rebuild: object}} The recorded mocks.
+ * @returns {{disconnect: object, rebuild: object}} The recorded mocks.
  */
 function mockRuntime(t) {
-  const connect = t.mock.method(mcpManager, "connectServer", async () => {});
   const disconnect = t.mock.method(mcpManager, "disconnectServer", async () => {});
   const rebuild = t.mock.method(promptManager, "rebuildPrompt", async () => ({
     systemInstruction: "",
     filteredTools: {},
     pureMode: false,
   }));
-  return { connect, disconnect, rebuild };
+  return { disconnect, rebuild };
 }
 
 /**
@@ -84,14 +82,32 @@ const sampleConfig = {
   },
 };
 
-test("/mcp lists configured servers with status and connection details", async (t) => {
-  await projectWithConfig(t, sampleConfig);
+/**
+ * Makes some servers look connected.
+ * @param {object} t - The test context used for cleanup.
+ * @param {...string} names - Servers.
+ */
+function connected(t, ...names) {
+  names.forEach((name) => mcpManager.clients.set(name, stub({})));
+  t.after(() => names.forEach((name) => mcpManager.clients.delete(name)));
+}
+
+test("/mcp lists the configured servers with their real state and connection details", async (t) => {
+  const { alpha, beta } = sampleConfig.mcpServers;
+  await projectWithConfig(t, {
+    mcpServers: { alpha, beta, broken: { command: "missing" }, added: { command: "new" } },
+  });
+  connected(t, "alpha");
+  mcpManager.errors.set("broken", "spawn missing ENOENT");
+  t.after(() => mcpManager.errors.delete("broken"));
   const h = harness(t);
   assert.equal(await runCommand(h, "/mcp "), true);
   assert.deepEqual(h.infos, ["--- MCP Servers ---", "-------------------"]);
   assert.deepEqual(h.messages, [
     "[1] [ON] alpha (node server.js --fast)",
     "[2] [OFF] beta (http://localhost:9000/mcp)",
+    "[3] [NOT CONNECTED] broken (missing): spawn missing ENOENT",
+    "[4] [NOT CONNECTED] added (new): /reload connects it",
   ]);
 });
 
@@ -130,7 +146,7 @@ test("/mcp on without an index shows usage and changes nothing", async (t) => {
   const h = harness(t);
   assert.equal(await runCommand(h, "/mcp on"), true);
   assert.deepEqual(h.errors, ["Usage: /mcp <on|off> <index>"]);
-  assert.equal(runtime.connect.mock.callCount(), 0);
+  assert.equal(runtime.rebuild.mock.callCount(), 0);
 });
 
 test("/mcp rejects out-of-range and non-numeric indexes", async (t) => {
@@ -148,16 +164,16 @@ test("/mcp rejects out-of-range and non-numeric indexes", async (t) => {
     assert.deepEqual(errors, ["Invalid index. Use /mcp to list available servers."], payloads[i]);
   });
   assert.equal(runtime.disconnect.mock.callCount(), 0);
-  assert.equal(runtime.connect.mock.callCount(), 0);
+  assert.equal(runtime.rebuild.mock.callCount(), 0);
 });
 
 test("/mcp on reports an already enabled server and does not rewrite the config", async (t) => {
   const configPath = await projectWithConfig(t, sampleConfig);
+  connected(t, "alpha");
   const runtime = mockRuntime(t);
   const h = harness(t);
   assert.equal(await runCommand(h, "/mcp on 1"), true);
   assert.deepEqual(h.infos, ["MCP server 'alpha' is already ENABLED."]);
-  assert.equal(runtime.connect.mock.callCount(), 0);
   assert.equal(runtime.rebuild.mock.callCount(), 0);
   assert.deepEqual(JSON.parse(await fsp.readFile(configPath, "utf8")), sampleConfig);
 });
@@ -170,7 +186,6 @@ test("/mcp off disables the server, persists it, disconnects and reloads the pro
   const saved = JSON.parse(await fsp.readFile(configPath, "utf8"));
   assert.equal(saved.mcpServers.alpha.enabled, false);
   assert.deepEqual(runtime.disconnect.mock.calls[0].arguments, ["alpha"]);
-  assert.equal(runtime.connect.mock.callCount(), 0);
   assert.equal(runtime.rebuild.mock.callCount(), 1);
   assert.equal(h.chat.updateSystemContext.mock.callCount(), 1);
   assert.deepEqual(h.infos, ["MCP server 'alpha' is now DISABLED."]);
@@ -209,6 +224,7 @@ test("/mcp reports write failures with the prefix of the failing action", async 
 
 test("/mcp with an unknown action falls through to the server list", async (t) => {
   await projectWithConfig(t, sampleConfig);
+  connected(t, "alpha");
   const runtime = mockRuntime(t);
   const h = harness(t);
   assert.equal(await runCommand(h, "/mcp bogus 1"), true);
@@ -220,50 +236,24 @@ test("/mcp with an unknown action falls through to the server list", async (t) =
   assert.equal(runtime.disconnect.mock.callCount(), 0);
 });
 
-[true, false].forEach((connected) => {
-  test(`/mcp on reports the real connection state: ${connected}`, async (t) => {
-    t.mock.method(fsp, "readFile", async () =>
-      JSON.stringify({ mcpServers: { demo: { command: "fake", enabled: false } } }),
-    );
-    t.mock.method(fsp, "writeFile", async () => {});
-    t.mock.method(mcpManager, "connectServer", async () => {
-      if (connected) mcpManager.clients.set("demo", stub({}));
-      else mcpManager.errors.set("demo", "spawn fake ENOENT");
-    });
-    t.mock.method(promptManager, "rebuildPrompt", async () => ({
-      systemInstruction: "",
-      filteredTools: {},
-      pureMode: false,
-    }));
+[true, false].forEach((works) => {
+  test(`/mcp on tries again with a server that is not connected: ${works}`, async (t) => {
+    await projectWithConfig(t, sampleConfig);
+    const runtime = mockRuntime(t);
     t.after(() => {
-      mcpManager.clients.delete("demo");
-      mcpManager.errors.delete("demo");
+      mcpManager.clients.delete("alpha");
+      mcpManager.errors.delete("alpha");
     });
-    const infos = [];
-    const errors = [];
-    const ui = {
-      displayInfo(text) {
-        infos.push(text);
-      },
-      displayError(text) {
-        errors.push(text);
-      },
-    };
-    await McpCommands.handleMcp(
-      stub({
-        async updateSystemContext() {
-          return undefined;
-        },
-      }),
-      stub(ui),
-      "on 1",
-    );
-    if (connected) {
-      assert.deepEqual(errors, []);
-      assert.match(infos.at(-1), /now ENABLED/);
-    } else {
-      assert.match(errors[0], /enabled but not connected: spawn fake ENOENT/);
-      assert.ok(!infos.some((text) => text.includes("now ENABLED")));
-    }
+    // Rebuilding the prompt connects the servers, and explains the failures.
+    runtime.rebuild.mock.mockImplementation(async () => {
+      if (works) mcpManager.clients.set("alpha", stub({}));
+      else mcpManager.errors.set("alpha", "spawn fake ENOENT");
+      return { systemInstruction: "", filteredTools: {}, pureMode: false };
+    });
+    const h = harness(t);
+    assert.equal(await runCommand(h, "/mcp on 1"), true);
+    assert.equal(runtime.rebuild.mock.callCount(), 1);
+    assert.deepEqual(h.infos, works ? ["MCP server 'alpha' is now ENABLED."] : []);
+    assert.deepEqual(h.errors, []);
   });
 });
