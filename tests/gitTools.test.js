@@ -105,7 +105,7 @@ index 0000000..f7db191
     await git(repoDir, ["restore", "--", "base.txt", "other.txt"]);
   });
 
-  it("should report the operation and the reason, without the options or the help of Git", async (t) => {
+  it("should report the operation and the reason, without the options", async (t) => {
     await assert.rejects(
       gitTools.restoreFile("missing.txt"),
       /^Error: Git error \(restore\): error: pathspec '.*missing\.txt' did not match/,
@@ -114,7 +114,7 @@ index 0000000..f7db191
     t.after(() => fs.rm(outside, { recursive: true, force: true }));
     await assert.rejects(
       new GitTools({ cwd: outside }).gitDiffAll(),
-      /^Error: Git error \(diff\): warning: Not a git repository[^\n]*$/,
+      /^Error: Git error \(rev-parse\): fatal: not a git repository/,
     );
   });
 

@@ -97,7 +97,7 @@ export function secretFiles(root, prefix = "") {
  * @param {string} target - Absolute path to test.
  * @returns {boolean} True when target is base or inside it.
  */
-function isInside(base, target) {
+export function isInside(base, target) {
   const relative = path.relative(base, target);
   if (relative === "") return true;
   return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
