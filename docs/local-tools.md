@@ -63,6 +63,27 @@ must be at least 2048/1024 and depth cannot exceed 128. Public tool arguments ar
 unchanged. Persistence supports one writer process per project; configuration
 writers sharing a global file must also be coordinated by the caller.
 
+## Search
+
+`grep(query, path)` searches text and ignores case. The query is read as follows:
+
+| Query | What it finds |
+| --- | --- |
+| `items[0]`, `main()`, `C++` | That text. The special characters mean nothing |
+| `one\|two` | Either of them, because models write it out of habit. With spaces around the bar, as in `string \| null`, it is plain text |
+| `\d+`, `^import`, `import .*from` | A regular expression, recognized by an escape, `.*`, `.+`, or `^` and `$` at the ends |
+
+If one reading finds nothing, the other is tried. A regular expression runs in a worker and stops after
+10 seconds. The answer has up to 10 lines, and says how many matches there are and in which other files.
+Files that are not UTF-8 are read as Windows-1252; binary files and those over 20 MB are not searched.
+
+`glob(pattern)` follows the usual rules, such as `src/**/*.{js,ts}`, ignores case and includes hidden
+files. Without a slash, as in `*.md`, the pattern is a name and matches in any folder.
+
+Both follow the `.gitignore` files of the project and leave out `.git`, `.paser-mini` and `node_modules`.
+An empty answer says what was left out. A path given on purpose, such as `grep("text", "dist")` or
+`glob("dist/*.js")`, is always searched. Links are not followed.
+
 ## Text encoding
 
 `replace`, `sed` and `update` only edit UTF-8 files. They refuse any other encoding

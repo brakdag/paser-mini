@@ -16,7 +16,6 @@ model names are currently offered by a provider; select an available model using
 | --- | --- |
 | CLI and installer | Node 26, npm; installer also uses Bash, `readlink -f`, `dirname`, `mkdir`, `ln`, `chmod` |
 | Git tools and test fixtures | `git` 2.26 or later. See the [Git repository policy](local-tools.md#git-repository-policy) |
-| Text search | GNU `grep`; globs are handled in JavaScript |
 | Web search and HTML rendering | `elinks`; search queries contact DuckDuckGo with Brave fallback |
 | PDF text extraction | `pdftotext` (Debian package `poppler-utils`) |
 | Image conversion and cropping | ImageMagick `convert` and `identify` |
@@ -27,7 +26,7 @@ model names are currently offered by a provider; select an available model using
 
 Missing feature-specific executables fail when that tool is used; they are not
 all needed for ordinary chat. Tests replace network, image and sound services
-with local fakes. Tests still need Git, GNU grep and permission to start local
+with local fakes. Tests still need Git and permission to start local
 subprocesses. A sandbox blocking `spawnSync` can produce `EPERM`; that failure
 alone does not indicate a filesystem mounted read-only or a damaged device.
 

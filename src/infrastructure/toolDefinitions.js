@@ -59,13 +59,13 @@ const TOOL_DEFINITIONS = {
     requiresBash: true,
   }),
   grep: define(
-    "Search string in path, skipping files with credentials (max 10 results; truncation is reported)",
+    "Search text, one|two alternatives or a regular expression in path, ignoring case. Skips files with credentials or in .gitignore (max 10 results; truncation is reported)",
     "searchTools",
     "searchText",
     SCHEMAS.grep,
   ),
   glob: define(
-    "Search files by pattern (sorted, max 10 results; truncation is reported)",
+    "Search files by pattern, such as src/**/*.{js,ts}; without a slash it matches names at any depth (sorted, max 10 results; truncation is reported)",
     "searchTools",
     "searchFilesPatternFixed",
     SCHEMAS.glob,

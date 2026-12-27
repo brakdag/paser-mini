@@ -42,7 +42,6 @@ const DEBT = {
   "src/tools/evalTools.js": { lines: 82 },
   "src/tools/fileTools.js": { lines: 51 },
   "src/tools/loadTools.js": { complexity: 15, lines: 52, depth: 5 },
-  "src/tools/searchTools.js": { lines: 64 },
   "src/utils/gitPatchPaths.js": { complexity: 18 },
   "src/utils/pathValidator.js": { complexity: 15, lines: 56, depth: 6 },
   "src/utils/retryHandler.js": { complexity: 18 },

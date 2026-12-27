@@ -27,7 +27,7 @@ test(
     await fs.chmod(locked, 0o000);
     const files = JSON.parse(await search.searchFilesPatternFixed("**/*.js"));
     assert.deepEqual(files.slice(0, 2).sort(), ["root.js", "sub/in.js"]);
-    assert.match(files[2], /1 unreadable directories skipped/);
+    assert.match(files[2], /Unreadable directories: locked\./);
 
     const matches = JSON.parse(await search.searchText("needle"));
     assert.deepEqual(
@@ -37,6 +37,6 @@ test(
         { file: "x:y.txt", line: 1, content: "needle two" },
       ],
     );
-    assert.match(matches.at(-1).warning, /not searched/);
+    assert.match(matches.at(-1).warning, /Unreadable directories: locked\./);
   },
 );

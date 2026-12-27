@@ -25,6 +25,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 
 ### Removed
 
+- GNU grep is no longer needed.
 - The `snapshot` tool, because a heap snapshot contains every API key in memory.
 
 ### Fixed
@@ -34,6 +35,9 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - Gemini: long responses are no longer cut. Thinking counts against the output limit, and the fixed 4096 tokens left almost no room for the answer. A cut response is now reported.
 - NVIDIA Nemotron 3.5 Super has room to think and answer: its output limit goes from 4096 to 32768 tokens.
 - Groq, Cerebras, HuggingFace, ZenMux, Cloudflare and custom endpoints no longer discard a streamed response that was cut at the output limit, or whose stream closes without `[DONE]`.
+- `grep` finds text with special characters such as `items[0]`, alternatives such as `one|two`, and regular expressions. All of them used to answer that there was nothing. It also covers folders called `log` and files that are not UTF-8.
+- `glob` understands `{js,ts}`, and `src/*.js` no longer includes subfolders.
+- `grep` and `glob` follow `.gitignore`. An empty answer says what was not searched, and a path given on purpose is always searched.
 - The terminal shows code and commands exactly as they were written. It used to remove asterisks and backticks, erase words such as `[file]` and draw a table from any lines that start with `|`. Only the replies of the model are formatted now, not the output of `!` and `/tool` or what you type.
 - Tables line up with emojis and wide characters, accept `\|` inside a cell and fit in the terminal.
 - The default models of Cerebras, Cloudflare, HuggingFace and OpenRouter had been retired. They are now `gpt-oss-120b`, `@cf/google/gemma-4-26b-a4b-it`, `google/gemma-4-31B-it` and `google/gemma-4-31b-it:free`. A model saved in the configuration does not change; use `/models` to choose another.

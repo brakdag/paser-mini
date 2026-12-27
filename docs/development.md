@@ -3,7 +3,7 @@
 Use Debian/Linux with Node **26.x** and npm. This is the supported line
 in the [Node release schedule](https://nodejs.org/en/about/previous-releases).
 Install the locked dependencies with `npm ci --ignore-scripts`, then run
-`npm start`. Git and GNU grep must be available for the CLI tools and test suite;
+`npm start`. Git must be available for the CLI tools and test suite;
 audio, ImageMagick and network services are replaced by local fakes in tests.
 The `run` tests require Linux, Bubblewrap, util-linux and enabled unprivileged
 user namespaces. See the [run execution policy](local-tools.md#run-execution-policy) for dependencies and limits.
