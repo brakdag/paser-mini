@@ -361,9 +361,10 @@ class TerminalUI {
 
   /**
    * Generates the log session resumption string.
-   * @returns {string} The formatted log opened string.
+   * @returns {string} The formatted log opened string, or nothing without a log.
    */
   getLogOpenedString() {
+    if (!sessionLogger.available) return "";
     const now = new Date();
     const datePart = now.toDateString();
     const [, month, day, year] = datePart.split(" ");

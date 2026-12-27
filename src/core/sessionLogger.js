@@ -6,6 +6,11 @@ import logger from "../shared/logger.js";
  * stream-based efficiency and prevent file access collisions.
  */
 class SessionLogger {
+  /** @returns {boolean} Whether the project has a log that can be written. */
+  get available() {
+    return !logger.sessionFailed;
+  }
+
   /**
    * Writes the provided text to the session log file via the central logger stream.
    * @param {string} text - The text to be written to the log file.

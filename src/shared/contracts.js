@@ -51,7 +51,7 @@
  * @property {(user: Identity, model: ModelIdentity) => void} setIdentities - Receives who takes part.
  * @property {(mode: string) => void} setRenderingMode - Chooses the format of the messages.
  * @property {(prompt?: string) => string|null|Promise<string|null>} requestInput - Waits for a message.
- * @property {() => string} getLogOpenedString - First line of the session.
+ * @property {() => string} getLogOpenedString - First line of the session, or nothing without a log.
  * @property {(text: string) => void} [previewResponse] - Shows a response while it arrives, or erases it if it is empty.
  * @property {(text: string, hint?: string) => void} [showActivity] - Says what is happening and what the user can do, until it ends, with an empty text.
  * @property {() => void} [initInput] - Starts reading what the user types.

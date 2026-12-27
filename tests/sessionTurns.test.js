@@ -1,8 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import ChatManager from "../src/core/chatManager.js";
+import TerminalUI from "../src/core/terminalUI.js";
 import CerebrasAdapter from "../src/infrastructure/cerebras/adapter.js";
 import { currentSignal } from "../src/shared/cancellation.js";
+import logger from "../src/shared/logger.js";
 import { SystemTools } from "../src/tools/systemTools.js";
 import stub from "./stub.js";
 
@@ -385,6 +387,23 @@ interruptible.forEach(([input, kept, notices]) => {
     // An empty notice ends the previous one: first the request, and then everything that the user asked for.
     assert.deepEqual(activities, [...notices, "Waiting for the model", "", ""]);
   });
+});
+
+test("a session without a log does not announce one, and a failed command says why", async (t) => {
+  const h = harness();
+  logger.sessionFailed = true;
+  t.after(() => {
+    logger.sessionFailed = false;
+  });
+  h.ui.getLogOpenedString = TerminalUI.prototype.getLogOpenedString;
+  h.manager.commandHandler.handle = async () => {
+    throw new Error("no space left");
+  };
+  const inputs = ["/nick Ana", null];
+  h.ui.requestInput = () => inputs.shift();
+  await h.manager.run();
+  assert.deepEqual(h.messages, []);
+  assert.deepEqual(h.errors, ["Unexpected error: no space left"]);
 });
 
 test("exiting stops the command in progress, without waiting for it", { timeout: 2000 }, async () => {

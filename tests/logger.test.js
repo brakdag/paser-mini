@@ -159,3 +159,32 @@ test("rotation lock contention drops diagnostics without affecting session", asy
   assert.ok(!(await fs.readdir(dir)).includes("paser_mini.log"));
   assert.match(await fs.readFile(path.join(dir, "session.log"), "utf8"), /saved\n/);
 });
+
+/** @type {Array<[string, (cwd: string) => Promise<void>]>} */
+const withoutLog = [
+  [
+    "a folder that cannot be written",
+    async (cwd) => {
+      await fs.rm(path.join(cwd, ".paser-mini"), { recursive: true });
+      await fs.chmod(cwd, 0o555);
+    },
+  ],
+  ["something else in the place of the log", (cwd) => fs.mkdir(path.join(cwd, ".paser-mini/log/session.log"))],
+];
+withoutLog.forEach(([label, prepare]) => {
+  test(
+    `the session goes on without a log, and says so once: ${label}`,
+    { skip: process.getuid?.() === 0 },
+    async (t) => {
+      const cwd = await project(t);
+      await prepare(cwd);
+      const { stderr } = run(
+        cwd,
+        "off",
+        "logger.start(); logger.writeRawToSession('one'); logger.sessionLog('two'); await null",
+      );
+      await fs.chmod(cwd, 0o755);
+      assert.match(stderr, /^This conversation is not being saved in the log: E[A-Z]+: [^\n]+\n$/);
+    },
+  );
+});

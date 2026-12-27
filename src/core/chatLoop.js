@@ -97,7 +97,8 @@ export default class ChatLoop {
    */
   #announceLog(welcome = "") {
     const { ui } = this.#session;
-    ui.displayChatMessage("system", [ui.getLogOpenedString(), welcome].filter(Boolean).join("\n"));
+    const text = [ui.getLogOpenedString(), welcome].filter(Boolean).join("\n");
+    if (text) ui.displayChatMessage("system", text);
     this.#logOpened = true;
   }
 
@@ -138,7 +139,7 @@ export default class ChatLoop {
       ui.displayError(`AI connection error (${status}): ${error.message}. ${next}`);
     } else if (error.name !== "TurnLimitError") {
       // TurnProcessor already displayed turn limits.
-      ui.displayError(`Critical error in processTurn: ${error.message}`);
+      ui.displayError(`Unexpected error: ${error.message}`);
       logger.error(`Critical error: ${error.message}`, { stack: error.stack });
     }
   }
