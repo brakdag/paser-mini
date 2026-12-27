@@ -28,6 +28,8 @@ Earlier work is recorded in `docs/work-history-*.md`.
 
 - `/think [minimal|low|medium|high]` shows or sets how much the model thinks in Gemini, OpenRouter, Z.AI, GPT-OSS on Groq and NVIDIA Nemotron 3.5 Super. In Gemini the output limit follows the level automatically.
 
+- `npm run check:models` looks for the default models in public catalogs, and GitHub runs it every week. A retired model is noticed before the first message of somebody fails.
+
 ### Removed
 
 - GNU grep is no longer needed.

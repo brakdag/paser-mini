@@ -1,6 +1,6 @@
 import axios from "axios";
 import { normalizeRole } from "../historyNormalizer.js";
-import DEFAULT_MODELS from "../providerDefaults.js";
+import DEFAULT_MODELS, { BUNDLED_MODELS } from "../providerDefaults.js";
 import { contentBlocks, describeBlock } from "../contentBlocks.js";
 import logger from "../../shared/logger.js";
 import { environmentVariable } from "../../shared/environment.js";
@@ -351,7 +351,7 @@ class GeminiAdapter extends BaseAdapter {
       return data.models.map((m) => m.name);
     } catch (error) {
       logger.error(`Error fetching models: ${error.message}`);
-      return [`models/${DEFAULT_MODELS.GEMINI}`, "models/gemini-flash-latest"];
+      return BUNDLED_MODELS.GEMINI.map((name) => `models/${name}`);
     }
   }
 

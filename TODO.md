@@ -2,11 +2,11 @@
 
 ## Tareas pendientes
 
-Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, D33, D36, D37, D54, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md), igual que [D32, D34, D35 y D40](docs/work-history-2026-12-27.md).
+Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, D33, D36, D37, D54, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md), igual que [D32, D34, D35, D40 y D59](docs/work-history-2026-12-27.md).
 
-**Estado al 2026-12-27:** 1.364 pruebas aprobadas y 96,00 % de líneas cubiertas. En seguridad solo queda D57, de prioridad baja.
+**Estado al 2026-12-27:** 1.376 pruebas aprobadas y 96,01 % de líneas cubiertas. En seguridad solo queda D57, de prioridad baja.
 
-**Para retomar:** no quedan tareas de prioridad alta. Conviene seguir con D59, D55 y D60, que son chicas, y después D42, que completa a D40. Los modelos predeterminados que eligió D54 todavía no se probaron con un pedido real, porque para eso hay que usar las claves de la persona.
+**Para retomar:** no quedan tareas de prioridad alta. Conviene seguir con D55, D60 y D61, que son chicas, y después D42, que completa a D40. Los modelos predeterminados existen, pero todavía no se probaron con un pedido real, porque para eso hay que usar las claves de la persona (D62).
 
 **Al terminar una tarea:** sale de este archivo y pasa al historial del día, `docs/work-history-AAAA-MM-DD.md`, y el cambio se anota en `CHANGELOG.md`. Cómo correr las pruebas y los controles está en `docs/development.md`.
 
@@ -45,6 +45,16 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
   - **Dónde:** `#renderHtml` en `src/tools/webTools.js`.
   - **Propuesta:** pasarle a `elinks` solo el primer MB, con un aviso, o limitar su memoria con `prlimit`, como en `run`. Con el tope de D40, el modelo recibe 30.000 caracteres de todos modos.
 
+- [ ] **D61 · Media · S · Con el plan para programadores de Z.AI, el modelo predeterminado no existe.**
+  - **Problema:** con `ZAI_CODING_PLAN`, el primer pedido va a la dirección del plan con `glm-4.7-flash`, que solo existe en la general. El plan [admite](https://docs.z.ai/devpack/faq) GLM-5.4, GLM-5.3 y GLM-5.3-Flash. La lista de respaldo también ofrece `glm-5.2`, que tampoco está. Se comprobó la dirección y el modelo del pedido, sin enviarlo.
+  - **Dónde:** `resolveBaseURL` en `src/infrastructure/zai/adapter.js`, y `src/core/sessionFactory.js`, que elige el modelo sin mirar la dirección.
+  - **Propuesta:** con el plan activo, empezar con `glm-5.3-flash` y sumar esa lista a `npm run check:models`. Antes, decidir si conviene mantener la opción: Z.AI [limita el plan](https://docs.z.ai/devpack/tool/others#step-1-supported-tools) a las herramientas que admite.
+
+- [ ] **D62 · Media · S · Comprobar que los modelos predeterminados responden.**
+  - **Problema:** `npm run check:models` confirma que existen, no que funcionen. Los planes gratuitos se recortan sin aviso: un modelo puede seguir en el catálogo y rechazar los pedidos, o tardar demasiado.
+  - **Dónde:** `scripts/checkModels.js` y `checkAvailability` en cada adaptador.
+  - **Propuesta:** `npm run check:models -- --live`, que haga un pedido mínimo por cada proveedor con clave y muestre si responde, en cuánto tiempo y el error. Lo corre la persona a mano; la CI no usa claves.
+
 ### Menos tokens
 
 - [ ] **D41 · Media · M · Un catálogo más corto y más claro.**
@@ -66,11 +76,6 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
   - **Propuesta:** entre 10 y 15 tareas chicas con verificación automática, corridas a mano contra modelos reales y fuera de la CI, que informen éxito, pedidos, tokens y tiempo. Con esos datos, decidir si conviene ofrecer llamadas nativas por proveedor.
 
 ### Mantenimiento
-
-- [ ] **D59 · Media · S · Avisar cuando un modelo predeterminado deja de existir.**
-  - **Problema:** los nombres están fijos en el código y los proveedores los retiran seguido. En D03 había fallado Groq, y al revisar D54 fallaban cuatro de diez. Nadie se entera hasta que el primer mensaje da error.
-  - **Dónde:** `src/infrastructure/providerDefaults.js` y la lista de respaldo de cada adaptador.
-  - **Propuesta:** `npm run check:models`, que compare esos nombres con los catálogos públicos, y correrlo una vez por semana en la CI. OpenRouter, HuggingFace, NVIDIA, ZenMux y Cerebras los publican sin pedir una clave, y Cloudflare los tiene en su [repositorio de documentación](https://github.com/cloudflare/cloudflare-docs/tree/production/src/content/workers-ai-models).
 
 - [ ] **D45 · Media · S · Quitar la caché del prompt.**
   - **Problema:** no ahorra tiempo y puede servir un prompt viejo. Usarla tarda unos 5 ms y armar el prompt, 4 ms. `registry.js`, que genera el texto, no está entre sus dependencias: después de modificarlo siguió saliendo el anterior.
@@ -145,7 +150,7 @@ Son funciones nuevas, no fallas. Falta elegir cuáles valen la pena.
 
 Los trabajos completados y sus verificaciones se conservan en:
 
-- [D32, D34, D35 y D40, búsquedas con `grep` y `glob`, pegado de texto, mensajes durante una respuesta, comandos que no se detenían y tope para los resultados — 2026-12-27](docs/work-history-2026-12-27.md).
+- [D32, D34, D35, D40 y D59, búsquedas con `grep` y `glob`, pegado de texto, mensajes durante una respuesta, comandos que no se detenían, tope para los resultados y control de los modelos predeterminados — 2026-12-27](docs/work-history-2026-12-27.md).
 - [D27 a D31, D33, D36, D37, D54, D56 y D58, confianza por proyecto, credenciales, repositorios git, cabeceras web, modelos predeterminados, terminal, formato de las respuestas, `/execute`, codificación, interrupciones y respuestas cortadas — 2026-12-26](docs/work-history-2026-12-26.md).
 - [D25 y D26, respuestas vacías, llamadas rechazadas y límite de salida — 2026-12-25](docs/work-history-2026-12-25.md).
 - [Correcciones, diagnóstico D01–D24 y versión 4.0.0 — 2026-12-23](docs/work-history-2026-12-23.md).

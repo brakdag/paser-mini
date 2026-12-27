@@ -290,8 +290,8 @@ messages of one role stay separate in the history and are joined in the request,
 because some models only accept alternating roles. Gemini and
 Cohere have their own protocols and mapping. Local default model choices live in
 `providerDefaults.js`, are shared by the factory and adapters, and start the list offered
-when a catalog is unavailable. That file says when they were last compared with the
-catalogs; it is not a check that those models remain remotely available.
+when a catalog is unavailable. A weekly job [compares them with public catalogs](development.md#default-models),
+which does not prove that they answer.
 
 ## Generated files and quality configuration
 

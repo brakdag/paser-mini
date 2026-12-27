@@ -1,4 +1,4 @@
-import DEFAULT_MODELS from "../providerDefaults.js";
+import DEFAULT_MODELS, { BUNDLED_MODELS } from "../providerDefaults.js";
 import OpenAICompatibleAdapter from "../openAICompatibleAdapter.js";
 import { thinkingLevel } from "../../shared/thinkingLevels.js";
 
@@ -20,7 +20,7 @@ export default class GroqAdapter extends OpenAICompatibleAdapter {
       baseURL: "https://api.groq.com/openai/v1",
       apiKeyEnv: "GROQ_API_KEY",
       defaultModel: DEFAULT_MODELS.GROQ,
-      fallbackModels: [DEFAULT_MODELS.GROQ, "openai/gpt-oss-120b"],
+      fallbackModels: BUNDLED_MODELS.GROQ,
     });
   }
 

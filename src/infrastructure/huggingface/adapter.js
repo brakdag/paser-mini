@@ -1,4 +1,4 @@
-import DEFAULT_MODELS from "../providerDefaults.js";
+import DEFAULT_MODELS, { BUNDLED_MODELS } from "../providerDefaults.js";
 import OpenAICompatibleAdapter from "../openAICompatibleAdapter.js";
 
 /** Adapter for the HuggingFace chat-completions API. */
@@ -16,7 +16,7 @@ export default class HuggingFaceAdapter extends OpenAICompatibleAdapter {
       baseURL: "https://router.huggingface.co/v1",
       apiKeyEnv: "HUGGINGFACE_API_KEY",
       defaultModel: DEFAULT_MODELS.HUGGINGFACE,
-      fallbackModels: [DEFAULT_MODELS.HUGGINGFACE, "openai/gpt-oss-120b"],
+      fallbackModels: BUNDLED_MODELS.HUGGINGFACE,
     });
   }
 

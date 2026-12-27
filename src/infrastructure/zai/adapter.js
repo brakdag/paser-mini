@@ -1,4 +1,4 @@
-import DEFAULT_MODELS from "../providerDefaults.js";
+import DEFAULT_MODELS, { BUNDLED_MODELS } from "../providerDefaults.js";
 import OpenAICompatibleAdapter from "../openAICompatibleAdapter.js";
 import { contextSettings } from "../contextBudget.js";
 import { environmentVariable } from "../../shared/environment.js";
@@ -50,7 +50,7 @@ export default class ZaiAdapter extends OpenAICompatibleAdapter {
       baseURL: resolveBaseURL(session.configManager),
       apiKeyEnv: "ZAI_API_KEY",
       defaultModel: DEFAULT_MODELS.ZAI,
-      fallbackModels: [DEFAULT_MODELS.ZAI, "glm-5.3-flash", "glm-5.3", "glm-5.2"],
+      fallbackModels: BUNDLED_MODELS.ZAI,
     });
   }
 

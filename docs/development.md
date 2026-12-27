@@ -28,6 +28,28 @@ Prettier formats the JavaScript: run `npm run format` before committing;
 `npm run format:check` is part of `npm run check` and CI. To hide bulk formatting
 commits from blame, run `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 
+## Default models
+
+Providers retire models often, and a default that no longer exists makes the first message fail.
+`npm run check:models` looks for every model named in `src/infrastructure/providerDefaults.js` in public
+catalogs, without any key. It fails if a model is not there, if its retirement has been announced, or if a
+catalog cannot be read.
+
+| Where it looks | Providers |
+| --- | --- |
+| Their own catalog | OpenRouter, HuggingFace, NVIDIA, ZenMux and Cerebras |
+| Their documentation repository | Cloudflare |
+| [models.dev](https://models.dev), a community database | Gemini, Groq, Cohere and Z.AI, whose catalogs need a key |
+
+GitHub runs it every Monday, and in the pull requests that change those names
+(`.github/workflows/models.yml`). When it fails, GitHub emails the person who last changed its schedule. After
+60 days without activity in the repository, GitHub disables the schedule and it has to be enabled again.
+
+A model that passes exists, but it may not answer: providers cut their free plans without notice, and only a
+real request can tell.
+
+## Maintenance
+
 Dependabot (`.github/dependabot.yml`) proposes npm and GitHub Actions updates every week,
 with minor and patch versions grouped. CI runs `npm audit` in its own job, which fails on
 any known vulnerability.

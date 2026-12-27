@@ -1,4 +1,4 @@
-import DEFAULT_MODELS from "../providerDefaults.js";
+import DEFAULT_MODELS, { BUNDLED_MODELS } from "../providerDefaults.js";
 import OpenAICompatibleAdapter from "../openAICompatibleAdapter.js";
 
 /** Adapter for the ZenMux chat-completions API. */
@@ -16,7 +16,7 @@ export default class ZenMuxAdapter extends OpenAICompatibleAdapter {
       baseURL: "https://zenmux.ai/api/v1",
       apiKeyEnv: "ZENMUX_API_KEY",
       defaultModel: DEFAULT_MODELS.ZENMUX,
-      fallbackModels: [DEFAULT_MODELS.ZENMUX],
+      fallbackModels: BUNDLED_MODELS.ZENMUX,
     });
   }
 }
