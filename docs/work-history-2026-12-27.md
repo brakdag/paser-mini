@@ -402,3 +402,13 @@
 - **Medido en este equipo:** `npm run typecheck` pasó de 68 a 48 segundos. Hace dos pasadas que no dependen una de la otra, y ahora corren a la vez.
 - **El costo es memoria:** el pico sube de 534 a 842 MB. Por eso solo lo hace si hay 1,2 GB libres, y si no, sigue de a una.
 - **Comprobado** con un error normal y otro del modo estricto puestos a propósito: informa los dos y termina con código 1.
+
+**D77 · Recortar sin perder la conversación.** Terminada. Es la base de D78: antes de recortar sin que nadie lo pida, no se tiene que perder nada.
+
+- **Antes,** `/trunc` borraba los turnos viejos del historial, también del archivo de `/continue`. Al subir el límite o pasar a un modelo más grande ya no estaban.
+- **Ahora** lo que no entra se deja fuera del pedido y vuelve a la conversación cuando termina.
+- **También cambia el orden.** Si el turno en curso no entraba, se acortaban todos sus textos por igual: el pedido de la persona, las llamadas y el archivo recién leído. Ahora se acortan primero los resultados de herramientas más viejos, que son lo que más ocupa y se puede volver a pedir. Después salen los turnos viejos, y lo que escribió la persona queda para el final.
+- **El modelo se entera de que falta una parte,** y de que puede buscarla en `session.log`, en vez de inventarla.
+- **Caché del proveedor:** cada vez que hay que recortar se libera un cuarto del lugar. Así el comienzo de los pedidos siguientes no cambia, y Groq no lo cuenta en su cuota.
+- **Imágenes:** contaban por el tamaño del archivo. Con `/trunc`, una foto podía dejar afuera casi todo lo demás. Ahora cuentan 2.048 tokens.
+- **Dos fallas de la primera versión, encontradas por sus pruebas:** el comienzo del pedido cambiaba igual, porque el margen dependía de la cantidad de mensajes, y se quitaban turnos viejos solo para dejar ese margen.

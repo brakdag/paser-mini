@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { contextSettings, estimateContextTokens, planContext } from "../src/infrastructure/contextBudget.js";
+import { contextSettings, estimateContextTokens } from "../src/infrastructure/contextBudget.js";
+import planContext from "../src/infrastructure/contextPlan.js";
 import ChatManager from "../src/core/chatManager.js";
 import TurnProcessor from "../src/core/turnProcessor.js";
 import ExecutionEngine from "../src/core/executionEngine.js";
@@ -73,7 +74,7 @@ providers.forEach((provider) => {
     assert.equal(payloads.length, 2);
   });
 
-  test(`${provider}: removes complete older turns and preserves current source in the final payload`, async (t) => {
+  test(`${provider}: leaves complete older turns out of the request, but not out of the conversation`, async (t) => {
     const { adapter, settings, payloads, information } = await fixture(t, provider);
     await adapter.sendMessage("OLD_UNIT_".repeat(500));
     settings.context_window_limit = adapter.getMaxOutputTokens() + 900;
@@ -84,8 +85,18 @@ providers.forEach((provider) => {
     assert.ok(serialized.includes(current));
     assert.ok(!serialized.includes("OLD_UNIT_"));
     assert.ok(!serialized.includes("contextTurn"));
-    assert.ok(information.some((message) => /complete older turns/u.test(message)));
-    assert.equal(adapter.getHistory().filter((message) => message.role !== "system").length, 2);
+    assert.match(serialized, /The oldest part of this conversation does not fit/);
+    assert.deepEqual(information, [
+      `Limit of ${settings.context_window_limit} tokens: the model does not receive the 2 oldest messages. The conversation keeps them.`,
+    ]);
+
+    const kept = JSON.stringify(adapter.getHistory());
+    assert.ok(kept.includes("OLD_UNIT_".repeat(500)));
+    assert.doesNotMatch(kept, /does not fit/);
+    assert.equal(adapter.getHistory().filter((message) => message.role !== "system").length, 4);
+    settings.context_window_limit = 0;
+    await adapter.sendMessage("Now with a larger model");
+    assert.ok(JSON.stringify(payloads.at(-1)).includes("OLD_UNIT_".repeat(500)));
   });
 
   test(`${provider}: truncates formatting overhead before transport`, async (t) => {
@@ -130,7 +141,7 @@ providers.forEach((provider) => {
     await adapter.sendMessage("OLDER_TURN_".repeat(300));
     await adapter.sendMessage("RECENT_TURN_".repeat(100));
     run("LAST_OUTPUT_".repeat(300));
-    settings.context_window_limit = adapter.getMaxOutputTokens() + 2200;
+    settings.context_window_limit = adapter.getMaxOutputTokens() + 2600;
     await adapter.sendMessage("Explain the last one");
     const sent = JSON.stringify(payloads.at(-1));
     assert.ok(sent.includes("LAST_OUTPUT_".repeat(300)));
@@ -300,7 +311,7 @@ test("an oversized tool result is shortened and the active turn continues", asyn
 
     await assert.rejects(processor.process("initial request"), { name: "TurnLimitError" });
     assert.equal(calls, 2);
-    assert.ok(information.some((message) => message.includes("target 80000")));
+    assert.ok(information.some((message) => message.startsWith("Limit of 80000 tokens: the model receives some")));
     assert.ok(JSON.stringify(payloads.at(-1)).includes("[Context truncated]"));
     const stoppedTurn = adapter.getHistory().at(-1).contextTurn;
     const previousRequests = payloads.length;
@@ -339,9 +350,9 @@ test("a long active tool turn reports its preserved minimum once without claimin
     estimateContextTokens(contents, "", adapter.getCharsPerToken(), extra) + adapter.getMaxOutputTokens() + 500;
   assert.ok(total > 30000);
   assert.ok(
-    information.some((message) => message.includes(`~${total} tokens`) && message.includes("above target 30000")),
+    information.some((message) => message.startsWith(`Limit of 30000 tokens: the shortest request takes ~${total},`)),
   );
-  assert.ok(!information.some((message) => /shortened|removed 0/u.test(message)));
+  assert.ok(!information.some((message) => /shortened|does not receive/u.test(message)));
   const notices = information.length;
   await adapter.sendMessage("Next tool result");
   assert.equal(information.length, notices);
@@ -360,15 +371,16 @@ test("history and formatted payload trimming share one notice through tool excha
   t.after(() => adapter.endContextTurn());
   await adapter.sendMessage("Huge snapshot ".repeat(2000));
   await adapter.sendMessage("Another snapshot ".repeat(2000));
-  assert.equal(information.filter((message) => message.includes("Context estimate:")).length, 1);
-  assert.ok(!information.some((message) => /removed 0/u.test(message)));
+  assert.deepEqual(information, [
+    "Limit of 1000 tokens: the model receives some long texts shortened. The conversation keeps them.",
+  ]);
   const payload = structuredClone(payloads.at(-1));
   adapter._validateContextPayload(payload);
   adapter._validateContextPayload(payload);
   assert.equal(information.length, 1);
   settings.context_window_limit = 900;
   await adapter.sendMessage("Changed limit snapshot ".repeat(2000));
-  assert.ok(information.some((message) => message.includes("target 900")));
+  assert.ok(information.some((message) => message.startsWith("Limit of 900 tokens:")));
 });
 
 test("text already at its preserved minimum is unchanged even above budget", () => {

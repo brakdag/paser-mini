@@ -192,30 +192,41 @@ mode. Adapter initialization and prompt/tool reconfiguration are awaited.
 
 `/trunc n` sets a common estimated budget across all eleven providers. The
 allowance includes normalized serialized content, framing, the actual output
-reserve and 500 protocol tokens. Media adds 2,048 estimated tokens per block
-in addition to its serialized size. These are heuristics, not tokenizer counts
-or guarantees of provider acceptance. All `parts`, text and content blocks
-participate in the estimate; final provider payloads are checked again,
-including formatting, system fields and tool schemas.
+reserve and 500 protocol tokens. An image counts as 2,048 tokens, whatever its
+size. These are heuristics, not tokenizer counts or guarantees of provider
+acceptance. All `parts`, text and content blocks participate in the estimate;
+final provider payloads are checked again, including formatting, system fields
+and tool schemas.
 
-Trimming first removes complete older user turns, including tool/recovery
-exchanges. What the model has not answered yet, such as the output of `!` or a note about
-tools that were stopped, belongs to the turn of the next message. If the active turn still exceeds the budget, its text is shortened
-with a `[Context truncated]` marker, retaining the beginning and end. The final
-formatted request is shortened again when formatting adds overhead. This policy
+What does not fit is left out of the request, but not of the conversation: with a
+higher limit or with another model, it is sent again, and it is also
+[saved](runtime.md#going-on-with-a-conversation) complete. This is the order, always from the oldest one:
+
+1. The results of the tools of older turns are shortened.
+2. Those turns are left out, each one complete. The model reads a note that says so, and that it can look for them in
+   `session.log`, instead of guessing.
+3. The results of the turn in progress are shortened, except the last one.
+4. Only if that is not enough, the last result is shortened, then what the user wrote and then what the model answered.
+
+What the model has not answered yet, such as the output of `!` or a note about
+tools that were stopped, belongs to the turn of the next message. A shortened text
+keeps its beginning and its end, with a `[Context truncated]` mark, and at least
+128 characters. When something has to be left out, a quarter of the room for the
+conversation is made free at once, so that the start of the next requests does not
+change and the provider can read it from its cache. Groq, for example,
+[does not count it](https://console.groq.com/docs/rate-limits) against its limits.
+
+The final formatted request is shortened again when formatting adds overhead. This policy
 also applies to imported history. System/developer instructions, media, tool
-schemas and protocol structure are preserved; each text block retains at least
-128 characters (or its full text if shorter). These mandatory fields and the
+schemas and protocol structure are preserved. These mandatory fields and the
 output/protocol reserve impose a soft minimum, so very small limits may be
 exceeded. A long active turn with many tool exchanges can also exceed the target
 because each message and its minimum text are preserved. The final request check
-reports the estimated total including reserves when this happens. Trimming and
-minimum-over-budget notices each appear once per active turn and budget setting,
-including retries; subsequent requests still apply the policy silently. Text
-already at its minimum does not trigger a trimming notice.
-A local budget never raises `CONTEXT_BUDGET` or stops the agent loop.
-Provider limits and transport errors still apply; failed transport restores
-history removed or shortened during preparation. Already completed tool effects
+reports the estimated total including reserves when this happens. The notices about
+what is left out and about that minimum appear once per active turn and budget
+setting, including retries. A local budget never raises `CONTEXT_BUDGET` or stops
+the agent loop. Provider limits and transport errors still apply, and a failed
+request leaves the conversation as it was. Already completed tool effects
 persist. `max_tokens` must be a positive integer; any nonnegative integer local
 budget is accepted, including values below the output reserve.
 

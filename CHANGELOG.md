@@ -10,6 +10,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 ### Changed
 
 - Changing the provider with `/connect`, `/fav` or `/custom` keeps the conversation, for example when a free quota runs out. It used to start again. The new provider receives everything said so far, and a notice says so: use `/reset` before the next message to start without it.
+- `/trunc` no longer erases anything from the conversation: what does not fit is left out of each request, and a higher limit or another model receives it again. It starts with the results of the tools of older turns, which take most of the room, and leaves what you wrote for the end. The model is told that something is missing, so that it looks for it instead of guessing.
 - `Ctrl+C` stops the response or the command in progress, also your own `!`, and the conversation goes on. It used to close the application. With nothing in progress, press it twice to exit.
 - `--help` lists the short names `-si`, `-isi`, `-fsi` and `-nsi` as aliases in the option descriptions; they work as before.
 - Gemini: the default thinking level is now `medium` instead of a fixed `high`, which could think up to the output limit even for a simple tool call. `high` made fewer mistakes in a long calculation; use `/think high` for that kind of work.
@@ -76,6 +77,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - The default models of Cerebras, Cloudflare, HuggingFace and OpenRouter had been retired. They are now `gpt-oss-120b`, `@cf/google/gemma-4-26b-a4b-it`, `google/gemma-4-31B-it` and `google/gemma-4-31b-it:free`. A model saved in the configuration does not change; use `/models` to choose another.
 - The models offered when a catalog is unavailable are current again. In OpenRouter all of them are free, like the rest of its list.
 - Pasting several lines sends one message. Each line used to interrupt the previous one, and only the last one reached the model.
+- With `/trunc`, an image counts for what it costs to the model. It counted for the size of its file, and a photograph could leave out almost everything else.
 - Cerebras, Cloudflare and some servers of HuggingFace: a rejected request says why. It used to say only `Request failed with status code 400`, and in Cerebras `/trunc` was not suggested when the conversation did not fit.
 - A message sent while the model answers cancels that request at once. It used to wait for the complete response, which was never shown.
 - `/exit` and a new message stop the command in progress, with every process that it started. `/exit` used to wait for it up to a minute.
