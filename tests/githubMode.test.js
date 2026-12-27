@@ -59,7 +59,7 @@ function harness(options = {}) {
   };
   const providerManager = {
     getProviders() {
-      return [{ id: "TEST", defaultModel: "offline-default" }];
+      return [{ id: "TEST", name: "Test", defaultModel: "offline-default" }];
     },
     async createAdapter(params) {
       const assistant = new GeminiAdapter(params);
@@ -99,14 +99,14 @@ function harness(options = {}) {
     },
   };
   const runner = new GitHubModeOrchestrator("Offline system", options.tools || {}, options.pureMode || false, {
-    githubApi: api,
+    githubApi: stub(api),
     repo: "owner/repo",
     configManager: config,
     limits: options.limits,
     async sessionFactory(params) {
       const session = await createSession({
         ...params,
-        providerManager,
+        providerManager: stub(providerManager),
         resolveTool:
           /**
            * Resolves offline tool context holders.
@@ -556,7 +556,7 @@ test("GitHub mode ignores untrusted issues and comments", async () => {
 });
 
 test("GitHub mode never enables shell access from configuration", () => {
-  const ui = new GitHubUI(1, "owner/repo", {});
+  const ui = new GitHubUI(1, "owner/repo", stub({}));
   ui.setBashEnabled(true);
   assert.equal(ui.bashEnabled, false);
 });

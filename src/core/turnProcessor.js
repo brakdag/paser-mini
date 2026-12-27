@@ -13,6 +13,8 @@ import TurnLimitError from "../shared/exceptions/turnLimitError.js";
 /** @import RepetitionDetector from "./repetitionDetector.js" */
 /** @import SmartToolParser from "./smartParser.js" */
 /** @import {Tools, Ui} from "../shared/contracts.js" */
+/** @import {ToolCall} from "./smartParser.js" */
+/** @import {CollectedResult} from "./toolResult.js" */
 
 const MAX_EMPTY_RESENDS = 2;
 
@@ -45,7 +47,7 @@ function reasonFor(error, rejected) {
  * @returns {boolean} Whether to leave the content out.
  */
 function mayBlameContent(error) {
-  return error instanceof ModelEmptyResponseError || CONTENT_STATUSES.includes(error.response?.status);
+  return error instanceof ModelEmptyResponseError || CONTENT_STATUSES.includes(error.response?.status ?? 0);
 }
 
 /**
@@ -56,7 +58,7 @@ class TurnProcessor {
   /** @type {string|null} Message of the user, until the model answers it. */
   #unanswered = null;
 
-  /** @type {{results: Array, pending: Array, rejected?: boolean}|null} Last batch of calls, until the model receives its results. */
+  /** @type {{results: Array<CollectedResult|string>, pending: ToolCall[], rejected?: boolean}|null} Last batch of calls, until the model receives its results. */
   #unread = null;
 
   /**
@@ -142,7 +144,7 @@ class TurnProcessor {
       return;
     }
     const last = this.assistant.getHistory?.()?.at(-1);
-    if (!this.#unread || !["assistant", "model"].includes(last?.role)) return;
+    if (!this.#unread || !["assistant", "model"].includes(last?.role ?? "")) return;
     const rejected = this.#unread.rejected || mayBlameContent(error);
     this.assistant.injectMessage("user", unsentBatchNote(reasonFor(error, rejected), this.#unread, rejected));
   }
@@ -160,13 +162,13 @@ class TurnProcessor {
   async #processTurn(userInput) {
     logger.info("Starting processTurn", { userInput });
     let currentResponse = await this.#sendInitialRequest(userInput);
-    this.control.check();
+    this.control?.check();
     if (this.engine.strictPureMode) {
       if (currentResponse.trim()) await this.ui.displayChatMessage(this.ui.model.nickname, currentResponse);
       return;
     }
     while (true) {
-      this.control.check();
+      this.control?.check();
       const repetitionCheck = this.repetitionDetector.addText(currentResponse);
       if (repetitionCheck !== true) {
         currentResponse = await this.#handleRepetition(repetitionCheck);
@@ -191,7 +193,7 @@ class TurnProcessor {
         currentResponse = await this.#sendToolResults(this.#buildResultsPayload(batch.results));
       }
     }
-    this.control.check();
+    this.control?.check();
     const finalResponse = this.parser.cleanResponse(currentResponse);
     if (finalResponse.trim()) await this.ui.displayChatMessage(this.ui.model.nickname, finalResponse);
   }
@@ -209,24 +211,24 @@ class TurnProcessor {
 
   /**
    * Applies the shared budget to every exchange, including recovery.
-   * @param {string|Array} message The content to send.
+   * @param {string|object} message The content to send.
    * @param {object} [options] Send options.
    * @returns {Promise<string>} The model response.
    */
   async #send(message, options = {}) {
-    this.control.beforeRequest();
+    this.control?.beforeRequest();
     const response = await this.api.send(message, options);
     this.#unanswered = null;
     const pending = this.engine.strictPureMode ? [] : this.parser.extractToolCalls(response);
     this.#unread = pending.length ? { results: [], pending } : null;
-    this.control.check();
+    this.control?.check();
     return response;
   }
 
   /**
    * Sends a message, repeating it unchanged when the model returns nothing.
    * The adapter already rolled the history back, so each resend is identical to the first request.
-   * @param {string|Array} message The content to send.
+   * @param {string|object} message The content to send.
    * @param {string} context The phase named in the error shown to the user.
    * @returns {Promise<string>} The model response.
    * @throws {ModelEmptyResponseError} If every attempt is empty.
@@ -273,8 +275,8 @@ class TurnProcessor {
 
   /**
    * Constructs the results payload to be sent back to the model after tool execution.
-   * @param {Array} toolResults The results of the tool executions.
-   * @returns {string|Array} The formatted payload for the API.
+   * @param {Array<CollectedResult|string>} toolResults The results of the tool executions.
+   * @returns {string|object} The formatted payload for the API.
    */
   #buildResultsPayload(toolResults) {
     return toolResultsContent(toolResults);
@@ -282,7 +284,7 @@ class TurnProcessor {
 
   /**
    * Sends the tool results payload to the API and handles potential model errors.
-   * @param {string|Array} resultsPayload The payload containing tool execution results.
+   * @param {string|object} resultsPayload The payload containing tool execution results.
    * @returns {Promise<string>} The API response after receiving tool results.
    */
   async #sendToolResults(resultsPayload) {
@@ -292,8 +294,9 @@ class TurnProcessor {
       if (e instanceof ModelSafetyError) {
         this.ui.displayError(`Model Error during tool execution: ${e.message}`);
         // The results may have caused the block: keeping them would block every later message.
-        this.#unread = { ...this.#unread, rejected: true };
-        return this.#send(unsentBatchNote(REJECTED, this.#unread, true), { role: "user" });
+        const unread = { results: [], pending: [], ...this.#unread, rejected: true };
+        this.#unread = unread;
+        return this.#send(unsentBatchNote(REJECTED, unread, true), { role: "user" });
       }
       throw e;
     }

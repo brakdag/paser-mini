@@ -4,6 +4,7 @@
 /**
  * Map of specific channels to their descriptive operational modes.
  */
+/** @type {Record<string, string>} */
 const CHANNEL_MODES = {
   "#charla": "Casual, friendly, and conversational mode.",
   "#work": "Professional, focused, and highly efficient engineering mode.",

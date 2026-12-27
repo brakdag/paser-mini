@@ -5,6 +5,9 @@ import { parse } from "dotenv";
 import { KNOWN_VARIABLES, setProjectVariables } from "../shared/environment.js";
 import PathValidator from "../utils/pathValidator.js";
 
+/** @import {CliOptions} from "./cliOptions.js" */
+/** @import {ServerConfig} from "../shared/contracts.js" */
+
 /** Role that a project adds to the system prompt. */
 export const ROLE_FILE = ".paser-mini/staff/default.log";
 const STATE_DIRECTORY = ".paser-mini";
@@ -38,7 +41,7 @@ const COMMAND_KEYS = new Set(["execute_enabled", "compatible_base_url", "compati
 function visible(text) {
   const line = String(text)
     .replace(/\s+/g, " ")
-    .replace(/\p{C}/gu, (char) => `\\u{${char.codePointAt(0).toString(16)}}`);
+    .replace(/\p{C}/gu, (char) => `\\u{${Number(char.codePointAt(0)).toString(16)}}`);
   if (line.length <= MAX_DETAIL) return line;
   return `${line.slice(0, MAX_DETAIL)} [... ${line.length - MAX_DETAIL} more characters]`;
 }
@@ -57,7 +60,7 @@ function request(identity, label, detail, uses = {}) {
 
 /**
  * @param {string} name - Server name in mcp.json.
- * @param {object} config - Its configuration, as written in the file.
+ * @param {ServerConfig} config - Its configuration, as written in the file.
  * @returns {TrustRequest} Request to run or contact the server.
  */
 function serverRequest(name, config) {
@@ -102,7 +105,7 @@ function zaiRequest(url, uses) {
 /**
  * Lists the settings of the project that give access to something. The others, such as the model
  * or the colours, only affect this project and need no approval.
- * @param {object} config - Project configuration.
+ * @param {Record<string, unknown>} config - Project configuration.
  * @returns {TrustRequest[]} Requests found.
  */
 function settingsRequests(config) {
@@ -132,7 +135,7 @@ function settingsRequests(config) {
       }),
     );
   }
-  if (config.zai_base_url) requests.push(zaiRequest(config.zai_base_url, { keys: ["zai_base_url"] }));
+  if (config.zai_base_url) requests.push(zaiRequest(String(config.zai_base_url), { keys: ["zai_base_url"] }));
   if (config.fetch_headers) {
     const detail = `${JSON.stringify(config.fetch_headers)} is sent with the pages that the agent reads`;
     requests.push(request(["headers", config.fetch_headers], "Web headers", detail, { keys: ["fetch_headers"] }));
@@ -249,7 +252,7 @@ export default class ProjectTrust {
   /**
    * @param {object} settings - Session dependencies.
    * @param {import("../shared/configManager.js").default} settings.configManager - Configuration, which also remembers the decisions.
-   * @param {object} [settings.options] - Command-line options.
+   * @param {Partial<CliOptions>} [settings.options] - Command-line options.
    * @param {string} [settings.root] - Project directory.
    * @param {((message: string) => Promise<boolean>)|null} [settings.confirm] - Asks the user; null when there is nobody to ask.
    * @param {(message: string) => void} [settings.notify] - Reports what is ignored.
@@ -314,7 +317,7 @@ export default class ProjectTrust {
 
   /**
    * @param {string} name - Server name.
-   * @param {object} config - Configuration as written in mcp.json.
+   * @param {ServerConfig} config - Configuration as written in mcp.json.
    * @returns {boolean} Whether the user approved this exact server.
    */
   allowsServer(name, config) {
@@ -324,7 +327,7 @@ export default class ProjectTrust {
   /**
    * Remembers a server that the user enabled with a command.
    * @param {string} name - Server name.
-   * @param {object} config - Configuration as written in mcp.json.
+   * @param {ServerConfig} config - Configuration as written in mcp.json.
    */
   approveServer(name, config) {
     this.#approve([serverRequest(name, config)]);

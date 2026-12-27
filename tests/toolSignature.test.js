@@ -24,7 +24,7 @@ function promptArguments(name) {
 /**
  * @param {string} name - Tool name.
  * @param {Array<{name: string}>} given - Arguments to write. The others are skipped.
- * @returns {{data: object|null, error: string|null}} Parsed call.
+ * @returns {import("../src/core/smartParser.js").ToolCall} Parsed call.
  */
 function call(name, given) {
   const values = promptArguments(name).map((argument) =>

@@ -1,6 +1,18 @@
 import { isDeepStrictEqual } from "node:util";
 import { contentBlocks, describeBlock } from "../infrastructure/contentBlocks.js";
 
+/** @import {ContentBlock} from "../shared/contracts.js" */
+
+/**
+ * Result of a tool, the same for the ones of Paser Mini and for the ones of MCP.
+ * @typedef {object} Outcome
+ * @property {string} kind - Where it comes from.
+ * @property {boolean} isError - Whether the tool failed.
+ * @property {ContentBlock[]} content - What it returned.
+ * @property {Record<string, unknown>} metadata - Other data of the server.
+ * @property {{type: string, content?: string}|null} action - Something to do in the terminal, instead of a text.
+ */
+
 /** Approximate size of a batch that was not sent: a larger one could make every later request fail. */
 const MAX_NOTE_CHARS = 20_000;
 const MIN_BLOCK_CHARS = 200;
@@ -21,12 +33,12 @@ function valueOf(text) {
  * Removes the structured result of an MCP server if its text says the same. The protocol asks servers to
  * send both, for older clients, and its Python SDK wraps simple values and lists as {"result": value}.
  * @param {Record<string, unknown>} metadata - Fields next to the content.
- * @param {Array<object>} blocks - Normalized content.
+ * @param {ContentBlock[]} blocks - Normalized content.
  * @returns {Record<string, unknown>} Metadata that adds something to the content.
  */
 function withoutCopy(metadata, blocks) {
   const { structuredContent, ...others } = metadata;
-  const texts = blocks.filter(({ type }) => type === "text").map(({ text }) => text);
+  const texts = blocks.filter(({ type }) => type === "text").map(({ text }) => text ?? "");
   if (!structuredContent || !texts.length) return metadata;
   const values = texts.map(valueOf);
   const shown = [texts, values, ...texts, ...values];
@@ -40,7 +52,7 @@ function withoutCopy(metadata, blocks) {
  * Normalizes tool returns while keeping remote metadata and local control actions separate.
  * @param {unknown} value - Raw tool return.
  * @param {boolean} [success] - Local execution status.
- * @returns {{kind: string, isError: boolean, content: Array<object>, metadata: object, action: object|null}} Tool result.
+ * @returns {Outcome} Tool result.
  */
 export function normalizeToolResult(value, success = true) {
   /** @type {Record<string, unknown>} */
@@ -76,7 +88,7 @@ export function normalizeToolResult(value, success = true) {
 
 /**
  * Formats a terminal-safe textual view, leaving the original blocks intact.
- * @param {object} outcome - Normalized result.
+ * @param {Outcome} outcome - Normalized result.
  * @returns {string} Textual result.
  */
 export function toolResultText(outcome) {
@@ -85,7 +97,7 @@ export function toolResultText(outcome) {
 
 /**
  * Writes the metadata of a result for the model.
- * @param {object} outcome - Normalized result.
+ * @param {Pick<Outcome, "metadata">} outcome - Normalized result.
  * @returns {string} Text, empty if there is none.
  */
 export function metadataText(outcome) {
@@ -97,18 +109,19 @@ export function metadataText(outcome) {
  * @typedef {object} CollectedResult
  * @property {string} [name] - Tool name.
  * @property {string} [response] - Text for the model, if there is no outcome.
- * @property {{mime_type?: string}|null} [result] - Raw value.
- * @property {{isError: boolean, content: Array<object>, metadata: object}} [outcome] - Normalized result.
+ * @property {unknown} [result] - Raw value.
+ * @property {boolean} [success] - Whether the tool did what it was asked.
+ * @property {Pick<Outcome, "isError"|"content"|"metadata">} [outcome] - Normalized result.
  */
 
 /**
  * Lists the blocks of a result, starting with the status of the tool.
  * @param {CollectedResult|string} entry - Executed result or parser error.
- * @returns {Array<object>} Ordered blocks.
+ * @returns {ContentBlock[]} Ordered blocks.
  */
 function resultBlocks(entry) {
   if (typeof entry === "string") return contentBlocks(entry);
-  if (!entry.outcome) return contentBlocks(entry.result?.mime_type ? entry.result : entry.response);
+  if (!entry.outcome) return contentBlocks(Object(entry.result).mime_type ? entry.result : entry.response);
   const { outcome } = entry;
   const metadata = metadataText(outcome);
   return [
@@ -120,8 +133,8 @@ function resultBlocks(entry) {
 
 /**
  * Builds ordered model input with explicit status and every block of each tool.
- * @param {Array} results - Executed results or parser errors.
- * @returns {string|Array<object>} Model input.
+ * @param {Array<CollectedResult|string>} results - Executed results or parser errors.
+ * @returns {string|ContentBlock[]} Model input.
  */
 export function toolResultsContent(results) {
   const blocks = results.flatMap(resultBlocks);
@@ -154,7 +167,7 @@ export function shorten(text, limit) {
  * are shortened and media is only named.
  * @param {string} reason - Why it did not receive them.
  * @param {object} batch - Calls of one reply.
- * @param {Array} batch.results - Executed results or parser errors, in call order.
+ * @param {Array<CollectedResult|string>} batch.results - Executed results or parser errors, in call order.
  * @param {Array<{data?: {name: string}|null}>} batch.pending - Calls that did not run.
  * @param {boolean} [onlyStatus] - Whether to leave out what the tools returned.
  * @returns {string} Note for the conversation history.
@@ -162,7 +175,9 @@ export function shorten(text, limit) {
 export function unsentBatchNote(reason, { results, pending }, onlyStatus = false) {
   const blocks = results.flatMap((entry) => (onlyStatus ? resultBlocks(entry).slice(0, 1) : resultBlocks(entry)));
   const limit = Math.max(MIN_BLOCK_CHARS, Math.floor(MAX_NOTE_CHARS / blocks.length));
-  const texts = blocks.map((block) => (block.type === "text" ? shorten(block.text, limit) : `[${block.type} omitted]`));
+  const texts = blocks.map((block) =>
+    block.type === "text" ? shorten(block.text ?? "", limit) : `[${block.type} omitted]`,
+  );
   const names = pending.map((call) => call.data?.name ?? "invalid call").join(", ");
   return [`[${reason}]`, ...texts, names && `Not executed: ${names}.`].filter(Boolean).join("\n\n");
 }

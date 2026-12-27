@@ -2,6 +2,7 @@ import parseCommandArguments from "../../utils/commandArguments.js";
 
 /** @import ChatManager from "../chatManager.js" */
 /** @import TerminalUI from "../terminalUI.js" */
+/** @typedef {{id: string, name: string, defaultModel: string}} ProviderEntry */
 
 /**
  * Handles AI-related commands such as connecting to providers and injecting messages.
@@ -55,9 +56,9 @@ class AICommands {
 
   /**
    * Resolves a provider argument (name, id, or index) to a provider entry.
-   * @param {Array<object>} providers - The list of available providers.
+   * @param {ProviderEntry[]} providers - The list of available providers.
    * @param {string} arg - The user-provided argument.
-   * @returns {object|null} The matched provider, or null if none or several match.
+   * @returns {ProviderEntry|null} The matched provider, or null if none or several match.
    * @private
    */
   static _resolveProvider(providers, arg) {
@@ -85,7 +86,7 @@ class AICommands {
    * @param {string} [providerArg] - Optional provider name, id, or index.
    */
   static async handleConnect(chatManager, ui, providerArg = "") {
-    const providers = chatManager.providerManager.getProviders();
+    const providers = chatManager.providerManager?.getProviders() ?? [];
     const trimmedArg = providerArg.trim();
     let selectedProvider;
 
@@ -99,7 +100,7 @@ class AICommands {
       const providerNames = providers.map((p) => p.name);
       ui.displayMenu("Select Provider", providerNames);
       const choice = await ui.requestInput("Provider: ");
-      const selectedIndex = parseInt(choice, 10);
+      const selectedIndex = parseInt(String(choice), 10);
 
       if (Number.isNaN(selectedIndex) || selectedIndex < 0 || selectedIndex >= providers.length) {
         ui.displayError("Invalid provider.");

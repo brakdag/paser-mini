@@ -6,12 +6,23 @@ import TOOL_DEFINITIONS from "../infrastructure/toolDefinitions.js";
 import { mcpSignature, toolSignature } from "../infrastructure/toolSignature.js";
 import normalizeArgumentNames from "../shared/toolArguments.js";
 
+/** @import {AnyNode, ArrayExpression, Identifier, Literal, MemberExpression, ObjectExpression, Property, SpreadElement, TemplateLiteral, UnaryExpression} from "acorn" */
+/** @import {JsonSchema} from "../shared/contracts.js" */
+/** @import {ToolDefinition} from "../infrastructure/toolDefinitions.js" */
+
+/** @typedef {(node: AnyNode, rawContent: string, evaluate: (child: AnyNode|null) => unknown) => unknown} Evaluator */
+
+/**
+ * Call that the model wrote: what it asks for, or why it cannot be read.
+ * @typedef {{data: {name: string, args: object}|null, error?: string|null, content?: string}} ToolCall
+ */
+
 const OPEN = "\u018f"; // Latin Capital Schwa
 const CLOSE = "\u0259"; // Latin Small Schwa
 
 /**
  * Builds the error for an argument syntax node that is not accepted as a literal value.
- * @param {object} node - Rejected syntax node.
+ * @param {AnyNode} node - Rejected syntax node.
  * @returns {Error} Unsupported expression error.
  */
 function unsupported(node) {
@@ -20,7 +31,7 @@ function unsupported(node) {
 
 /**
  * Accepts plain literals; regular expressions and BigInt values are rejected.
- * @param {object} node - Literal node.
+ * @param {Literal} node - Literal node.
  * @returns {unknown} Literal value.
  */
 function evaluateLiteral(node) {
@@ -30,7 +41,7 @@ function evaluateLiteral(node) {
 
 /**
  * Reads a bare identifier as its name, mapping the identifier undefined to the value.
- * @param {object} node - Identifier node.
+ * @param {Identifier} node - Identifier node.
  * @returns {string | undefined} Name or undefined.
  */
 function evaluateIdentifier(node) {
@@ -39,12 +50,13 @@ function evaluateIdentifier(node) {
 
 /**
  * Keeps a non-computed dotted path such as src.main.js as its source text.
- * @param {object} node - Member expression node.
+ * @param {MemberExpression} node - Member expression node.
  * @param {string} rawContent - Original call source.
  * @returns {string} Dotted path text.
  * @throws {Error} If the path does not start from a plain identifier.
  */
 function evaluateMemberPath(node, rawContent) {
+  /** @type {AnyNode} */
   let current = node;
   while (current.type === "MemberExpression" && !current.computed && !current.optional) {
     if (current.property.type !== "Identifier") throw new Error("Unsupported property name");
@@ -56,7 +68,7 @@ function evaluateMemberPath(node, rawContent) {
 
 /**
  * Accepts a plus or minus sign applied to a numeric literal.
- * @param {object} node - Unary expression node.
+ * @param {UnaryExpression} node - Unary expression node.
  * @returns {number} Signed number.
  */
 function evaluateSignedNumber(node) {
@@ -69,19 +81,19 @@ function evaluateSignedNumber(node) {
 
 /**
  * Accepts a template literal only when it contains no interpolated expressions.
- * @param {object} node - Template literal node.
+ * @param {TemplateLiteral} node - Template literal node.
  * @returns {string} Cooked template text.
  */
 function evaluatePlainTemplate(node) {
   if (node.expressions.length !== 0) throw unsupported(node);
-  return node.quasis[0].value.cooked;
+  return node.quasis[0].value.cooked ?? "";
 }
 
 /**
  * Evaluates each element of an array literal in order.
- * @param {object} node - Array expression node.
+ * @param {ArrayExpression} node - Array expression node.
  * @param {string} rawContent - Original call source.
- * @param {(child: object) => unknown} evaluate - Recursive evaluator for child nodes.
+ * @param {(child: AnyNode|null) => unknown} evaluate - Recursive evaluator for child nodes.
  * @returns {unknown[]} Element values.
  */
 function evaluateArray(node, rawContent, evaluate) {
@@ -90,11 +102,11 @@ function evaluateArray(node, rawContent, evaluate) {
 
 /**
  * Rejects object members that are not plain data properties with a static key.
- * @param {object} property - Object member node.
- * @returns {void}
+ * @param {Property|SpreadElement} property - Object member node.
+ * @returns {Property} The same member.
  * @throws {Error} If the member is a spread, method, accessor, shorthand or computed key.
  */
-function assertPlainProperty(property) {
+function plainProperty(property) {
   if (
     property.type !== "Property" ||
     property.computed ||
@@ -105,20 +117,20 @@ function assertPlainProperty(property) {
   ) {
     throw new Error("Unsupported object property");
   }
+  return property;
 }
 
 /**
  * Builds a plain object from data properties. Keys become own properties, so a "__proto__" key cannot alter the prototype.
- * @param {object} node - Object expression node.
+ * @param {ObjectExpression} node - Object expression node.
  * @param {string} rawContent - Original call source.
- * @param {(child: object) => unknown} evaluate - Recursive evaluator for child nodes.
+ * @param {(child: AnyNode|null) => unknown} evaluate - Recursive evaluator for child nodes.
  * @returns {object} Object with the evaluated values.
  */
 function evaluateObject(node, rawContent, evaluate) {
-  const entries = node.properties.map((property) => {
-    assertPlainProperty(property);
-    const key = property.key.type === "Identifier" ? property.key.name : property.key.value;
-    return [key, evaluate(property.value)];
+  const entries = node.properties.map((member) => {
+    const { key, value } = plainProperty(member);
+    return [key.type === "Identifier" ? key.name : Object(key).value, evaluate(value)];
   });
   return Object.fromEntries(entries);
 }
@@ -126,17 +138,18 @@ function evaluateObject(node, rawContent, evaluate) {
 /**
  * Evaluator for each accepted argument node type, selected by the node's type.
  * A Map avoids prototype lookups for type names.
- * @type {Map<string, (node: object, rawContent: string, evaluate: (child: object) => unknown) => unknown>}
  */
-const ARGUMENT_EVALUATORS = new Map([
-  ["Literal", evaluateLiteral],
-  ["Identifier", evaluateIdentifier],
-  ["MemberExpression", evaluateMemberPath],
-  ["UnaryExpression", evaluateSignedNumber],
-  ["TemplateLiteral", evaluatePlainTemplate],
-  ["ArrayExpression", evaluateArray],
-  ["ObjectExpression", evaluateObject],
-]);
+const ARGUMENT_EVALUATORS = new Map(
+  /** @type {Array<[string, Evaluator]>} */ ([
+    ["Literal", evaluateLiteral],
+    ["Identifier", evaluateIdentifier],
+    ["MemberExpression", evaluateMemberPath],
+    ["UnaryExpression", evaluateSignedNumber],
+    ["TemplateLiteral", evaluatePlainTemplate],
+    ["ArrayExpression", evaluateArray],
+    ["ObjectExpression", evaluateObject],
+  ]),
+);
 
 const EXPECTED_REJECTION = Symbol("expectedRejection");
 
@@ -153,8 +166,8 @@ function rejectCall(message) {
  * Maps positional arguments onto parameter names, using built-in parameters or MCP schema properties.
  * @param {string} name - Tool name, used in error text.
  * @param {unknown[]} args - Evaluated positional arguments.
- * @param {?object} toolDef - Built-in tool definition, if any.
- * @param {?object} mcpSchema - MCP schema, if any.
+ * @param {ToolDefinition|null} toolDef - Built-in tool definition, if any.
+ * @param {JsonSchema|null} mcpSchema - MCP schema, if any.
  * @returns {object} Arguments keyed by parameter name, or the joined text for free-form tools.
  * @throws {Error} If more arguments are given than parameters exist.
  */
@@ -166,6 +179,7 @@ function bindPositionalArgs(name, args, toolDef, mcpSchema) {
   if (args.length > keys.length) {
     throw rejectCall(`Parse error: ${name} accepts at most ${keys.length} arguments, got ${args.length}`);
   }
+  /** @type {Record<string, unknown>} */
   const finalArgs = {};
   args.forEach((val, i) => {
     if (keys[i]) finalArgs[keys[i]] = val;
@@ -200,7 +214,7 @@ class SmartToolParser {
    * invoking with Object.values() would shift every later argument when an
    * optional middle parameter is absent.
    * @param {string} name - The tool name.
-   * @param {object} args - The validated arguments keyed by parameter name.
+   * @param {Record<string, unknown>} args - The validated arguments keyed by parameter name.
    * @returns {Array<unknown>} The arguments in declared positional order.
    */
   buildPositionalArgs(name, args) {
@@ -224,7 +238,7 @@ class SmartToolParser {
   /**
    * Reads literal arguments without executing JavaScript expressions.
    * Bare names and dotted names remain strings for compatibility with paths.
-   * @param {object} node - Argument syntax node.
+   * @param {AnyNode|null} node - Argument syntax node.
    * @param {string} rawContent - Original call source.
    * @returns {unknown} Literal argument value.
    */
@@ -238,7 +252,7 @@ class SmartToolParser {
   /**
    * Parses a single tool call expression into structured data.
    * @param {string} rawContent - The raw expression string (e.g. write("path", "content")).
-   * @returns {{data: ?{name: string, args: object}, error: ?string}} Result.
+   * @returns {ToolCall} Result.
    */
   parseCall(rawContent) {
     try {
@@ -309,7 +323,7 @@ class SmartToolParser {
 
     const validation = this.validator.validate(name, finalArgs);
     if (!validation.isValid) throw rejectCall(`Validation: ${validation.errors.join("; ")}`);
-    return { data: { name, args: validation.correctedArgs }, error: null };
+    return { data: { name, args: validation.correctedArgs ?? {} }, error: null };
   }
 
   /**
@@ -319,7 +333,7 @@ class SmartToolParser {
    * @returns {number} Offset after the closing parenthesis, or -1.
    */
   _findProseCallEnd(source) {
-    let callEnd;
+    let callEnd = -1;
     try {
       const tokens = acorn.tokenizer(source, { ecmaVersion: 2020 });
       if (tokens.getToken().type !== acorn.tokTypes.name) return -1;
@@ -347,7 +361,7 @@ class SmartToolParser {
    * The expression's closing parenthesis ends a call without a closing marker.
    * @param {string} text - Response source.
    * @param {number} start - First character after the opening marker.
-   * @returns {{end: number, content: string, data: unknown, error: unknown}} Parsed call and boundary.
+   * @returns {ToolCall & {end: number, content: string}} Parsed call and boundary.
    */
   _readToolCall(text, start) {
     const nextOpen = text.indexOf(OPEN, start);
@@ -382,7 +396,7 @@ class SmartToolParser {
   /**
    * Extracts calls introduced by schwa; the closing schwa remains optional.
    * @param {string} text - Model response.
-   * @returns {Array<{data: unknown, content: string, error: unknown}>} Calls or errors.
+   * @returns {Array<ToolCall & {content: string}>} Calls or errors.
    */
   extractToolCalls(text) {
     const calls = [];

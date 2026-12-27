@@ -5,16 +5,17 @@ import reloadPrompt from "./reloadPrompt.js";
 
 /** @import ChatManager from "../chatManager.js" */
 /** @import TerminalUI from "../terminalUI.js" */
+/** @import {ServerConfig} from "../../shared/contracts.js" */
 
 const INVALID_INDEX = "Invalid index. Use /mcp to list available servers.";
 const CONFIG_FILE = path.join(".paser-mini", "config", "mcp.json");
 
 /**
  * @typedef {object} McpState
- * @property {object} chatManager The chat manager instance.
- * @property {object} ui The terminal UI instance.
+ * @property {ChatManager} chatManager The chat manager instance.
+ * @property {TerminalUI} ui The terminal UI instance.
  * @property {string} configPath Absolute path of mcp.json.
- * @property {object} config The parsed mcp.json content.
+ * @property {{mcpServers: Record<string, ServerConfig>}} config The parsed mcp.json content.
  * @property {string[]} serverNames Configured server names in display order.
  */
 
@@ -30,10 +31,11 @@ class McpCommands {
    */
   static async handleMcp(chatManager, ui, payload) {
     const configPath = path.join(process.cwd(), CONFIG_FILE);
+    /** @type {{mcpServers?: Record<string, ServerConfig>}} */
     let config = {};
 
     try {
-      config = JSON.parse(await fsp.readFile(configPath, "utf8"));
+      config = Object(JSON.parse(await fsp.readFile(configPath, "utf8")));
     } catch (e) {
       // A project without servers usually has no file.
       if (e.code !== "ENOENT") {
@@ -42,7 +44,14 @@ class McpCommands {
       }
     }
 
-    const state = { chatManager, ui, configPath, config, serverNames: Object.keys(config.mcpServers || {}) };
+    const { mcpServers = {} } = config;
+    const state = {
+      chatManager,
+      ui,
+      configPath,
+      config: { ...config, mcpServers },
+      serverNames: Object.keys(mcpServers),
+    };
     const [rawAction = "", ...args] = payload ? payload.split(/\s+/) : [];
     const action = rawAction.toLowerCase();
 
@@ -101,7 +110,7 @@ class McpCommands {
   /**
    * Checks whether a server already has the requested state. An enabled server without approval does not.
    * @param {string} name The server name.
-   * @param {object} config The server configuration.
+   * @param {ServerConfig} config The server configuration.
    * @param {boolean} desiredState True to enable, false to disable.
    * @returns {boolean} Whether there is nothing to change.
    */

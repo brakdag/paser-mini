@@ -262,9 +262,9 @@ test("executor preserves execution status separately from argument errors in ord
   const result = await ToolExecutor.execute(calls, h.engine, h.ui, stub({}), h.parser);
   assert.equal(result.errorCount, 1);
   assert.equal(result.executionErrorCount, 1);
-  assert.equal(result.results[0].success, false);
-  assert.match(result.results[1], /^ERR:/);
-  assert.equal(result.results[2].success, true);
+  assert.equal(Object(result.results[0]).success, false);
+  assert.match(String(result.results[1]), /^ERR:/);
+  assert.equal(Object(result.results[2]).success, true);
 });
 
 test("a success resets consecutive errors while total actions remain bounded", async () => {

@@ -21,14 +21,18 @@ const quote = (value) => `'${value.replaceAll("'", "'\\''")}'`;
 export default class SshSession {
   /**
    * @param {object} [options] - Injectable terminal implementation.
-   * @param {typeof import("node-pty").spawn} [options.spawn] - PTY factory for offline tests.
+   * @param {typeof import("node-pty").spawn|null} [options.spawn] - PTY factory for offline tests.
    */
   constructor({ spawn = null } = {}) {
     this.spawn = spawn;
+    /** @type {import("node-pty").IPty|null} */
     this.terminal = null;
+    /** @type {string|null} */
     this.target = null;
+    /** @type {string|null} */
     this.token = null;
     this.connectionAttempt = null;
+    /** @type {{token: string, resolve: (result: SshResult) => void, text: string, truncated: boolean, timer?: ReturnType<typeof setTimeout>}|null} */
     this.pending = null;
     /** @type {(text: string) => void} Live output sink. */
     this.output = () => {};
@@ -106,7 +110,7 @@ export default class SshSession {
     if (!this.terminal) throw new Error("No SSH session. Use /ssh connect [user@]host first.");
     if (this.pending) throw new Error("SSH is busy.");
     this.output = output;
-    const result = this.wait(this.token);
+    const result = this.wait(String(this.token));
     // Submit multiline input as one shell evaluation, with a single completion prompt.
     this.terminal.write(`eval ${quote(command)}\r`);
     return result;
@@ -121,7 +125,7 @@ export default class SshSession {
   wait(token, timeout = 0) {
     this.buffer = "";
     return new Promise((resolve) => {
-      this.pending = { token, resolve, text: "", truncated: false, timer: null };
+      this.pending = { token, resolve, text: "", truncated: false };
       if (timeout) this.pending.timer = setTimeout(() => this.disconnect("SSH connection timed out."), timeout);
     });
   }
@@ -182,7 +186,7 @@ export default class SshSession {
     this.pending = null;
     clearTimeout(pending.timer);
     const output = stripVTControlCharacters(pending.text).replace(/[\x00-\x08\x0b-\x1f\x7f]/g, ""); // eslint-disable-line no-control-regex
-    pending.resolve({ target: this.target, code, output, error, truncated: pending.truncated });
+    pending.resolve({ target: this.target ?? "", code, output, error, truncated: pending.truncated });
   }
 
   /**

@@ -130,13 +130,13 @@ test(
       },
     });
 
-    manager.providerManager = {
+    manager.providerManager = stub({
       async createAdapter() {
         const next = createAdapter(ui);
         t.mock.method(next.client, "post", adapter.client.post);
         return next;
       },
-    };
+    });
     const running = manager.run("Original request");
     const signal = await started.promise;
     terminal.emit("line", "/models models/new 0.4");

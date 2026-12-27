@@ -36,15 +36,19 @@ const INNER_BAR = "\u{fdd0}";
  * @returns {Array<{code: boolean, lines: string[]}>} Parts in order. The lines of the code are exact.
  */
 export function splitCodeBlocks(text) {
-  const parts = [{ code: false, lines: [] }];
+  /** @type {{code: boolean, lines: string[]}} */
+  let part = { code: false, lines: [] };
+  const parts = [part];
+  /** @type {{indent: number, marks: string}|null} */
   let fence = null;
   text.split("\n").forEach((line) => {
-    const { lines } = parts.at(-1);
+    const { lines } = part;
     if (fence) {
       const end = line.trim();
       if (end.length >= fence.marks.length && end === fence.marks[0].repeat(end.length)) {
         fence = null;
-        parts.push({ code: false, lines: [""] });
+        part = { code: false, lines: [""] };
+        parts.push(part);
       } else {
         // The block of a list item is indented as a whole; that margin is not part of the code.
         const margin = Math.min(fence.indent, line.search(/\S|$/));
@@ -56,7 +60,8 @@ export function splitCodeBlocks(text) {
     lines.push(marks ? "" : line);
     if (!marks) return;
     fence = { indent: indent.length, marks };
-    parts.push({ code: true, lines: [] });
+    part = { code: true, lines: [] };
+    parts.push(part);
   });
   return parts;
 }
@@ -68,6 +73,7 @@ export function splitCodeBlocks(text) {
  * @returns {string} Text with terminal styles.
  */
 export function formatLine(line) {
+  /** @type {string[]} */
   const codes = [];
   const prose = line.replace(CODE_SPAN, (source, _marks, code) => {
     // One space at each side only separates the code from its marks.
@@ -77,7 +83,7 @@ export function formatLine(line) {
   return latexSymbols(prose)
     .replace(BOLD, (_, marks, text) => (marks.length === 3 ? chalk.bold.italic(text) : chalk.bold(text)))
     .replace(ITALIC, (_, text) => chalk.italic(text))
-    .replace(HIDDEN_CODE, (hidden) => codes[hidden.codePointAt(0) - FIRST_CODE] ?? hidden);
+    .replace(HIDDEN_CODE, (hidden) => codes[Number(hidden.codePointAt(0)) - FIRST_CODE] ?? hidden);
 }
 
 /**

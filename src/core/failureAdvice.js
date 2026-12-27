@@ -16,7 +16,7 @@ const ADVICE = new Map([
  */
 export default function failureAdvice(error) {
   if (error.canRetry === false) return "";
-  const status = error.response?.status;
+  const status = error.response?.status ?? 0;
   if (status === 413 || (status === 400 && TOO_LONG.test(error.message))) {
     return "shorten the conversation with /trunc, start another with /reset, or choose a model with more context";
   }

@@ -315,7 +315,7 @@ class McpManager {
     }
     logger.info(`[McpManager] Spawning stdio MCP server: ${serverName}...`);
     const transport = await this.createStdioTransport({
-      command: String(resolvedConfig.command),
+      command: resolvedConfig.command ?? "",
       args: resolvedConfig.args || [],
       env: resolvedConfig.env,
       stderr: "pipe",

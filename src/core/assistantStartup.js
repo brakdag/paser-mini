@@ -1,13 +1,13 @@
 /** @import BaseAdapter from "../infrastructure/baseAdapter.js" */
 /** @import ChatManager from "./chatManager.js" */
-/** @import {ModelIdentity} from "../shared/contracts.js" */
+/** @import {Message, ModelIdentity} from "../shared/contracts.js" */
 
 const STARTUP_TIMEOUT_MS = 10000;
 
 /**
  * Replaces a live history in place, because adapters and callers share the array.
  * @param {Pick<BaseAdapter, "getHistory">} assistant - History owner.
- * @param {Array} entries - Replacement entries.
+ * @param {Message[]} entries - Replacement entries.
  */
 export function replaceHistory(assistant, entries) {
   const history = assistant.getHistory();
@@ -26,7 +26,7 @@ export async function startWithDeadline(start, controller) {
     () => controller.abort(new Error("Session startup timed out after 10 seconds")),
     STARTUP_TIMEOUT_MS,
   );
-  let onAbort;
+  let onAbort = () => {};
   try {
     await Promise.race([
       Promise.resolve().then(() => start(signal)),
@@ -48,15 +48,17 @@ export async function startWithDeadline(start, controller) {
  * @param {ChatManager} session - Active chat session, only read here.
  * @param {object} change - Requested change.
  * @param {string} change.providerId - Target provider.
- * @param {ModelIdentity} change.model - Target model identity, name and temperature.
- * @param {object} change.configOverrides - Candidate configuration, not persisted.
+ * @param {Required<ModelIdentity>} change.model - Target model identity, name and temperature.
+ * @param {Record<string, unknown>} change.configOverrides - Candidate configuration, not persisted.
  * @param {boolean} change.preserveHistory - Whether the conversation continues in the candidate.
  * @returns {Promise<BaseAdapter>} Started adapter, ready to be activated.
  */
 export async function prepareAssistant(session, { providerId, model, configOverrides, preserveHistory }) {
-  const { configManager, systemInstruction, user } = session;
+  const { configManager, providerManager, systemInstruction, user } = session;
+  if (!providerManager) throw new Error("This session cannot change its provider.");
+  /** @type {Record<string, unknown>} */
   const candidateConfig = { ...configOverrides, model_name: model.name };
-  const candidate = await session.providerManager.createAdapter({
+  const candidate = await providerManager.createAdapter({
     providerId,
     ui: session.ui,
     userNickname: user.nickname,

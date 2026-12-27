@@ -11,6 +11,8 @@ import FountainFormat from "../formats/fountainFormat.js";
 
 /** @import ChatManager from "./chatManager.js" */
 /** @import {Identity, ModelIdentity, Ui} from "../shared/contracts.js" */
+/** @import CommandHandler from "./commandHandler.js" */
+/** @import {SshResult} from "./sshSession.js" */
 
 /**
  * Manages the terminal user interface, including message display,
@@ -21,7 +23,7 @@ import FountainFormat from "../formats/fountainFormat.js";
 class TerminalUI {
   /**
    * Gets the current input queue from the TerminalInput module.
-   * @returns {Array} The queue of pending inputs.
+   * @returns {string[]} The queue of pending inputs.
    */
   get inputQueue() {
     return this.input.inputQueue;
@@ -38,6 +40,7 @@ class TerminalUI {
     this.model = { nickname: "paser_mini" };
     this.renderingMode = "IRC";
 
+    /** @type {Record<string, IRCFormat|CleanFormat|FountainFormat>} */
     this.formatPlugins = {
       IRC: new IRCFormat(),
       CLEAN: new CleanFormat(),
@@ -52,7 +55,7 @@ class TerminalUI {
    * @param {object} handler The command handler instance.
    */
   setCommandHandler(handler) {
-    this.input.commandHandler = handler;
+    this.input.commandHandler = /** @type {CommandHandler} */ (handler);
   }
 
   /**
@@ -75,7 +78,7 @@ class TerminalUI {
   /**
    * Sets the agent nickname and propagates the change to the config.
    * @param {string} newNick The new nickname of the agent.
-   * @param {ChatManager} [chatManager] The chat manager instance for persistence.
+   * @param {ChatManager|null} [chatManager] The chat manager instance for persistence.
    */
   setAgentNickname(newNick, chatManager = null) {
     this.model.nickname = newNick;
@@ -138,7 +141,7 @@ class TerminalUI {
    * Displays a chat message in the terminal and logs it.
    * @param {string} nickname The nickname of the sender.
    * @param {string} text The message text.
-   * @param {string} [timestamp] Optional override for the timestamp.
+   * @param {string|null} [timestamp] Optional override for the timestamp.
    */
   displayChatMessage(nickname, text, timestamp = null) {
     this._prepareOutput();
@@ -248,9 +251,9 @@ class TerminalUI {
    * Displays the final status of a tool operation.
    * @param {string} name The name of the tool.
    * @param {boolean} success Whether the operation was successful.
-   * @param {string} detail The detail of the operation.
+   * @param {string} [detail] The detail of the operation.
    */
-  displayToolStatus(name, success, detail) {
+  displayToolStatus(name, success, detail = "") {
     this._prepareOutput();
     const statusIcon = success ? "✓" : "✗";
     const statusColor = success ? chalk.green : chalk.red;
@@ -271,7 +274,7 @@ class TerminalUI {
    * Shows a tool that ended.
    * @param {string} name The name of the tool.
    * @param {boolean} success Whether the operation was successful.
-   * @param {string} detail The detail of the operation.
+   * @param {string} [detail] The detail of the operation.
    */
   endToolMonitoring(name, success, detail) {
     this.displayToolStatus(name, success, detail);
@@ -318,9 +321,9 @@ class TerminalUI {
 
   /**
    * Gives a remote operation exclusive terminal input until it finishes.
-   * @param {object} session - Remote terminal session.
-   * @param {(output: (text: string) => void) => Promise<object>} operation - Terminal operation to await.
-   * @returns {Promise<object>} Captured remote result.
+   * @param {Parameters<TerminalInput["withTerminal"]>[0]} session - Remote terminal session.
+   * @param {(output: (text: string) => void) => Promise<SshResult>} operation - Terminal operation to await.
+   * @returns {Promise<SshResult>} Captured remote result.
    */
   withTerminal(session, operation) {
     return this.input.withTerminal(session, operation);

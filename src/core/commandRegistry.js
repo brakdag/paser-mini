@@ -350,5 +350,5 @@ export function findCommand(input) {
   const found = NAMED_ENTRIES.map(({ name, entry }) => ({ entry, payload: argumentsAfter(input, name) })).find(
     ({ entry, payload }) => payload !== null && ARGUMENT_RULES[entry.args](payload),
   );
-  return found ?? null;
+  return /** @type {{entry: CommandEntry, payload: string}|undefined} */ (found) ?? null;
 }

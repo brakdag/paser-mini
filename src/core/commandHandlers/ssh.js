@@ -3,6 +3,7 @@ import { normalizeToolResult } from "../toolResult.js";
 
 /** @import ChatManager from "../chatManager.js" */
 /** @import TerminalUI from "../terminalUI.js" */
+/** @import SshSession from "../sshSession.js" */
 
 /**
  * Handles the /ssh command: a persistent, manually controlled remote shell whose results are shared with the agent.
@@ -35,7 +36,7 @@ class SshCommands {
   /**
    * Reports whether the persistent SSH shell is connected.
    * @param {TerminalUI} ui - Interactive user interface.
-   * @param {object} session - The SSH session owned by the chat.
+   * @param {SshSession} session - The SSH session owned by the chat.
    * @returns {void}
    */
   static status(ui, session) {
@@ -46,7 +47,7 @@ class SshCommands {
    * Closes the SSH session and tells the agent that it was closed.
    * @param {ChatManager} chatManager - Chat owning the SSH session.
    * @param {TerminalUI} ui - Interactive user interface.
-   * @param {object} session - The SSH session owned by the chat.
+   * @param {SshSession} session - The SSH session owned by the chat.
    * @returns {void}
    */
   static disconnect(chatManager, ui, session) {
@@ -62,7 +63,7 @@ class SshCommands {
    * Opens the remote shell in the interactive terminal and records only the target in history.
    * @param {ChatManager} chatManager - Chat owning the SSH session.
    * @param {TerminalUI} ui - Interactive user interface.
-   * @param {object} session - The SSH session owned by the chat.
+   * @param {SshSession} session - The SSH session owned by the chat.
    * @param {string} target - The [user@]host argument of /ssh connect.
    * @returns {Promise<void>} Resolves when the connection attempt has been reported.
    */
@@ -89,7 +90,7 @@ class SshCommands {
    * Runs one command in the remote shell and asks the agent for guidance on its output.
    * @param {ChatManager} chatManager - Chat owning the SSH session.
    * @param {TerminalUI} ui - Interactive user interface.
-   * @param {object} session - The SSH session owned by the chat.
+   * @param {SshSession} session - The SSH session owned by the chat.
    * @param {string} command - The literal remote command.
    * @returns {Promise<void>} Resolves after the guidance turn completes.
    */

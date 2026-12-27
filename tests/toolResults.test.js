@@ -307,7 +307,7 @@ test("the note of a batch that was not sent stays small and still shows every to
       assert.equal(result.executionErrorCount, isError ? 1 : 0);
       assert.equal(result.terminate, type === "FOUNTAIN_INJECTION" && !isError);
       assert.equal(ui.displayed.length, isError ? 0 : 1);
-      if (isError) assert.equal(result.results[0].outcome.isError, true);
+      if (isError) assert.equal(Object(result.results[0]).outcome.isError, true);
     });
   });
 });

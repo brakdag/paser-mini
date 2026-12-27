@@ -1,6 +1,7 @@
 import DEFAULT_MODELS from "./providerDefaults.js";
 
 /** @import {ProviderUi, Settings} from "../shared/contracts.js" */
+/** @import BaseAdapter from "./baseAdapter.js" */
 
 /**
  * Manages the registration and instantiation of AI provider adapters.
@@ -75,7 +76,7 @@ class ProviderManager {
 
   /**
    * Retrieves a list of all registered providers.
-   * @returns {Array<object>} A list of providers with their IDs and configuration.
+   * @returns {Array<{id: string, name: string, defaultModel: string}>} A list of providers with their IDs and configuration.
    */
   getProviders() {
     return Object.entries(this.providers).map(([id, info]) => ({
@@ -92,7 +93,7 @@ class ProviderManager {
    * @param {Settings} params.configManager - The configuration manager for the adapter.
    * @param {string} [params.userNickname] - The nickname of the user.
    * @param {string} [params.agentNickname] - The nickname of the agent.
-   * @returns {Promise<object>} The instantiated adapter instance.
+   * @returns {Promise<BaseAdapter>} The instantiated adapter instance.
    * @throws {Error} If the providerId is not supported.
    */
   async createAdapter({ providerId, ui, configManager, userNickname = "user", agentNickname = "assistant" }) {

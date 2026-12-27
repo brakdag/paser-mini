@@ -1,6 +1,9 @@
 import readline from "readline";
 import terminalText from "../utils/terminalText.js";
 
+/** @import CommandHandler from "./commandHandler.js" */
+/** @import {SshResult} from "./sshSession.js" */
+
 /** In this mode the terminal marks what is pasted. Without it, each pasted line break looks like Enter. */
 const PASTE_MODE = { on: "\x1b[?2004h", off: "\x1b[?2004l" };
 
@@ -22,11 +25,14 @@ export class TerminalInput {
    * Initializes the TerminalInput instance.
    */
   constructor() {
+    /** @type {readline.Interface|null} */
     this.rl = null;
+    /** @type {string[]} */
     this.inputQueue = [];
     this.inputResolver = null;
     /** @type {((answer: string|null) => void)|null} Receives the next line, before commands and the queue. */
     this.confirmationResolver = null;
+    /** @type {CommandHandler|null} */
     this.commandHandler = null;
     /** @type {import("./responsePreview.js").default|null} Response that is arriving, which goes above the line. */
     this.preview = null;
@@ -52,7 +58,7 @@ export class TerminalInput {
     });
     // After Ctrl+Z and fg, readline leaves the input paused, and without input the application would end.
     this.rl.on("SIGCONT", () => {
-      this.rl.resume();
+      this.rl?.resume();
       this.#setPasteMode(true);
     });
     this.rl.once("close", () => {
@@ -147,7 +153,7 @@ export class TerminalInput {
     };
     edit.forEach((listener) => input.removeListener("keypress", listener));
     input.on("keypress", onKey);
-    this.rl.once("close", () => input.removeListener("keypress", onKey));
+    this.rl?.once("close", () => input.removeListener("keypress", onKey));
   }
 
   /**
@@ -184,7 +190,7 @@ export class TerminalInput {
 
   /** Writes the line being edited, starting in the row of the cursor. */
   drawLine() {
-    this.rl.prompt(true);
+    this.rl?.prompt(true);
   }
 
   /**
@@ -192,8 +198,8 @@ export class TerminalInput {
    * @returns {number} Rows from its beginning to the cursor.
    */
   leaveLine() {
-    Object.assign(this.rl, { prevRows: 0 });
-    return this.rl.getCursorPos().rows;
+    Object.assign(Object(this.rl), { prevRows: 0 });
+    return this.rl?.getCursorPos().rows ?? 0;
   }
 
   /**
@@ -204,7 +210,7 @@ export class TerminalInput {
     const text = terminalText(pasted.replace(/[\u2028\u2029]/g, "\n")).replace(/^\n+|\n+$/g, "");
     const lines = text.split("\n").length;
     if (lines > 1) this.#pastes.push(text);
-    this.#edit(() => this.rl.write(lines > 1 ? `[Pasted #${this.#pastes.length}: ${lines} lines]` : text));
+    this.#edit(() => this.rl?.write(lines > 1 ? `[Pasted #${this.#pastes.length}: ${lines} lines]` : text));
   }
 
   /**
@@ -225,7 +231,7 @@ export class TerminalInput {
     if (this.inputQueue.length > 0) {
       const input = this.inputQueue.shift();
       process.stdout.write(prompt);
-      return input;
+      return input ?? null;
     }
 
     if (this.closed) return null;
@@ -242,8 +248,8 @@ export class TerminalInput {
    * Temporarily transfers the physical terminal to a user-owned interactive session.
    * Keystrokes bypass readline, queues and session logs, including passwords.
    * @param {{write: (keys: string) => void, resize: (columns: number, rows: number) => void}} session - Interactive terminal.
-   * @param {(output: (text: string) => void) => Promise<object>} operation - Operation completed by the remote shell.
-   * @returns {Promise<object>} Operation result after restoring chat input.
+   * @param {(output: (text: string) => void) => Promise<SshResult>} operation - Operation completed by the remote shell.
+   * @returns {Promise<SshResult>} Operation result after restoring chat input.
    */
   async withTerminal(session, operation) {
     if (!process.stdin.isTTY || !process.stdout.isTTY || !this.rl || this.closed) {

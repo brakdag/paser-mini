@@ -7,10 +7,11 @@ import { environmentVariable } from "../shared/environment.js";
 /**
  * Issue or comment, as GitHub describes it. The API gives many more fields.
  * @typedef {object} ApiEntry
- * @property {number} id - Identifier.
+ * @property {number} [id] - Identifier.
  * @property {number} [number] - Number of the issue.
  * @property {string} [title] - Title of the issue.
  * @property {string|null} [body] - Text.
+ * @property {string} [state] - Whether the issue is open or closed.
  * @property {{login: string}} [user] - Author.
  * @property {string} [author_association] - Relation of the author with the repository.
  * @property {Array<string|{name: string}>} [labels] - Labels of the issue.
@@ -108,7 +109,7 @@ export default class GithubTools {
 
   /**
    * Prepares the repository identifier and authentication headers for a request.
-   * @param {string} [repo] The repository identifier.
+   * @param {string|null} [repo] The repository identifier.
    * @returns {Promise<{targetRepo: string, headers: object}>} The prepared request data.
    */
   async #prepareRequest(repo) {
@@ -134,7 +135,7 @@ export default class GithubTools {
 
   /**
    * Lists issues for a given repository.
-   * @param {string} [repo] The repository identifier.
+   * @param {string|null} [repo] The repository identifier.
    * @returns {Promise<ApiEntry[]>} A list of issues.
    */
   async listIssues(repo) {
@@ -145,7 +146,7 @@ export default class GithubTools {
   /**
    * Lists the open issues with what the model needs to understand them. The API adds about 4 KB of addresses
    * and identifiers to each one.
-   * @param {string} [repo] The repository identifier.
+   * @param {string|null} [repo] The repository identifier.
    * @returns {Promise<Array<object>>} A summary of each issue, with its complete text.
    */
   async summarizeIssues(repo) {
@@ -190,7 +191,7 @@ export default class GithubTools {
    * Creates a new issue in a repository.
    * @param {string} title The title of the issue.
    * @param {string} body The body text of the issue.
-   * @param {string} [repo] The repository identifier.
+   * @param {string|null} [repo] The repository identifier.
    * @returns {Promise<string>} A success message.
    */
   async createIssue(title, body, repo) {
@@ -202,7 +203,7 @@ export default class GithubTools {
   /**
    * Edits an existing issue.
    * @param {number|string} issueNumber The issue number to edit.
-   * @param {string} [repo] The repository identifier.
+   * @param {string|null} [repo] The repository identifier.
    * @param {string} [title] The new title for the issue.
    * @param {string} [body] The new body for the issue.
    * @returns {Promise<string>} A success message.
@@ -224,7 +225,7 @@ export default class GithubTools {
   /**
    * Closes an existing issue.
    * @param {number|string} issueNumber The issue number to close.
-   * @param {string} [repo] The repository identifier.
+   * @param {string|null} [repo] The repository identifier.
    * @returns {Promise<string>} A success message.
    */
   async closeIssue(issueNumber, repo) {
@@ -237,7 +238,7 @@ export default class GithubTools {
    * Posts a comment to an issue.
    * @param {number|string} issueNumber The issue number to comment on.
    * @param {string} body The content of the comment.
-   * @param {string} [repo] The repository identifier.
+   * @param {string|null} [repo] The repository identifier.
    * @returns {Promise<string>} A success message.
    */
   async postComment(issueNumber, body, repo) {
@@ -264,7 +265,7 @@ export default class GithubTools {
    * Adds a label to an issue.
    * @param {number|string} issueNumber The issue number to label.
    * @param {string} label The label to add.
-   * @param {string} [repo] The repository identifier.
+   * @param {string|null} [repo] The repository identifier.
    * @returns {Promise<string>} A success message.
    */
   async addLabel(issueNumber, label, repo) {
@@ -277,7 +278,7 @@ export default class GithubTools {
    * Removes a label from an issue.
    * @param {number|string} issueNumber The issue number to modify.
    * @param {string} label The label to remove.
-   * @param {string} [repo] The repository identifier.
+   * @param {string|null} [repo] The repository identifier.
    * @returns {Promise<string>} A success message.
    */
   async removeLabel(issueNumber, label, repo) {
@@ -291,7 +292,7 @@ export default class GithubTools {
   /**
    * Retrieves comments for a specific issue.
    * @param {number|string} issueNumber The issue number.
-   * @param {string} [repo] The repository identifier.
+   * @param {string|null} [repo] The repository identifier.
    * @returns {Promise<ApiEntry[]>} A list of comments.
    */
   async getIssueComments(issueNumber, repo) {

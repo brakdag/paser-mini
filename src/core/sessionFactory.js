@@ -63,7 +63,7 @@ export default async function createSession({
     if (session.toolContexts) return;
     const names = ["memoryTools", "systemTools", "utilTools"];
     const [memory, system, util] = await Promise.all(names.map((name) => resolveTool(name)));
-    session.toolContexts = { memory, system, util };
+    session.toolContexts = Object({ memory, system, util });
     session.bindToolContexts();
   };
   if (!pureMode) await session.prepareToolContexts();

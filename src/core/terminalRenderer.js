@@ -8,6 +8,7 @@ const MIN_COLUMN_WIDTH = 5;
 /** Style sequences that the interface adds, and the one that ends each of them: bold, italic and code. */
 // eslint-disable-next-line no-control-regex -- Escape sequences are what must not be split.
 const STYLE = /(\u{1b}\[\d+m)/u;
+/** @type {Record<string, string>} */
 const ENDS = { "\u{1b}[1m": "\u{1b}[22m", "\u{1b}[3m": "\u{1b}[23m", "\u{1b}[36m": "\u{1b}[39m" };
 
 const graphemes = new Intl.Segmenter();
@@ -49,6 +50,7 @@ function splitWord(word, width) {
  * @returns {string[]} Rows with complete styles.
  */
 function closeStyles(rows) {
+  /** @type {string[]} */
   let open = [];
   return rows.map((row) => {
     const start = open.join("");
@@ -69,6 +71,7 @@ function closeStyles(rows) {
  * @returns {string[]} Rows that fit.
  */
 function wrap(text, width) {
+  /** @type {string[]} */
   const rows = [];
   // The spaces are kept, because they may be part of the code.
   text.split(" ").forEach((word) => {
@@ -87,6 +90,7 @@ function wrap(text, width) {
  */
 function columnWidths(rows, available) {
   const needed = rows[0].map((_, column) => Math.max(...rows.map((row) => stringWidth(row[column]))));
+  /** @type {number[]} */
   const widths = [];
   let rest = available;
   needed

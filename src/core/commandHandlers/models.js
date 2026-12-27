@@ -2,16 +2,17 @@ import parseCommandArguments from "../../utils/commandArguments.js";
 
 /** @import ChatManager from "../chatManager.js" */
 /** @import TerminalUI from "../terminalUI.js" */
+/** @import {Settings} from "../../shared/contracts.js" */
 
 /**
  * Reads the models rejected by each provider. The former single list did not record
  * which provider each model belonged to, so it is ignored until the next scan.
- * @param {object} configManager - Configuration storage.
+ * @param {Settings} configManager - Configuration storage.
  * @returns {Record<string, string[]>} Unavailable models by provider ID.
  */
 function unavailableByProvider(configManager) {
   const saved = configManager.get("unavailable_models", {});
-  return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+  return saved && typeof saved === "object" && !Array.isArray(saved) ? Object(saved) : {};
 }
 
 /**
@@ -51,6 +52,7 @@ class ModelCommands {
     try {
       const arg = parts[1]?.replace(/^["']|["']$/g, "");
       const isIndex = arg !== undefined && /^\d+$/.test(arg);
+      /** @type {string|undefined} */
       let modelName = arg;
 
       if (arg === undefined || isIndex || chatManager.assistant.providerId !== "GEMINI") {
