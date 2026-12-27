@@ -53,12 +53,6 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
   - **Problema:** un tercio de `src/` son comentarios, porque ESLint exige JSDoc hasta en las funciones flecha. Hay 71 líneas que dicen «Always true» o «True if the operation succeeded» en comandos que devuelven `true` incluso cuando fallan.
   - **Propuesta:** quitar `ArrowFunctionExpression` de la regla, hacer que los comandos no devuelvan nada y borrar los comentarios que repiten el nombre. Permitir `for...of`: por prohibirlo hay bucles con índice evitables y tres excepciones a la regla.
 
-- [ ] **D51 · Media · S · Poner al día la documentación.**
-  - **Datos viejos:** los proveedores son once, no doce (`operations.md`, `runtime.md` y `tool-results.md`). `runtime.md` describe las respuestas vacías como eran antes de D25. En `operations.md` falta `xclip`, que usa `/paste`, y el sonido ya no se busca en el proyecto.
-  - **Mapa para agentes:** `robots.txt` y `sitemap.xml` citan 12 rutas que no existen, y `ARCHITECTURE.md` manda a leerlos. Reemplazarlos por un `AGENTS.md` breve con comandos, convenciones y reglas.
-  - **Licencia:** `docs/cleanCode.md` es una copia de [clean-code-javascript](https://github.com/ryanmcdermott/clean-code-javascript), con licencia MIT, sin su aviso. Dejar un enlace o agregar el aviso.
-  - **Idioma:** `documentation_policy.md` exige planes en inglés y en `docs/plans/`, que no existe, mientras que el TODO, el diagnóstico y el historial están en español. Ajustar la política a lo que se hace.
-
 - [ ] **D52 · Baja · S · Controles más rápidos y CI más prolija.**
   - **Local:** `npm run check` tarda 3 minutos en esta máquina. Con `--cache`, Prettier baja de 17 a 5 s, y ESLint en `src/tools`, de 32 a 12 s. Usarla solo en local: `no-cycle` y otras reglas miran varios archivos y necesitan la corrida completa de la CI.
   - **CI:** limitar `push` a `main`, porque cada PR de una rama propia corre dos veces, y fijar las acciones por SHA.

@@ -88,5 +88,5 @@ acknowledgment to the model.
 
 `tests/toolResults.test.js` exercises MCP → parser/engine → turn → model input,
 terminal rendering, control actions, turn limits and the actual serialized wire
-payload of all twelve adapters with simulated transports; no remote credentials
+payload of all eleven adapters with simulated transports; no remote credentials
 or service calls are required.

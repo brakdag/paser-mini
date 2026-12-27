@@ -1,8 +1,12 @@
-<!-- Navigation: See /robots.txt for the Cognitive Navigation Map -->
-
 # Detailed Technical Architecture
 
 This project follows a modular ReAct (Reasoning and Acting) architecture designed for extreme token efficiency and zero-overhead execution. Below is the conceptual breakdown of the system:
+
+### 🚪 Entry (`src/main.js`, `src/app.js`)
+
+`main.js` only turns on the cache of compiled modules, because that has to go before loading them, and starts
+`app.js`. That one reads the options, asks about [project trust](operations.md#project-trust), builds the prompt and
+runs a session, a pipeline or the GitHub mode. `ApplicationLifecycle` closes everything that they open.
 
 ### ⚙️ Core Engine (`src/core/`)
 
@@ -46,9 +50,9 @@ See the [path policy](local-tools.md#project-path-policy) and [run execution pol
 
 ### ⏱️ Temporal Context Protocol
 
-To ensure absolute transparency, the data presented to the user is identical to the data sent to the LLM.
-- **Information Symmetry**: No filtering of timestamps or nicknames is allowed in the communication layer.
-- **Semantic Structure**: Messages follow the `[HH:mm] <Nickname> Content` format, leveraging the model's understanding of chat logs.
+By default, the model receives the text of each message, without the time or the nickname that the terminal shows.
+- **Information Symmetry**: With `/true`, it receives the same conversation that the user sees.
+- **Semantic Structure**: Those messages follow the `[HH:mm] <Nickname> Content` format, leveraging the model's understanding of chat logs.
 - **Forensic Auditing**: The `/s` command captures the exact raw payload dispatched to the server.
 
 ### ↻ Data Flow

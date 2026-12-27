@@ -87,6 +87,7 @@ test isolation and type-checking limitations.
 - [Architecture](docs/ARCHITECTURE.md): system structure.
 - [Changelog](CHANGELOG.md): notable changes.
 - [Contributing](CONTRIBUTING.md): setup, checks and commit conventions.
+- [Instructions for agents](AGENTS.md): commands, structure and conventions of the code.
 - [Security](SECURITY.md): supported versions, reporting and the security model.
 
 ## License

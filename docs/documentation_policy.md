@@ -1,13 +1,14 @@
-# Documentation and Planning Policy
+# Documentation policy
 
-## 1. Language Requirement
+| What | Language | Where |
+| --- | --- | --- |
+| Reference: how it works now | English | `README.md`, `docs/`, `AGENTS.md` |
+| Changes that a user notices | English | `CHANGELOG.md` |
+| Code, comments, commits and pull requests | English | |
+| Pending tasks and plans | Spanish | `TODO.md` |
+| Finished tasks, with their evidence | Spanish | `docs/work-history-<date>.md` |
+| Audits | The one of whoever reads them | `docs/audits/<date>/` |
 
-All plans, technical specifications, and architectural documents must be written exclusively in **English**. No other language is permitted for these documents to ensure consistency and accessibility across different agent instances.
+The reference only describes the current behaviour. What it was like before goes in the changelog or the history.
 
-## 2. Planning Mode Constraints
-
-When an agent is instructed to create a plan or is operating in "Plan Mode", it is strictly forbidden from editing any source code files. The agent must focus solely on analysis, design, and documentation until the plan is approved and the execution phase is explicitly triggered.
-
-## 3. Storage Location
-
-All planning documents must be stored in the `docs/plans` directory. Any document created outside this path that serves as a project plan is considered out of compliance.
+An agent that is asked for a plan does not edit the source code until the plan is approved.

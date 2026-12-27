@@ -26,5 +26,7 @@ Maintainability is not a static state; it is a constant operational hygiene. A m
 * **Principle of Least Astonishment (POLA):** Code should behave exactly as its name and signature suggest. No hidden side effects.
 * **Testability:** If code is difficult to test, it is poorly designed. Tests are the living documentation and the safety net of the system.
 
+For examples in JavaScript, see [clean-code-javascript](https://github.com/ryanmcdermott/clean-code-javascript).
+
 ---
 *Note: Mastery in development does not reside in syntax, but in the rigorous management of dependencies and the constant reduction of entropy.*
