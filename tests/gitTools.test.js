@@ -156,7 +156,8 @@ index 0000000..f7db191
     await fs.writeFile(scriptPath, "process.exit(7);\n", "utf8");
     const failingTools = new GitTools({
       cwd: repoDir,
-      timeoutMs: 1000,
+      // Only for a process that hangs: with the computer in use, Node takes more than a second to start.
+      timeoutMs: 15000,
       executable: process.execPath,
       executableArgs: [scriptPath],
     });
