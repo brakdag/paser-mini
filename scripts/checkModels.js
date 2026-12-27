@@ -2,6 +2,7 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { BUNDLED_MODELS } from "../src/infrastructure/providerDefaults.js";
+import reportAnswers from "./askModels.js";
 
 const TIMEOUT_MS = 30000;
 const ATTEMPTS = 3;
@@ -159,4 +160,9 @@ async function main() {
   process.exitCode = 1;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [mode, ...providers] = process.argv.slice(2);
+  if (mode === "--live") {
+    if (!(await reportAnswers(providers))) process.exitCode = 1;
+  } else await main();
+}

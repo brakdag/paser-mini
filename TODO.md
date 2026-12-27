@@ -30,10 +30,7 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
   - **Dónde:** `resolveBaseURL` en `src/infrastructure/zai/adapter.js`, y `src/core/sessionFactory.js`, que elige el modelo sin mirar la dirección.
   - **Propuesta:** con el plan activo, empezar con `glm-5.3-flash` y sumar esa lista a `npm run check:models`. Antes, decidir si conviene mantener la opción: Z.AI [solo permite usar el plan](https://docs.z.ai/devpack/tool/others) en las herramientas de su lista, y Paser Mini no está.
 
-- [ ] **D62 · Media · S · Comprobar que los modelos predeterminados responden.**
-  - **Problema:** `npm run check:models` confirma que existen, no que funcionen. Los planes gratuitos se recortan sin aviso: un modelo puede seguir en el catálogo y rechazar los pedidos, o tardar demasiado.
-  - **Dónde:** `scripts/checkModels.js` y `checkAvailability` en cada adaptador.
-  - **Propuesta:** `npm run check:models -- --live`, que haga un pedido mínimo por cada proveedor con clave y muestre si responde, en cuánto tiempo y el error. Lo corre la persona a mano; la CI no usa claves.
+- [ ] **D62 · Media · S · Probar los modelos predeterminados con pedidos reales.** `npm run check:models -- --live` le hace una pregunta corta a cada proveedor con clave y muestra si responde, cuánto tarda y el error. Usa las claves de la persona, así que lo corre ella. Con el resultado, cambiar los que no respondan.
 
 ### Menos tokens
 
