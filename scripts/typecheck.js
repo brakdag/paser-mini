@@ -1,10 +1,16 @@
+import { once } from "node:events";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 import ts from "typescript";
 
 /** Folders where every diagnostic of the strict mode is an error. They do not depend on the others. */
 const STRICT_FOLDERS = ["src"];
+
+/** Free memory to run both controls at the same time. They take 850 MB together, and 550 one after the other. */
+const PARALLEL_MEMORY = 1200 * 1024 * 1024;
 
 /**
  * Checks some folders in strict mode, except that the caught errors do not have to be checked before using them.
@@ -90,21 +96,34 @@ export function compareBaseline(actual, expected) {
 }
 
 /**
- * Runs the ratchet; baseline updates are explicit and require diff review.
+ * Runs the strict control in another thread, because each control takes half a minute and does not need the other.
+ * @param {string} root - Project containing jsconfig.json.
+ * @returns {Promise<string[]>} Diagnostics of the strict folders.
  */
-function main() {
+async function startStrictControl(root) {
+  const [errors] = await once(new Worker(new URL(import.meta.url), { workerData: { strictRoot: root } }), "message");
+  return errors;
+}
+
+/**
+ * Runs the ratchet; baseline updates are explicit and require diff review.
+ * @returns {Promise<void>} Completion, with the exit code of the process set.
+ */
+async function main() {
   const args = process.argv.slice(2);
   if (args.length > 1 || args.some((arg) => arg !== "--write-baseline"))
     throw new Error("Usage: node scripts/typecheck.js [--write-baseline]");
   const root = fileURLToPath(new URL("../", import.meta.url)).replace(/\/$/u, "");
   const baselinePath = path.join(root, "typecheck-baseline.json");
+  const isWriting = args.includes("--write-baseline");
+  const strictControl = !isWriting && os.freemem() > PARALLEL_MEMORY ? startStrictControl(root) : null;
   const diagnostics = collectDiagnostics(root);
-  if (args.includes("--write-baseline")) {
+  if (isWriting) {
     fs.writeFileSync(baselinePath, `${JSON.stringify({ typescript: ts.version, diagnostics }, null, 2)}\n`);
     console.log("Baseline written. Review every change before committing.");
     return;
   }
-  const strict = collectStrictErrors(root, STRICT_FOLDERS);
+  const strict = (await strictControl) ?? collectStrictErrors(root, STRICT_FOLDERS);
   strict.forEach((error) => console.error(`STRICT ${error}`));
   if (strict.length) process.exitCode = 1;
   const baseline = JSON.parse(fs.readFileSync(baselinePath, "utf8"));
@@ -124,4 +143,8 @@ function main() {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (workerData?.strictRoot) {
+  parentPort?.postMessage(collectStrictErrors(workerData.strictRoot, STRICT_FOLDERS));
+} else if (isMainThread && process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await main();
+}

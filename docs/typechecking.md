@@ -30,6 +30,9 @@ has to be checked. It has no reviewed debt: every diagnostic is an error. Only `
 because checking each caught error would add noise, and a dependency that does not describe its types, such as
 `qrcode`, is not reported. The tests and the scripts are not strict: see `STRICT_FOLDERS` in `scripts/typecheck.js`.
 
+Both controls run at the same time if the computer has 1.2 GB of free memory, because together they take 850 MB.
+Otherwise the strict one waits for the other, which takes a third more time and 550 MB.
+
 ## Reviewed debt (T21, 2026-11-09)
 
 The initial inventory contains **284 existing diagnostics**. It records the relative file, diagnostic code, complete message, source

@@ -396,3 +396,9 @@
 - **Ahora** se lee en las cinco formas. En Cerebras, además, se sugiere `/trunc` cuando la conversación no entra.
 - **De dónde salen los formatos:** de respuestas reales que otros proyectos publicaron: la de [Cloudflare](https://github.com/UKGovernmentBEIS/inspect_ai/issues/7550), grabada el 2026-12-22, y la de [Cerebras](https://github.com/dcdpr/jp/pull/1079). No se probaron con una clave.
 - **Sirve para D62:** `npm run check:models -- --live` muestra ese mismo motivo.
+
+**D76 · El control de tipos, un tercio más rápido.** Terminada. Era una mejora chica que había quedado anotada.
+
+- **Medido en este equipo:** `npm run typecheck` pasó de 68 a 48 segundos. Hace dos pasadas que no dependen una de la otra, y ahora corren a la vez.
+- **El costo es memoria:** el pico sube de 534 a 842 MB. Por eso solo lo hace si hay 1,2 GB libres, y si no, sigue de a una.
+- **Comprobado** con un error normal y otro del modo estricto puestos a propósito: informa los dos y termina con código 1.
