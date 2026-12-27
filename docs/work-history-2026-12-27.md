@@ -294,7 +294,7 @@
 
 **D64 · `Ctrl+C` corta sin cerrar.** Terminada. Era una de las ideas del TODO.
 
-- **Antes** cerraba la aplicación y se perdía la conversación. Un `!` propio solo se podía cortar así.
+- **Antes** cerraba la aplicación, y había que empezar otra conversación: queda el texto en `session.log`, que `/c` le pide al modelo que lea. Un `!` propio solo se podía cortar así.
 - **Ahora** detiene el mensaje o el comando en curso, y la conversación sigue. El modelo conserva el mensaje y se entera de lo que se había hecho, igual que cuando se le escribe mientras trabaja. Lo que se estaba escribiendo queda en la línea.
 - **Para salir:** sin nada en curso hay que repetirlo, porque la respuesta pudo haber terminado justo antes. Otra tecla en el medio anula el aviso. Si algo tarda en detenerse, un aviso lo dice, y el segundo `Ctrl+C` cierra.
 - **Cómo:** `ChatLoop` le da a cada mensaje o comando su propia cancelación. Las herramientas ya la encontraban con `currentSignal()`, así que `!` y `/tool` casi no cambiaron.
