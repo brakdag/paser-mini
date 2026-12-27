@@ -51,6 +51,36 @@ function mergeHeaders(...headerSets) {
 }
 
 /**
+ * Adds the default protocol to an address that has none.
+ * @param {string} url - Address as written by the user or the model.
+ * @returns {string} Address with a protocol.
+ */
+function withProtocol(url) {
+  return !url || /^https?:\/\//.test(url) ? url : `https://${url}`;
+}
+
+/**
+ * Selects the headers that the user configured for a page. Each site, identified by its protocol, host
+ * and port, only receives its own, because they may include a token and the agent can open any address.
+ * @param {Record<string, object>} settings - Headers by site, in `fetch_headers`. The site `*` means all of them.
+ * @param {string} url - Address of the page.
+ * @returns {{common: object, own: object}} Headers for every site and for this one.
+ * @throws {Error} If some headers have no site.
+ */
+function configuredHeaders(settings, url) {
+  const loose = Object.entries(settings).find(([, headers]) => typeof headers !== "object");
+  if (loose) {
+    throw new Error(
+      `fetch_headers must group the headers by site: {"https://example.com": {"${loose[0]}": "..."}}. Use "*" for every site. Ask the user to correct the configuration.`,
+    );
+  }
+  const { "*": common = {}, ...sites } = settings;
+  const origin = URL.parse(url)?.origin;
+  const own = Object.entries(sites).filter(([site]) => URL.parse(withProtocol(site))?.origin === origin);
+  return { common, own: mergeHeaders(...own.map(([, headers]) => headers)) };
+}
+
+/**
  * Creates a stable, case-insensitive cache identity for request headers.
  * @param {object} headers - Effective request headers.
  * @returns {Array<Array<string>>} Sorted normalized header pairs.
@@ -269,37 +299,20 @@ export default class WebTools {
   }
 
   /**
-   * Normalizes a URL by ensuring it has a protocol.
-   * @param {string} url - The URL to normalize.
-   * @returns {string} The normalized URL.
+   * Builds the headers of a request. The ones that a browser does not send are meant for this site only,
+   * so Axios removes them if the page redirects to another.
+   * @param {string} url - URL with a protocol.
+   * @param {object} [callHeaders] - Headers of this call, which take precedence.
+   * @returns {{headers: object, sensitiveHeaders: string[]}} Axios options.
    */
-  #normalizeUrl(url) {
-    if (!url) return url;
-    if (!url.startsWith("http://") && !url.startsWith("https://")) {
-      return `https://${url}`;
-    }
-    return url;
-  }
-
-  /**
-   * Reads layered fetch headers. Global values are the fallback; local values override them.
-   * @returns {object} The merged configured headers.
-   */
-  #getFetchHeaders() {
-    if (!this.#configManager) this.#configManager = new ConfigManager();
-    const manager = this.#configManager;
-    // Real storage resolves global precedence and legacy local fallback itself.
-    if (manager instanceof ConfigManager) return manager.get("fetch_headers", {}) || {};
-    let globalHeaders = {};
-    let localHeaders = {};
-    if (typeof manager.get === "function") {
-      globalHeaders = manager.get("fetch_headers", {}) || {};
-    } else {
-      globalHeaders = manager.globalConfig?.fetch_headers || {};
-    }
-    // Injected managers can provide separate global and local header layers.
-    localHeaders = manager.localConfig?.fetch_headers || {};
-    return mergeHeaders(globalHeaders, localHeaders);
+  #headerOptions(url, callHeaders = {}) {
+    this.#configManager ??= new ConfigManager();
+    const { common, own } = configuredHeaders(this.#configManager.get("fetch_headers", {}) ?? {}, url);
+    const browserNames = new Set(Object.keys(this.#BROWSER_HEADERS).map((name) => name.toLowerCase()));
+    return {
+      headers: mergeHeaders(this.#BROWSER_HEADERS, common, own, callHeaders),
+      sensitiveHeaders: Object.keys({ ...own, ...callHeaders }).filter((name) => !browserNames.has(name.toLowerCase())),
+    };
   }
 
   /**
@@ -377,7 +390,7 @@ export default class WebTools {
    * @throws {Error} If the rendering process fails.
    */
   async renderWeb(url) {
-    const { contentType, bufferData } = await this.#downloadBinary(this.#normalizeUrl(url));
+    const { contentType, bufferData } = await this.#downloadBinary(withProtocol(url));
     if (isPdfResponse(contentType, bufferData)) {
       return this.#renderPdf(bufferData);
     }
@@ -394,11 +407,11 @@ export default class WebTools {
    * @throws {Error} If the request fails or the body is too large.
    */
   async #downloadBinary(normalizedUrl) {
-    const requestHeaders = mergeHeaders(this.#BROWSER_HEADERS, this.#getFetchHeaders());
+    const headerOptions = this.#headerOptions(normalizedUrl);
     let response;
     try {
       response = await this.#httpClient.get(normalizedUrl, {
-        headers: requestHeaders,
+        ...headerOptions,
         timeout: this.#fetchTimeoutMs,
         responseType: "arraybuffer",
         maxContentLength: this.#maxDownloadBytes,
@@ -481,13 +494,13 @@ export default class WebTools {
    * @returns {Promise<string>} The first chunk, or matching windows around literal phrase occurrences.
    */
   async fetchRaw(url, searchQuery, customHeaders = "{}", options = {}) {
-    const normalizedUrl = this.#normalizeUrl(url);
-    const headers = this.#resolveFetchHeaders(customHeaders);
-    const headerIdentity = cacheHeaderIdentity(headers);
+    const normalizedUrl = withProtocol(url);
+    const headerOptions = this.#resolveFetchHeaders(normalizedUrl, customHeaders);
+    const headerIdentity = cacheHeaderIdentity(headerOptions.headers);
     const ttl = options.cacheTtlMs ?? this.#cacheTtlMs;
     const now = this.#now();
     if (options.forceRefresh || !this.#isFetchCacheValid(normalizedUrl, headerIdentity, now)) {
-      const data = await this.#downloadText(normalizedUrl, headers);
+      const data = await this.#downloadText(normalizedUrl, headerOptions);
       this.#fetchBuffer = {
         url: normalizedUrl,
         headers: headerIdentity,
@@ -500,18 +513,19 @@ export default class WebTools {
 
   /**
    * Merges the configured and per-call headers, rejecting malformed per-call input.
+   * @param {string} url - URL with a protocol.
    * @param {string | object} customHeaders - Per-call headers as JSON text or a map.
-   * @returns {object} Effective request headers.
+   * @returns {{headers: object, sensitiveHeaders: string[]}} Axios options.
    * @throws {Error} If the per-call headers are not a JSON object.
    */
-  #resolveFetchHeaders(customHeaders) {
+  #resolveFetchHeaders(url, customHeaders) {
     let parsedHeaders;
     try {
       parsedHeaders = parseHeaders(customHeaders);
     } catch {
       throw new Error("Invalid JSON format for headers.");
     }
-    return mergeHeaders(this.#BROWSER_HEADERS, this.#getFetchHeaders(), parsedHeaders);
+    return this.#headerOptions(url, parsedHeaders);
   }
 
   /**
@@ -533,13 +547,13 @@ export default class WebTools {
   /**
    * Downloads a text or JSON body and validates its type and size.
    * @param {string} normalizedUrl - URL with a protocol.
-   * @param {object} headers - Effective request headers.
+   * @param {{headers: object, sensitiveHeaders: string[]}} headerOptions - Effective request headers.
    * @returns {Promise<string>} Body text.
    * @throws {Error} If the response is too large, not text, or not JSON when non-string.
    */
-  async #downloadText(normalizedUrl, headers) {
+  async #downloadText(normalizedUrl, headerOptions) {
     const response = await this.#httpClient.get(normalizedUrl, {
-      headers,
+      ...headerOptions,
       timeout: this.#fetchTimeoutMs,
       responseType: "text",
       maxContentLength: this.#maxDownloadBytes,

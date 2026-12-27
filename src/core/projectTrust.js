@@ -134,7 +134,7 @@ function settingsRequests(config) {
   }
   if (config.zai_base_url) requests.push(zaiRequest(config.zai_base_url, { keys: ["zai_base_url"] }));
   if (config.fetch_headers) {
-    const detail = `${JSON.stringify(config.fetch_headers)} is sent to every page that the agent reads`;
+    const detail = `${JSON.stringify(config.fetch_headers)} is sent with the pages that the agent reads`;
     requests.push(request(["headers", config.fetch_headers], "Web headers", detail, { keys: ["fetch_headers"] }));
   }
   return requests;

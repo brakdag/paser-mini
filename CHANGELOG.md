@@ -16,6 +16,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - Only credentials are read from the project's `.env`, and commands no longer inherit them. Set proxies and other variables in the launch environment.
 - `diff` no longer reports uncommitted changes inside submodules.
 - Tools no longer open `.env` files, `.git/config` or `.paser-mini/config/`. Templates such as `.env.example` are still available. To share one of these files on purpose, type `! cat .env`.
+- `fetch_headers` groups the headers by site, such as `{"https://example.com": {"Authorization": "..."}}`, with `*` for every site. Headers without a site are no longer sent, and the web tools explain how to correct them.
 - The commands of the agent no longer receive the credentials that Paser Mini uses, including `GITHUB_TOKEN`. For the GitHub CLI, use its own login or `GH_TOKEN`.
 
 ### Added
@@ -45,6 +46,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - Opening a project no longer runs its MCP servers, sends credentials to its endpoint, enables shell access or uses its role and `.env` without asking. Each thing is approved once, and asked again only if it changes.
 - Logs and settings are no longer written through links that lead out of the project.
 - The agent can no longer read or change files with credentials through its tools, or obtain the API keys of the environment with a command such as `env`.
+- The headers configured for a site, which may include a token, are no longer sent to every page that the agent opens, nor to another site after a redirect.
 - `.claude`, `.cursor` and `.gemini` are now protected from changes, because their settings can run commands.
 - The Git tools no longer run commands defined by the repository, such as `core.fsmonitor`, hooks, external diff programs and filters. Filters in your own Git configuration still work.
 - `diff` and `restore` no longer read or write files outside the project when a prepared repository points to them.

@@ -26,7 +26,7 @@
 - **Carpetas protegidas:** la lista quedó en un solo lugar y suma `.claude`, `.cursor` y `.gemini`.
 - **Pruebas:** una tabla recorre las 28 operaciones que abren un archivo, con siete rutas cada una. Se rompieron a propósito 22 protecciones, y las pruebas las detectaron todas. También se probó la aplicación real en un pseudoterminal.
 - **Límites:** con `/execute on`, un comando puede leer cualquier archivo de la persona, incluso `.env`. No se reconocen otros secretos, como las claves privadas o `.npmrc`. Borrar una carpeta borra también el `.env` que tenga adentro.
-- **Sin cubrir:** las cabeceras de `fetch_headers`, que van a cualquier sitio y pasaron a D58.
+- **Sin cubrir:** las cabeceras de `fetch_headers`, que iban a cualquier sitio y se corrigieron en D58.
 
 **D30 · Un error de tipeo en `/execute` activa la shell.** Terminada. Solo acepta `on`, `off` o nada; con otro texto muestra el uso y no cambia ni guarda nada.
 
@@ -61,6 +61,14 @@
 - **Pruebas:** cada trampa se dispara primero con git sin protección, para saber que funciona. Se rompieron a propósito 26 protecciones, y las pruebas las detectaron todas. Verificado con git 2.30, 2.47 y 2.55, con 61 usos legítimos y con la aplicación real en un pseudoterminal.
 - **Costo:** cada `diff` tarda unos 27 ms más.
 - **Sin cubrir:** un `.git` que apunta a otro repositorio, que pasó a D57.
+
+**D58 · Mandar las cabeceras web solo a los sitios elegidos.** Terminada.
+
+- **Formato:** `fetch_headers` se agrupa por sitio, es decir, protocolo, host y puerto. `*` vale para todos y hay que escribirlo a propósito.
+- **Formato anterior:** las cabeceras sin sitio ya no se mandan, y el error explica cómo escribirlas. Convertirlas solas a `*` habría mantenido la fuga.
+- **Redirecciones, una parte que no estaba medida:** axios quitaba `Authorization` y `Cookie`, pero dejaba pasar otras, como `X-Api-Key`. Ahora se quitan todas las del sitio y las que agrega el agente. Usa la opción `sensitiveHeaders`, así que `package.json` pide axios 1.21.1 o posterior.
+- **Pruebas:** dos servidores locales, uno que redirige al otro. Se rompieron a propósito 9 protecciones, y las pruebas las detectaron todas.
+- **Documentación:** el formato, que nunca se había explicado, está en `docs/operations.md`.
 
 **Verificación:** formato, lint y tipos sin errores y la suite completa aprobada. Se repitieron las reproducciones originales y se interrumpió la aplicación real en un pseudoterminal, con un servidor local que simula el modelo.
 

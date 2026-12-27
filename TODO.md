@@ -2,7 +2,7 @@
 
 ## Tareas pendientes
 
-Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D30, D33, D36, D37 y D56 ya están [corregidas](docs/work-history-2026-12-26.md).
+Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D30, D33, D36, D37, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md).
 
 **Estado general al revisar:** `npm run check` pasa, con 1.118 pruebas aprobadas y 93,85 % de líneas cubiertas. La base es sólida. Los problemas están en los bordes, donde hay pocas pruebas: lo que se muestra en la terminal, lo que recibe el modelo y lo que se acepta de un proyecto ajeno.
 
@@ -13,11 +13,6 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D30, 
 **Orden sugerido:** seguridad, fallas, tokens y mantenimiento. Dentro de cada grupo, primero las de prioridad alta y tamaño S.
 
 ### Seguridad
-
-- [ ] **D58 · Media · S · Mandar las cabeceras web solo a los sitios elegidos.**
-  - **Problema:** lo que se configura en `fetch_headers` va a cualquier dirección que abra el agente. Si incluye una `Authorization`, una instrucción escondida en una página puede hacer que la reciba otro sitio.
-  - **Dónde:** `#getFetchHeaders` en `src/tools/webTools.js`.
-  - **Propuesta:** configurar las cabeceras por dominio y no reenviarlas si hay una redirección a otro.
 
 - [ ] **D57 · Baja · S · `diff` sigue un `.git` que apunta a otro repositorio.**
   - **Problema:** si el `.git` del proyecto es un archivo o tiene enlaces hacia otro repositorio del usuario, `diff` muestra los archivos de ese repositorio. Quien prepare el proyecto tiene que adivinar la ruta, y el contenido solo llega al modelo.
@@ -165,7 +160,7 @@ Son funciones nuevas, no fallas. Falta elegir cuáles valen la pena.
 
 Los trabajos completados y sus verificaciones se conservan en:
 
-- [D27 a D30, D33, D36, D37 y D56, confianza por proyecto, credenciales, repositorios git, terminal, `/execute`, codificación, interrupciones y respuestas cortadas — 2026-12-26](docs/work-history-2026-12-26.md).
+- [D27 a D30, D33, D36, D37, D56 y D58, confianza por proyecto, credenciales, repositorios git, cabeceras web, terminal, `/execute`, codificación, interrupciones y respuestas cortadas — 2026-12-26](docs/work-history-2026-12-26.md).
 - [D25 y D26, respuestas vacías, llamadas rechazadas y límite de salida — 2026-12-25](docs/work-history-2026-12-25.md).
 - [Correcciones, diagnóstico D01–D24 y versión 4.0.0 — 2026-12-23](docs/work-history-2026-12-23.md).
 - [Comando `/paste` y estabilización de pruebas — 2026-12-20](docs/work-history-2026-12-20.md).
