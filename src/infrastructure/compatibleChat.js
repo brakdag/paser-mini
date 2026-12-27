@@ -7,6 +7,20 @@ import { ApiError } from "../shared/exceptions.js";
 /** @import {TransportError} from "../shared/exceptions/apiError.js" */
 
 /**
+ * Finds why a provider rejected a request. Not all of them write it like OpenAI: Cerebras has it at the top, NVIDIA
+ * sends problem details (RFC 9457), Cloudflare has a list, and some servers only send a text.
+ * @param {unknown} data - Body of the response.
+ * @returns {string|undefined} Explanation, if there is one.
+ */
+function explanationOf(data) {
+  const { error, message, detail, errors } = Object(data);
+  // The text of `error` goes last: next to another explanation, it is only the name of the status.
+  return [error?.message, message, detail, errors?.[0]?.message, error].find(
+    (text) => typeof text === "string" && text.trim(),
+  );
+}
+
+/**
  * Preserves cancellation and HTTP metadata used by the common retry policy.
  * @param {TransportError} error - Transport or response failure.
  * @returns {Error} Public API error.
@@ -14,10 +28,8 @@ import { ApiError } from "../shared/exceptions.js";
 export function normalizeApiError(error) {
   if (["AbortError", "UserInterruptException", "TimeoutError"].includes(error.name) || error.code === "ERR_CANCELED")
     return error;
-  const data = error.response?.data;
-  // NVIDIA reports problem details (RFC 9457) instead of an OpenAI error object.
-  const detail = typeof data?.detail === "string" ? data.detail : "";
-  return new ApiError(data?.error?.message || detail || error.message, { response: error.response, code: error.code });
+  const { response, code } = error;
+  return new ApiError(explanationOf(response?.data) ?? error.message, { response, code });
 }
 
 /**

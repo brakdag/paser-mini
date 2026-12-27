@@ -7,6 +7,19 @@ import stub from "./stub.js";
 /** @type {Array<[string, RegExp]>} */
 const cases = [
   ['{"error":{"message":"bad model"}}', /^bad model$/],
+  // Cerebras
+  [
+    '{"message":"Current length is 70000 while limit is 65536","type":"invalid_request_error"}',
+    /^Current length is 70000/,
+  ],
+  // Cloudflare
+  ['{"errors":[{"message":"AiError: too many tokens","code":5021}],"success":false,"result":{}}', /^AiError: too many/],
+  // NVIDIA
+  ['{"type":"about:blank","title":"Not Found","status":404,"detail":"Function not found"}', /^Function not found$/],
+  // Text Generation Inference, which serves some models of HuggingFace, and LM Studio
+  ['{"error":"Input validation error","error_type":"validation"}', /^Input validation error$/],
+  ['{"message":"The reason","error":"Bad Request"}', /^The reason$/],
+  ['{"message":{"other":"shape"},"detail":[],"errors":[],"error":" "}', /^HTTP 400$/],
   ["<html>", /^HTTP 400$/],
 ];
 cases.forEach(([body, expected]) => {
