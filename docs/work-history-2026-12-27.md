@@ -383,3 +383,9 @@
 - **Antes,** el marco medía lo que pedía el texto más largo. `/help` ocupa 97 columnas, así que en una terminal de 80 se veía con los bordes partidos y un renglón vacío después de cada comando. En una más angosta pasaba también con `/config` y los menús.
 - **Ahora** los textos largos siguen en el renglón de abajo, alineados con su columna, como ya hacían las tablas. Si hay lugar, todo se ve igual que antes.
 - **Pruebas:** la ayuda completa a 80 y 40 columnas, sin que falte ningún texto, y en la aplicación real. Se rompieron a propósito 8 protecciones, y las pruebas las detectaron todas.
+
+**D74 · Apodos que también son un rol.** Terminada. Apareció al revisar la conversión de D70.
+
+- **Antes,** con `/nick assistant` el modelo recibía toda la conversación como un solo mensaje de la persona. Si el agente se llamaba `user`, pasaba al revés.
+- **Ahora** los roles que escribe la aplicación se reconocen primero, y el apodo no cambia quién habla.
+- **Una prueba inestable menos:** en una corrida con cobertura, dos comandos de `runCommand` no habían impreso nada al medio segundo, que era todo su tiempo. Sola pasa siempre. Ahora tienen dos segundos.

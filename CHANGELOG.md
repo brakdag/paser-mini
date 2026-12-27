@@ -88,6 +88,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - `tree` gives names with accents as they are, so the other tools find the files.
 - `search` no longer fails if the results mention the word "captcha".
 - What the model writes between its calls, or after them, is shown.
+- A nickname such as `assistant` or `user` no longer changes who wrote each message for the model.
 - `/connect` with something that is not a provider, such as `/connect .`, no longer connects to the first one that has something in common.
 - `/mcp` in a project without servers says so, instead of showing an error.
 - The terminal says which MCP server it is connecting, and why one cannot be used. With one that did not answer, Paser Mini showed nothing for a minute when it started, and a missing server was only noticed in the log.
