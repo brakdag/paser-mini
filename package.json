@@ -22,7 +22,8 @@
     "typecheck": "node scripts/typecheck.js",
     "typecheck:raw": "tsc --noEmit -p jsconfig.json",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm test",
-    "check:models": "node scripts/checkModels.js"
+    "check:models": "node scripts/checkModels.js",
+    "evaluate": "node scripts/evaluate.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",

@@ -58,6 +58,29 @@ provider, in the same way as a session, and shows how long it takes, its tokens 
 It uses your keys, from the environment or from the `.env` of this repository, and only asks the providers that have
 one. Add their names to ask only some: `npm run check:models -- --live groq gemini`. CI never runs it.
 
+## Does the agent complete tasks?
+
+The tests check the code, not the agent. Changing the prompt, the catalog of tools or the protocol of the calls can
+make a model fail more often, and no test would notice. `npm run evaluate` asks a real model to complete 14 small
+tasks, such as correcting a line, renaming a function in several files or writing quotes and accents:
+
+```bash
+npm run evaluate -- --provider groq --repeat 3 --output before.json
+npm run evaluate -- --endpoint http://localhost:11434/v1 --model gemma4 rename quotes
+npm run evaluate -- --list
+```
+
+Each task runs in a temporary project, and the check reads the files that the model leaves. It never runs what the
+model wrote, and the agent has no shell access. For each task it shows the time, the requests, the tokens, and the
+calls that the model wrote wrong, which say what the prompt does not explain well.
+
+It uses your keys, like `check:models -- --live`, and CI never runs it. A complete round takes about 40 requests. A
+model does not always answer the same, so compare several rounds before drawing a conclusion. To compare another
+system prompt without changing the code, save it in a file and add `--prompt file.txt`. `/sp` shows the current one.
+
+To add a task, write it in `scripts/evaluation/tasks.js` with the replies that complete it. The test suite uses them,
+with a simulated model, to prove that the task can be completed, and that doing nothing is not enough.
+
 ## Maintenance
 
 Dependabot (`.github/dependabot.yml`) proposes npm and GitHub Actions updates every week,

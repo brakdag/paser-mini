@@ -222,3 +222,12 @@
 - **`/mcp` sin `mcp.json`** dice que no hay servidores y dónde se agregan.
 - **Pruebas:** se rompieron a propósito 26 protecciones. Una no se notaba y le faltaba una prueba. `search` no tenía ninguna.
 - **Sin cubrir:** lo que se escribe mientras llega una respuesta se sigue mezclando con ella en la pantalla. Queda en el TODO.
+
+**D44 · Medir si el agente completa tareas.** Lista la herramienta; falta correrla con las claves de la persona, y eso sigue en el TODO.
+
+- **`npm run evaluate`:** le pide a un modelo real 14 tareas chicas y revisa los archivos que deja. Muestra éxito, pedidos, tokens, tiempo y las llamadas mal escritas, que son las que dicen qué no explica bien el prompt.
+- **Qué miden:** leer, buscar entre veinte archivos o en uno de 4.000 renglones, corregir una línea, renombrar sin tocar un nombre parecido, encontrar un archivo que no está donde dice la persona, conservar el formato de un JSON, escribir comillas, acentos y la propia Ə, borrar solo lo pedido, y no usar herramientas cuando no hacen falta.
+- **Seguridad:** cada tarea corre en un proyecto temporal, sin acceso a la shell y con otro `HOME`. La revisión nunca ejecuta lo que escribió el modelo.
+- **Para comparar:** `--repeat` repite cada tarea, `--prompt` prueba otro prompt sin cambiar el código y `--output` guarda los resultados en JSON. Sirve con cualquier proveedor o con un servidor propio.
+- **Pruebas:** cada tarea trae las respuestas que la resuelven. Con un modelo simulado se comprueba que se puede completar, y que no hacer nada, o solo decir que se hizo, no alcanza.
+- **Sin cubrir:** no se corrió con ningún modelo real, así que todavía no se sabe si el catálogo de D41 funciona mejor que el anterior. El TODO dice cómo medir los dos.

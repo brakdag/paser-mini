@@ -39,6 +39,7 @@ const DEADLINE_MS = 180000;
 // Approximate seconds of the slowest files, only to balance groups; a stale value costs time, not correctness.
 const SLOW_FILES = {
   "applicationLifecycle.test.js": 45,
+  "evaluate.test.js": 16,
   "backlogFeatures.test.js": 25,
   "systemTools.test.js": 16,
   "evalTools.test.js": 8,
