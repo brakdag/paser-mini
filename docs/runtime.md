@@ -209,7 +209,7 @@ cause, HTTP response and error code; interruptions propagate without rephrasing.
 
 ## Request retries and deadlines
 
-`RetryHandler` is the only transport retry layer for all twelve providers;
+`RetryHandler` is the only transport retry layer for all eleven providers;
 `ApiCommunicator` sends once and Z.AI no longer installs Axios retry interceptors.
 Each `sendMessage` permits **five total transport attempts** and **ten minutes
 total**, including rate limiting, requests and backoff. The monotonic budget is

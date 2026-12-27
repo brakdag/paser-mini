@@ -231,3 +231,11 @@
 - **Para comparar:** `--repeat` repite cada tarea, `--prompt` prueba otro prompt sin cambiar el código y `--output` guarda los resultados en JSON. Sirve con cualquier proveedor o con un servidor propio.
 - **Pruebas:** cada tarea trae las respuestas que la resuelven. Con un modelo simulado se comprueba que se puede completar, y que no hacer nada, o solo decir que se hizo, no alcanza.
 - **Sin cubrir:** no se corrió con ningún modelo real, así que todavía no se sabe si el catálogo de D41 funciona mejor que el anterior. El TODO dice cómo medir los dos.
+
+**D51 · Poner al día la documentación.** Terminada.
+
+- **`AGENTS.md`** reemplaza a `robots.txt` y `sitemap.xml`, que citaban doce rutas inexistentes. Dice cómo correr y probar el código, dónde está cada cosa y qué convenciones seguir.
+- **Una prueba revisa todos los enlaces** de la documentación, con sus secciones, y que los comandos y archivos de `AGENTS.md` existan. El historial y las auditorías quedan afuera, porque cuentan cómo era antes.
+- **`docs/cleanCode.md`** era una copia exacta de otro proyecto, sin su aviso de licencia. Ahora hay un enlace, y son 2.386 renglones menos.
+- **Idiomas:** la política dice lo que se hace: referencia, código y commits en inglés; tareas e historial en español. Los planes van en `TODO.md`, y no en una carpeta que no existía.
+- **Datos corregidos:** los proveedores son once; `/paste` necesita `xclip`; el sonido viene con Paser Mini; faltaba `COMPATIBLE` en la tabla de credenciales; y la arquitectura decía que el modelo recibe la hora y el apodo de cada mensaje, que solo pasa con `/true`.

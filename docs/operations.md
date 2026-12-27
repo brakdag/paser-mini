@@ -19,7 +19,8 @@ model names are currently offered by a provider; select an available model using
 | Web search and HTML rendering | `elinks`; search queries contact DuckDuckGo with Brave fallback |
 | PDF text extraction | `pdftotext` (Debian package `poppler-utils`) |
 | Image conversion and cropping | ImageMagick `convert` and `identify` |
-| Sound notification | An available `aplay`, `afplay` or `play`; the bundled sound is currently looked up under the project `src/assets/type.wav` |
+| Sound notification | `aplay`, `afplay` or `play`. The sound comes with Paser Mini |
+| `/paste` | `xclip`, in a graphical session |
 | JS/TS analysis, lint, documentation | Declared local TypeScript, ESLint and JSDoc dependencies; no implicit `npx` installation |
 | Node inspection | `node` on PATH; the inspector launches it as a child process |
 | MCP | Commands or HTTP endpoints configured by the user in `.paser-mini/config/mcp.json` |
@@ -48,6 +49,7 @@ A provider whose required variables are missing still starts, but its requests f
 | `CLOUDFLARE` | `CLOUDFLARE_API_KEY`, `CLOUDFLARE_ACCOUNT_ID` |
 | `ZAI` | `ZAI_API_KEY`; optional `ZAI_BASE_URL` and `ZAI_CODING_PLAN` |
 | `ZENMUX` | `ZENMUX_API_KEY` |
+| `COMPATIBLE`, [your own endpoint](cli-composition.md#configurable-chat-completions-endpoint) | Optional: `CUSTOM_API_KEY`, or the one named in `compatible_api_key_env` |
 | GitHub tools/batch mode | `GITHUB_TOKEN` and a repository Git remote, or an explicit repository argument |
 
 ## Configuration scopes
@@ -187,7 +189,7 @@ operations are rejected). Reloading prompt/tools preserves history and updates t
 pure-mode execution policy together; tools are loaded lazily when leaving pure
 mode. Adapter initialization and prompt/tool reconfiguration are awaited.
 
-`/trunc n` sets a common estimated budget across all twelve providers. The
+`/trunc n` sets a common estimated budget across all eleven providers. The
 allowance includes normalized serialized content, framing, the actual output
 reserve and 500 protocol tokens. Media adds 2,048 estimated tokens per block
 in addition to its serialized size. These are heuristics, not tokenizer counts
@@ -273,7 +275,7 @@ projections and explicit unsupported-content responses.
 | `doc` | Writes generated HTML to the requested validated destination |
 | `fetch`, `url`, `search` | Make network requests and may start renderers; results use the documented limits and cache policies. `url` converts up to 1 MB of a page, without counting scripts, styles and drawings, because `elinks` needs up to 250 times that memory |
 | GitHub create/edit/close/post | Publish changes to the selected remote repository |
-| `notify` | Starts asynchronous audio playback when its project sound and player are available |
+| `notify` | Plays a sound, and waits until it ends |
 | `push` | Appends to memory and may update ranks of referenced entries |
 | `/s [file]` | Saves the last request payload, including conversation content, to JSON; defaults to `last_request.json` |
 | `/reload` | Rebuild prompt/catalog from startup options and role/MCP files; preserve conversation; no JS module reload |
