@@ -111,7 +111,6 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
   - **CI:** limitar `push` a `main`, porque cada PR de una rama propia corre dos veces, y fijar las acciones por SHA.
   - **Paquete:** agregar `"private": true`, o `files` si se va a publicar: hoy `npm pack` incluye 289 archivos, con las pruebas y `qms/`. Quitar `versionCode`, que nada usa.
   - **Pruebas:** 20 archivos llevan el nombre de una tarea, como `regression.B01` o `auditBacklog`. Pasarlos al archivo de su módulo.
-  - **Prueba inestable:** `kills timers and detached descendants after timeout` falló una vez en cuatro corridas completas y no se pudo repetir. Causa posible: reconoce el sandbox por el número de su espacio de nombres, que el kernel reutiliza, y puede confundirlo con el de otra prueba en paralelo. Además, con el equipo en uso vencen los límites de 10 s de `applicationLifecycle.test.js`.
 
 - [ ] **D53 · Baja · S · Detalles.**
   - [ ] `--version` no existe, y `paser-mini "hola"` ignora el mensaje sin avisar.
