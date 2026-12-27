@@ -104,6 +104,85 @@ providers.forEach((provider) => {
   });
 });
 
+/**
+ * @param {object} adapter - Real adapter.
+ * @param {string} text - Part of a message.
+ * @returns {string|undefined} Turn of the message, which is removed with all the others of that turn.
+ */
+const turnOf = (adapter, text) =>
+  adapter.getHistory().find((message) => JSON.stringify(message).includes(text)).contextTurn;
+
+providers.forEach((provider) => {
+  test(`${provider}: removes older turns before what the user has just obtained`, async (t) => {
+    const { adapter, settings, payloads } = await fixture(t, provider);
+    /**
+     * Adds the output of a command of the user, as `!` does before asking about it.
+     * @param {string} output - Output.
+     */
+    const run = (output) => {
+      adapter.injectMessage("user", [
+        { type: "text", text: "User invoked ! ls" },
+        { type: "text", text: output },
+      ]);
+    };
+    run("FIRST_OUTPUT");
+    await adapter.sendMessage("Explain it");
+    await adapter.sendMessage("OLDER_TURN_".repeat(300));
+    await adapter.sendMessage("RECENT_TURN_".repeat(100));
+    run("LAST_OUTPUT_".repeat(300));
+    settings.context_window_limit = adapter.getMaxOutputTokens() + 2200;
+    await adapter.sendMessage("Explain the last one");
+    const sent = JSON.stringify(payloads.at(-1));
+    assert.ok(sent.includes("LAST_OUTPUT_".repeat(300)));
+    assert.ok(sent.includes("RECENT_TURN_".repeat(100)));
+    assert.doesNotMatch(sent, /FIRST_OUTPUT|OLDER_TURN_/);
+  });
+});
+
+// Gemini, Cohere and the chat-completions protocol keep the conversation in three different ways.
+["gemini", "cohere", "groq"].forEach((provider) => {
+  test(`${provider}: every message has the turn where the model needs it`, async (t) => {
+    const { adapter } = await fixture(t, provider);
+    // An imported conversation has no turns, and it is removed at once.
+    adapter.injectMessage("user", "Imported question");
+    adapter.injectMessage("model", "Imported answer");
+    adapter.injectMessage("user", "Output of a command");
+    await adapter.sendMessage("First question");
+    assert.equal(turnOf(adapter, "Imported question"), undefined);
+    assert.equal(turnOf(adapter, "Imported answer"), undefined);
+    assert.equal(turnOf(adapter, "Output of a command"), turnOf(adapter, "First question"));
+
+    // Nobody answered the note about its tools nor the interrupted message: they go with the next one.
+    await adapter.sendMessage("Second question");
+    adapter.injectMessage("user", "Note about the tools");
+    adapter.injectMessage("user", "Interrupted question");
+    await adapter.sendMessage("Correction");
+    assert.equal(turnOf(adapter, "Note about the tools"), turnOf(adapter, "Correction"));
+    assert.equal(turnOf(adapter, "Interrupted question"), turnOf(adapter, "Correction"));
+    assert.equal(adapter.getHistory().at(-1).contextTurn, turnOf(adapter, "Correction"));
+    const turns = ["First question", "Second question", "Correction"].map((text) => turnOf(adapter, text));
+    assert.equal(new Set(turns).size, 3);
+
+    // `/paim` writes in the name of the model. Some providers join it to the previous answer.
+    adapter.injectMessage("model", "Simulated answer");
+    await adapter.sendMessage("Third question");
+    assert.notEqual(turnOf(adapter, "Simulated answer"), undefined);
+
+    // A conversation of another provider can end with a question, and some providers join the next one to it.
+    adapter.continueConversation([{ role: "user", content: "Unanswered", contextTurn: "of the other provider" }]);
+    await adapter.sendMessage("Fourth question");
+    assert.equal(turnOf(adapter, "Fourth question"), adapter.getHistory().at(-1).contextTurn);
+  });
+});
+
+test("a second request is refused until the first one ends", async (t) => {
+  const { adapter } = await fixture(t);
+  const first = adapter.sendMessage("First");
+  await assert.rejects(adapter.sendMessage("Second"), /already active/);
+  assert.equal(await first, "Answer");
+  assert.equal(await adapter.sendMessage("Third"), "Answer");
+});
+
 test("truncation preserves structured blocks, pinned instructions and payload schemas", () => {
   const media = { inline_data: { mime_type: "image/png", data: "YWJj".repeat(1000) } };
   const messages = [

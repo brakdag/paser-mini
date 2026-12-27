@@ -198,7 +198,8 @@ participate in the estimate; final provider payloads are checked again,
 including formatting, system fields and tool schemas.
 
 Trimming first removes complete older user turns, including tool/recovery
-exchanges. If the active turn still exceeds the budget, its text is shortened
+exchanges. What the model has not answered yet, such as the output of `!` or a note about
+tools that were stopped, belongs to the turn of the next message. If the active turn still exceeds the budget, its text is shortened
 with a `[Context truncated]` marker, retaining the beginning and end. The final
 formatted request is shortened again when formatting adds overhead. This policy
 also applies to imported history. System/developer instructions, media, tool
