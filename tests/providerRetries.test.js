@@ -264,7 +264,7 @@ test("Gemini does not wait when the quota of the day is over, even if it asks to
   await assert.rejects(h.api.send("Question"), {
     name: "APIError",
     message:
-      "The daily quota of gemini-2.5-flash is used up (250). It resets at midnight Pacific time. Use /models to choose another model",
+      "The daily quota of gemini-2.5-flash is used up (250). It resets at midnight Pacific time. Go on with another model with /models, or with another provider with /connect",
     canRetry: false,
   });
   assert.equal(h.dispatches.length, 1);

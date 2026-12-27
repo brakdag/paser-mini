@@ -81,6 +81,7 @@
  * @property {string|object} [content] - Text or blocks.
  * @property {string|null} [timestamp] - When it was written.
  * @property {unknown} [parts] - Blocks, in Gemini.
+ * @property {object} [sourceContent] - Original blocks, in Gemini, if they were not only text.
  * @property {string} [text] - Text, in some old histories.
  * @property {string} [contextTurn] - Its turn, to leave out complete ones.
  * @property {unknown} [tool_calls] - Calls of the assistant.

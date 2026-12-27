@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import createSession from "../src/core/sessionFactory.js";
+import { neutralConversation } from "../src/infrastructure/historyNormalizer.js";
 import ProviderManager from "../src/infrastructure/providerManager.js";
 import { SystemTools } from "../src/tools/systemTools.js";
 
@@ -98,7 +99,9 @@ async function fixture(options = {}) {
   return { manager, values, saved, info, errors, contexts, system };
 }
 
-new ProviderManager().getProviders().forEach(({ id, defaultModel }) => {
+const providers = new ProviderManager().getProviders();
+
+providers.forEach(({ id, defaultModel }) => {
   test(`switch to ${id} reapplies modes, identities, prompt and reset context`, async () => {
     const h = await fixture();
     const { manager } = h;
@@ -123,7 +126,7 @@ new ProviderManager().getProviders().forEach(({ id, defaultModel }) => {
     assert.equal(h.contexts.memory, manager);
     assert.equal(h.contexts.model, manager.model);
     if (id === "GEMINI") assert.deepEqual(next.getHistory(), before);
-    else assert.doesNotMatch(JSON.stringify(next.getHistory()), /Old history/);
+    else assert.deepEqual(neutralConversation(next.getHistory()), neutralConversation(before));
     next.injectMessage("user", "Native history");
     Object.assign(next.getHistory().at(-1), { contextTurn: "kept-turn", attachment: { data: [1, 2, 3] } });
     const nativeHistory = structuredClone(next.getHistory());
@@ -138,6 +141,108 @@ new ProviderManager().getProviders().forEach(({ id, defaultModel }) => {
     assert.deepEqual(previous.getHistory(), before);
     assert.deepEqual(manager.ui.inputQueue, ["Continue after reset"]);
   });
+});
+
+/** Conversation with everything that a provider keeps: accents, calls, results, images and turns. */
+const TALK = [
+  { role: "user", content: "¿Qué dice la foto? 🦊", timestamp: "10:01", contextTurn: "first" },
+  { role: "assistant", content: 'Əread("foto.png")ə', timestamp: "10:02", contextTurn: "first" },
+  {
+    role: "user",
+    content: [
+      { type: "text", text: "[read] ✓ OK" },
+      { type: "image", mimeType: "image/png", data: "YWJj" },
+    ],
+    timestamp: "10:03",
+    contextTurn: "first",
+  },
+  { role: "assistant", content: "Dice «hola».", timestamp: "10:04", contextTurn: "first" },
+  { role: "user", content: "Gracias", timestamp: "10:05", contextTurn: "second" },
+  { role: "assistant", content: "De nada", timestamp: "10:06", contextTurn: "second" },
+];
+
+/** A reply that every protocol can read. */
+const REPLY = {
+  data: {
+    candidates: [{ content: { parts: [{ text: "Reply" }] } }],
+    choices: [{ message: { content: "Reply" } }],
+    message: { content: [{ text: "Reply" }] },
+  },
+};
+
+// Gemini, Cohere and the chat-completions protocol keep the conversation in three different ways.
+["GEMINI", "COHERE", "GROQ"].forEach((source) => {
+  providers
+    .filter(({ id }) => id !== source)
+    .forEach(({ id: target }) => {
+      test(`a conversation with ${source} goes on with ${target}`, async (t) => {
+        const { manager, info } = await fixture();
+        await manager.switchProvider({ providerId: source, modelName: "source-model", temp: 0.2 });
+        assert.deepEqual(info, []);
+        manager.assistant.continueConversation(TALK);
+        const previous = manager.assistant;
+        const before = structuredClone(previous.getHistory());
+        assert.deepEqual(neutralConversation(before), TALK);
+
+        await manager.switchProvider({ providerId: target, modelName: "target-model", temp: 0.2 });
+        const { assistant } = manager;
+        assert.deepEqual(neutralConversation(assistant.getHistory()), TALK);
+        assert.equal(info.length, 1);
+        assert.match(info[0], new RegExp(`^${target} will receive the conversation so far, ~\\d+ tokens\\. /reset `));
+
+        /** @type {object[]} */
+        const requests = [];
+        t.mock.method(assistant.client, "post", async (_url, payload) => {
+          requests.push(payload);
+          return REPLY;
+        });
+        assert.equal(await assistant.sendMessage("¿Y ahora?"), "Reply");
+        const [{ messages, contents }] = requests;
+        const talk = (messages ?? contents).filter(({ role }) => role !== "system");
+        const written = ["user", "assistant", "user", "assistant", "user", "assistant", "user"];
+        assert.deepEqual(
+          talk.map(({ role }) => (role === "model" ? "assistant" : role)),
+          written,
+        );
+        assert.match(JSON.stringify(talk[0]), /¿Qué dice la foto\? 🦊/);
+        assert.match(JSON.stringify(talk[2]), /YWJj|Unsupported content: image/);
+        assert.match(JSON.stringify(talk[6]), /¿Y ahora\?/);
+        assert.equal(JSON.stringify(requests[0]).split("Session prompt").length, 2);
+
+        // The previous provider keeps its own copy, in case that it is used again.
+        assert.deepEqual(previous.getHistory(), before);
+      });
+    });
+});
+
+test("messages that a provider joins stay in the turn of the first one", async () => {
+  const { manager } = await fixture();
+  // The first message was interrupted, so nobody answered it.
+  const [first, , , , second, answer] = TALK;
+  manager.assistant.continueConversation([first, second, answer]);
+  await manager.switchProvider({ providerId: "COHERE", modelName: "target-model", temp: 0.2 });
+  assert.deepEqual(neutralConversation(manager.assistant.getHistory()), [
+    { ...first, content: `${first.content}\n${second.content}` },
+    answer,
+  ]);
+});
+
+test("a switch says nothing if there is no conversation, or if it stays in the same provider", async () => {
+  const { manager, info } = await fixture();
+  await manager.switchProvider({ providerId: "GROQ", modelName: "new-model", temp: 0.2 });
+  manager.assistant.continueConversation(TALK);
+  await manager.switchProvider({ providerId: "GROQ", modelName: "another-model", temp: 0.2 });
+  assert.deepEqual(info, []);
+});
+
+test("/custom says that the conversation goes to another endpoint", async () => {
+  const { manager, info, errors } = await fixture();
+  await manager.commandHandler.handle("/custom http://localhost:8000/v1");
+  manager.assistant.continueConversation(TALK);
+  await manager.commandHandler.handle("/custom http://localhost:9000/v1");
+  assert.deepEqual(errors, []);
+  assert.deepEqual(neutralConversation(manager.assistant.getHistory()), TALK);
+  assert.equal(info.filter((text) => /^COMPATIBLE will receive the conversation so far/.test(text)).length, 1);
 });
 
 ["creation", "start", "budget"].forEach((stage) => {

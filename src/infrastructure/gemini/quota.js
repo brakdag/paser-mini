@@ -27,7 +27,7 @@ function dailyQuota(details) {
   if (!daily) return null;
   const model = daily.quotaDimensions?.model ?? "this model";
   const amount = daily.quotaValue ? ` (${daily.quotaValue})` : "";
-  return `The daily quota of ${model} is used up${amount}. It resets at midnight Pacific time. Use /models to choose another model`;
+  return `The daily quota of ${model} is used up${amount}. It resets at midnight Pacific time. Go on with another model with /models, or with another provider with /connect`;
 }
 
 /**

@@ -163,14 +163,27 @@ class ChatManager {
     }
     this._reconfiguring = true;
     try {
-      const preserveHistory = this.assistant.providerId === providerId;
+      const isNewReader = this.assistant.providerId !== providerId || Object.keys(configOverrides).length > 0;
       const model = { ...this.model, name: modelName, temperature: temp };
-      const candidate = await prepareAssistant(this, { providerId, model, configOverrides, preserveHistory });
+      const candidate = await prepareAssistant(this, { providerId, model, configOverrides });
       this._activateAssistant(candidate, model);
-      if (!preserveHistory) this.ui.displayInfo("Provider changed: conversation history restarted.");
+      if (isNewReader) this.#announceReader();
     } finally {
       this._reconfiguring = false;
     }
+  }
+
+  /**
+   * Says who receives the conversation from now on. Nothing is sent until the next message, so the user can still
+   * start another one, and the size tells whether it may be too long for the new model.
+   */
+  #announceReader() {
+    const { providerId } = this.assistant;
+    if (this.assistant.getHistory().every(({ role }) => role === "system")) return;
+    const { input } = this.assistant.getContextUsage();
+    this.ui.displayInfo(
+      `${providerId} will receive the conversation so far, ~${input} tokens. /reset starts another one.`,
+    );
   }
 
   /**

@@ -82,7 +82,7 @@ test("the user is not told to try again when the daily quota is used up", async 
   const { errors, messages } = await runAfterFailure({ status: 429, data: { error: { message: "Quota", details } } });
   assert.deepEqual(errors, [
     "AI connection error (429): The daily quota of this model is used up. It resets at midnight Pacific time. " +
-      "Use /models to choose another model. The session remains active.",
+      "Go on with another model with /models, or with another provider with /connect. The session remains active.",
   ]);
   // Another model can answer at once.
   assert.ok(messages.includes("recovered"));

@@ -439,6 +439,19 @@ export default class BaseAdapter {
   }
 
   /**
+   * Goes on with a conversation that may have started with another provider.
+   * @param {Message[]} messages - Conversation, from neutralConversation().
+   */
+  continueConversation(messages) {
+    messages.forEach(({ role, content = "", timestamp, contextTurn }) => {
+      this.injectMessage(role, content, timestamp);
+      const entry = this.getHistory().at(-1);
+      // Some providers join consecutive messages of one role, which stay in the turn of the first one.
+      if (entry && contextTurn) entry.contextTurn ??= contextTurn;
+    });
+  }
+
+  /**
    * Removes the last message from the chat history.
    * @throws {Error} If the method is not implemented by the subclass.
    */
