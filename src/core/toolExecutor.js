@@ -50,9 +50,8 @@ class ToolExecutor {
   static async execute(toolCalls, engine, ui, assistant, parser, control) {
     const batch = { results: [], errorCount: 0, executionErrorCount: 0, terminate: false };
     try {
-      for (let i = 0; i < toolCalls.length; i += 1) {
+      for (const call of toolCalls) {
         control?.beforeAction();
-        const call = toolCalls[i];
         if (call.data) {
           const execution = await engine.executeToolCall(call.data.name, call.data.args, control?.signal);
           const action = localAction(execution);

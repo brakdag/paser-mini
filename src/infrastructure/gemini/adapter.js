@@ -19,7 +19,7 @@ import {
   ApiError,
 } from "../../shared/exceptions.js";
 
-/** @import {ProviderUi, Settings} from "../../shared/contracts.js" */
+/** @import {AdapterOptions} from "../../shared/contracts.js" */
 
 const BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 
@@ -63,11 +63,7 @@ function emptyResponse(finishReason) {
 class GeminiAdapter extends BaseAdapter {
   /**
    * Initializes the GeminiAdapter with necessary dependencies and configurations.
-   * @param {object} params - The constructor parameters.
-   * @param {ProviderUi} params.ui - The UI interface for displaying information.
-   * @param {Settings} params.configManager - The configuration manager.
-   * @param {string} [params.userNickname] - The nickname of the user.
-   * @param {string} [params.agentNickname] - The nickname of the agent.
+   * @param {AdapterOptions} params - What it receives from the session.
    */
   constructor({ ui, configManager, userNickname = "user", agentNickname = "assistant" }) {
     super({ ui, configManager, userNickname, agentNickname });

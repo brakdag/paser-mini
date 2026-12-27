@@ -2,7 +2,7 @@ import { BlockList, isIP } from "node:net";
 import OpenAICompatibleAdapter from "../openAICompatibleAdapter.js";
 import { customCredential } from "../../shared/environment.js";
 
-/** @import {ProviderUi, Settings} from "../../shared/contracts.js" */
+/** @import {AdapterOptions, Settings} from "../../shared/contracts.js" */
 
 /**
  * Validates the user-defined endpoint before opening any connection.
@@ -64,11 +64,7 @@ export default class CompatibleAdapter extends OpenAICompatibleAdapter {
   asksForUsage = true;
 
   /**
-   * @param {object} session - Session dependencies; see OpenAICompatibleAdapter.
-   * @param {ProviderUi} session.ui - The UI interface.
-   * @param {Settings} session.configManager - The configuration manager.
-   * @param {string} [session.userNickname] - The user's nickname.
-   * @param {string} [session.agentNickname] - The agent's nickname.
+   * @param {AdapterOptions} session - What it receives from the session.
    */
   constructor(session) {
     super(session, endpoint(session.configManager));

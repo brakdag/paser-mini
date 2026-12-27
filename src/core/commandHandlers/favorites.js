@@ -97,7 +97,6 @@ class FavoriteCommands {
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
    * @param {string[]} parts The command and its argument, if there is one.
-   * @returns {Promise<boolean>} Always true, because the command was handled.
    */
   static async handleFav(chatManager, ui, [, action = ""]) {
     const favorites = savedFavorites(chatManager);
@@ -105,7 +104,6 @@ class FavoriteCommands {
     else if (action === "+") addFavorite(chatManager, ui, favorites);
     else if (action.startsWith("-")) removeFavorite(chatManager, ui, favorites, parseInt(action.slice(1), 10));
     else await loadFavorite(chatManager, ui, favorites, parseInt(action, 10));
-    return true;
   }
 }
 

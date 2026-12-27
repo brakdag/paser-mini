@@ -20,56 +20,49 @@ class InterfaceCommands {
    * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} mode The rendering mode identifier.
    * @param {string} description The human-readable description of the mode.
-   * @returns {boolean} True if the operation succeeded.
    * @private
    */
   static _setRenderingMode(chatManager, ui, mode, description) {
     chatManager.setRenderingMode(mode);
     ui.displayInfo(`Rendering mode set to ${description}`);
-    return true;
   }
 
   /**
    * Sets the rendering mode to Fountain (Screenplay).
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
-   * @returns {boolean} True if the operation succeeded.
    */
   static handleFountain(chatManager, ui) {
-    return InterfaceCommands._setRenderingMode(chatManager, ui, "FOUNTAIN", "Fountain (Screenplay)");
+    InterfaceCommands._setRenderingMode(chatManager, ui, "FOUNTAIN", "Fountain (Screenplay)");
   }
 
   /**
    * Sets the rendering mode to IRC (Default).
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
-   * @returns {boolean} True if the operation succeeded.
    */
   static handleIRC(chatManager, ui) {
-    return InterfaceCommands._setRenderingMode(chatManager, ui, "IRC", "IRC (Default)");
+    InterfaceCommands._setRenderingMode(chatManager, ui, "IRC", "IRC (Default)");
   }
 
   /**
    * Sets the rendering mode to Clean (Minimalist).
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
-   * @returns {boolean} True if the operation succeeded.
    */
   static handleClean(chatManager, ui) {
-    return InterfaceCommands._setRenderingMode(chatManager, ui, "CLEAN", "Clean (Minimalist)");
+    InterfaceCommands._setRenderingMode(chatManager, ui, "CLEAN", "Clean (Minimalist)");
   }
 
   /**
    * Toggles the Immersion Mode (raw formatting in payloads).
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
-   * @returns {boolean} True if the operation succeeded.
    */
   static handleTrue(chatManager, ui) {
     const newState = !chatManager.immersionMode;
     chatManager.setImmersionMode(newState);
     ui.displayInfo(`Immersion Mode (Raw Payloads) ${newState ? "enabled" : "disabled"}.`);
-    return true;
   }
 
   /**
@@ -77,13 +70,11 @@ class InterfaceCommands {
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} topic The new topic text.
-   * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleTopic(chatManager, ui, topic) {
     ui.displaySystemMessage(`Topic changed to: ${topic}`);
     const actionMsg = `SCENE: ${topic}`;
     await chatManager.processTurn(`* ${actionMsg} *`);
-    return true;
   }
 
   /**
@@ -91,12 +82,10 @@ class InterfaceCommands {
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} newNick The new nickname to set.
-   * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleNick(chatManager, ui, newNick) {
     chatManager.updateUserNickname(newNick);
     ui.displayInfo(`User nickname successfully changed to '${newNick}'`);
-    return true;
   }
 
   /**
@@ -104,13 +93,11 @@ class InterfaceCommands {
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} action The action text to perform.
-   * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleMe(chatManager, ui, action) {
     const formattedAction = `* ${action} *`;
     ui.displayChatMessage(chatManager.user.nickname, formattedAction);
     await chatManager.processTurn(formattedAction);
-    return true;
   }
 
   /**
@@ -118,13 +105,11 @@ class InterfaceCommands {
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} actionText The action text to perform.
-   * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleAction(chatManager, ui, actionText) {
     const actionContent = `* ACTION: ${actionText} *`;
     ui.displayChatMessage("system", actionContent);
     chatManager.assistant.injectMessage("server", actionContent);
-    return true;
   }
 
   /**
@@ -132,12 +117,11 @@ class InterfaceCommands {
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} channel The channel name (must start with #).
-   * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleJoin(chatManager, ui, channel) {
     if (ui.renderingMode !== "FOUNTAIN" && !channel.startsWith("#")) {
       ui.displayError("Channel name must start with # (e.g., /join #work)");
-      return true;
+      return;
     }
 
     if (ui.renderingMode === "FOUNTAIN") {
@@ -149,18 +133,15 @@ class InterfaceCommands {
       ui.displaySystemMessage(systemMsg);
       chatManager.assistant.injectMessage("server", systemMsg);
     }
-    return true;
   }
 
   /**
    * Displays the help menu with the rows of the command registry.
    * @param {TerminalUI} ui The terminal UI instance.
    * @param {Array<[string, string]>} rows The help rows, as declared by each command.
-   * @returns {boolean} True if the operation succeeded.
    */
   static handleHelp(ui, rows) {
     ui.displayInfoPanel("Available Commands", rows);
-    return true;
   }
 }
 

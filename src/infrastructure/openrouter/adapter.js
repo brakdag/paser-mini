@@ -4,7 +4,7 @@ import logger from "../../shared/logger.js";
 import { ApiError } from "../../shared/exceptions.js";
 import { thinkingLevel } from "../../shared/thinkingLevels.js";
 
-/** @import {ProviderUi, Settings} from "../../shared/contracts.js" */
+/** @import {AdapterOptions} from "../../shared/contracts.js" */
 
 /**
  * Output limit of a request, twice the common one: at the default level about half of it goes to
@@ -17,11 +17,7 @@ export default class OpenRouterAdapter extends OpenAICompatibleAdapter {
   supportsImageParts = true;
 
   /**
-   * @param {object} session - Session dependencies; see OpenAICompatibleAdapter.
-   * @param {ProviderUi} session.ui - The UI interface.
-   * @param {Settings} session.configManager - The configuration manager.
-   * @param {string} [session.userNickname] - The user's nickname.
-   * @param {string} [session.agentNickname] - The agent's nickname.
+   * @param {AdapterOptions} session - What it receives from the session.
    */
   constructor(session) {
     super(session, {

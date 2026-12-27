@@ -272,3 +272,13 @@
 - **Modo estricto:** `tools` tenía 178 avisos y las otras tres, 111. Ahora no tienen ninguno. `npm run typecheck` las controla aparte y sin lista de excepciones. Tarda unos 10 segundos más.
 - **Lo que queda:** unos 600 avisos estrictos en `core`, `infrastructure` y `app.js`. Antes de los contratos eran 1.372 en total.
 - **Comprobado:** se rompieron a propósito 7 contratos, y el control de tipos los detectó todos.
+
+**D50 · Menos comentarios y más útiles.** Terminada, salvo una decisión.
+
+- **Los comandos no devuelven nada.** Eran 35 funciones que devolvían `true` aunque fallaran, cada una con un comentario que decía «True if the operation succeeded». Ahora solo `CommandHandler.handle` dice si lo escrito era un comando.
+- **Registro de comandos:** el comentario de cada uno repetía su ayuda. Son 195 renglones menos.
+- **ESLint** ya no pide JSDoc en las funciones flecha y permite `for...of`. Se convirtieron siete bucles y se quitaron tres excepciones.
+- **Proveedores:** lo que reciben de la sesión se describe una sola vez, en los contratos, y no en cada uno.
+- **La proporción no bajó:** un tercio de `src/` siguen siendo comentarios, porque los tipos de D49 ocupan lo que se quitó. La diferencia es que ahora el control de tipos los usa.
+- **Falta decidir, D63:** ESLint exige describir cada parámetro, y 109 descripciones solo repiten el nombre.
+- **Una prueba inestable menos:** una de `gitTools` le daba un segundo a Node para arrancar, y con el equipo en uso no alcanzaba.

@@ -23,11 +23,9 @@ class SystemCommands {
   /**
    * Clears the terminal screen.
    * @param {TerminalUI} ui The terminal UI instance.
-   * @returns {boolean} True if the operation succeeded.
    */
   static handleClear(ui) {
     ui.clear();
-    return true;
   }
 
   /**
@@ -43,12 +41,10 @@ class SystemCommands {
    * Performs a hard reset of the assistant's state.
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
-   * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleReset(chatManager, ui) {
     ui.displayInfo("Reset");
     chatManager.assistant.hardReset();
-    return true;
   }
 
   /**
@@ -57,20 +53,19 @@ class SystemCommands {
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} args The arguments ('on', 'off', or empty for toggle).
-   * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleExecute(chatManager, ui, args) {
     const currentStatus = ui.bashEnabled;
     const action = args.toLowerCase();
     if (!["", "on", "off"].includes(action)) {
       ui.displayError("Usage: /execute [on|off]");
-      return true;
+      return;
     }
     const targetStatus = action ? action === "on" : !currentStatus;
 
     if (targetStatus === currentStatus) {
       ui.displayInfo(`Bash execution is already ${targetStatus ? "ENABLED" : "DISABLED"}.`);
-      return true;
+      return;
     }
 
     ui.setBashEnabled(targetStatus);
@@ -82,7 +77,6 @@ class SystemCommands {
       : "SYSTEM UPDATE: /execute is disabled. The tools `execute`, `eslint` and `inspect` are not available.";
 
     chatManager.assistant.injectMessage("server", ui.formatSystemMessage(stateChangeMsg));
-    return true;
   }
 
   /**
@@ -90,24 +84,23 @@ class SystemCommands {
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} input The arguments (e.g., 8000).
-   * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleTrunc(chatManager, ui, input) {
     const args = input.trim().split(/\s+/).filter(Boolean);
     if (args.length !== 1) {
       ui.displayError("Usage: /trunc <limit_in_tokens> (use 0 to disable)");
-      return true;
+      return;
     }
     const limit = Number(args[0]);
     if (!Number.isSafeInteger(limit) || limit < 0) {
       ui.displayError("Truncation limit must be a positive integer, or 0 to disable.");
-      return true;
+      return;
     }
     try {
       chatManager.setContextWindowLimit(limit);
     } catch (error) {
       ui.displayError(error.message);
-      return true;
+      return;
     }
 
     // Apply the accepted truncation policy immediately.
@@ -122,7 +115,6 @@ class SystemCommands {
         `Context truncation ENABLED. Approximate complete-turn budget: ${limit} tokens; active text is shortened if needed, with a minimum for instructions and response reserve.`,
       );
     }
-    return true;
   }
 
   /**
@@ -130,22 +122,20 @@ class SystemCommands {
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} input The arguments (e.g., 60).
-   * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleRpm(chatManager, ui, input) {
     const parts = input.trim().split(/\s+/).filter(Boolean);
     if (parts.length !== 1) {
       ui.displayError("Usage: /rpm <limit>");
-      return true;
+      return;
     }
     const rpm = parseInt(parts[0], 10);
     if (Number.isNaN(rpm) || rpm < 1) {
       ui.displayError("RPM limit must be a positive integer.");
-      return true;
+      return;
     }
     chatManager.configManager.save("rpm_limit", rpm);
     ui.displayInfo(`RPM limit set to: ${rpm}`);
-    return true;
   }
 
   /**
@@ -153,7 +143,6 @@ class SystemCommands {
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} input The thinking level, or nothing to show the current one.
-   * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleThink(chatManager, ui, input) {
     const level = input.trim().toLowerCase();
@@ -161,22 +150,20 @@ class SystemCommands {
     if (!level) {
       const current = thinkingLevel(chatManager.configManager);
       ui.displayInfo(`Thinking level: ${current}. Available: ${levels}. ${THINKING_SCOPE}`);
-      return true;
+      return;
     }
     if (!THINKING_LEVELS.includes(level)) {
       ui.displayError(`Unknown thinking level. Use one of: ${levels}.`);
-      return true;
+      return;
     }
     chatManager.configManager.save("thinking_level", level);
     ui.displayInfo(`Thinking level set to: ${level}. The output limit adjusts to it. ${THINKING_SCOPE}`);
-    return true;
   }
 
   /**
    * Builds the system prompt and the tool catalog again, and uses them in the conversation.
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
-   * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleReload(chatManager, ui) {
     try {
@@ -186,21 +173,18 @@ class SystemCommands {
     } catch (e) {
       ui.displayError(`Failed to rebuild the system prompt: ${e.message}`);
     }
-    return true;
   }
 
   /**
    * Displays the current system prompt to the user.
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
-   * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleShowSystemPrompt(chatManager, ui) {
     const { systemInstruction } = chatManager;
     ui.displayInfo("--- CURRENT SYSTEM PROMPT ---");
     ui.displayMessage(systemInstruction);
     ui.displayInfo("----------------------------");
-    return true;
   }
 
   /**
@@ -208,19 +192,17 @@ class SystemCommands {
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} message The message to send to the agent.
-   * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handlePing(chatManager, ui, message) {
     if (!message) {
       ui.displayError("Usage: /ping <message>");
-      return true;
+      return;
     }
     ui.displayChatMessage(chatManager.user.nickname, message);
     const start = Date.now();
     await chatManager.processTurn(message);
     const elapsed = Date.now() - start;
     ui.displayInfo(`${elapsed}ms pong`);
-    return true;
   }
 
   /**
@@ -228,13 +210,12 @@ class SystemCommands {
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} rawToolCall The raw tool call expression (e.g. read("file.js")).
-   * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleTool(chatManager, ui, rawToolCall) {
     const { data, error } = SystemCommands.parser.parseCall(rawToolCall);
     if (error || !data) {
       ui.displayError(`Tool Parse Error: ${error || "Invalid format"}`);
-      return true;
+      return;
     }
 
     try {
@@ -250,7 +231,6 @@ class SystemCommands {
     } catch (e) {
       ui.displayError(`Execution Error: ${e.message}`);
     }
-    return true;
   }
 
   /**
@@ -269,12 +249,11 @@ class SystemCommands {
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
    * @param {string} command The shell command, passed without tool-expression parsing.
-   * @returns {Promise<boolean>} True when handled.
    */
   static async handleRun(chatManager, ui, command) {
     if (!command.trim()) {
       ui.displayError("Usage: ! <shell command> (alias: /run)");
-      return true;
+      return;
     }
     ui.displayChatMessage(chatManager.user.nickname, `! ${command}`);
     // This is a user action, independent of the agent's tool catalog and permissions.
@@ -291,14 +270,12 @@ class SystemCommands {
         "I am typing the shell commands myself; suggest commands for me to run and wait for me. " +
         "Do not execute more commands unless I explicitly ask you to.",
     );
-    return true;
   }
 
   /**
    * Lists all available tools (native and MCP).
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
-   * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleTools(chatManager, ui) {
     const tools = Object.keys(chatManager.tools);
@@ -322,7 +299,6 @@ class SystemCommands {
     }
 
     ui.displayInfo("-----------------------");
-    return true;
   }
 }
 

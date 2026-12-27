@@ -12,7 +12,6 @@ class PasteCommands {
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
    * @param {(command: string, args: string[], options?: object) => Promise<{stdout: string}>} [executor] Optional command runner for testing.
-   * @returns {Promise<boolean>} True if handled successfully.
    */
   static async handlePaste(chatManager, ui, executor = runCommand) {
     let content;
@@ -20,16 +19,15 @@ class PasteCommands {
       ({ stdout: content } = await executor("xclip", ["-selection", "clipboard", "-o"]));
     } catch (e) {
       ui.displayError(`Error reading clipboard: ${e.message}`);
-      return true;
+      return;
     }
     if (!content.trim()) {
       ui.displayError("Clipboard is empty.");
-      return true;
+      return;
     }
     ui.displayChatMessage(chatManager.user.nickname, content);
     // Turn failures belong to the chat loop, which reports them accurately.
     await chatManager.processTurn(`<clipboard>\n${content}\n</clipboard>`);
-    return true;
   }
 }
 

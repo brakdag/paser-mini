@@ -23,7 +23,6 @@ class ModelCommands {
    * @param {ChatManager} chatManager - Session manager.
    * @param {TerminalUI} ui - Terminal UI.
    * @param {string} payload - Model identifier, optionally quoted.
-   * @returns {Promise<boolean>} Whether the command was handled.
    */
   static async handleModel(chatManager, ui, payload) {
     try {
@@ -40,7 +39,6 @@ class ModelCommands {
     } catch (error) {
       ui.displayError(error.message);
     }
-    return true;
   }
 
   /**
@@ -48,7 +46,6 @@ class ModelCommands {
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
    * @param {string[]} parts The command arguments split into an array.
-   * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleModels(chatManager, ui, parts) {
     try {
@@ -63,7 +60,7 @@ class ModelCommands {
 
         if (arg === undefined) {
           ui.displayMenu("Available Models", models);
-          return true;
+          return;
         }
 
         modelName = isIndex ? models[Number(arg)] : models.find((m) => m.toLowerCase() === arg.toLowerCase());
@@ -87,28 +84,25 @@ class ModelCommands {
     } catch (error) {
       ui.displayError(error.message || "Invalid model index or temperature.");
     }
-    return true;
   }
 
   /**
    * Scans all available models to check their current availability and updates the current provider's unavailable list.
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
-   * @returns {Promise<boolean>} True if the operation succeeded.
    */
   static async handleModelsCheck(chatManager, ui) {
     const { providerId } = chatManager.assistant;
     const models = await chatManager.assistant.getAvailableModels();
     if (models.length === 0) {
       ui.displayError("No models found to check.");
-      return true;
+      return;
     }
 
     const unavailable = [];
     ui.displayInfo("Model Scan: Initializing...");
 
-    for (let i = 0; i < models.length; i += 1) {
-      const model = models[i];
+    for (const [i, model] of models.entries()) {
       ui.displayInfo(`Model Scan: Checking ${i + 1}/${models.length} -> ${model}`);
       const isAvailable = await chatManager.assistant.checkAvailability(model);
       if (!isAvailable) {
@@ -118,7 +112,7 @@ class ModelCommands {
 
     if (unavailable.length === models.length) {
       ui.displayError("Every model was rejected; check the provider credentials. The saved list was not changed.");
-      return true;
+      return;
     }
     chatManager.configManager.save("unavailable_models", {
       ...unavailableByProvider(chatManager.configManager),
@@ -128,8 +122,6 @@ class ModelCommands {
     ui.displayInfo(
       `Diagnostic finished. Updated unavailable_models list for ${providerId} (${unavailable.length} entries).`,
     );
-
-    return true;
   }
 }
 

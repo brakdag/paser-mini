@@ -40,8 +40,7 @@ export default class JsonTools {
    */
   #getByPath(data, pathParts) {
     let current = data;
-    for (let i = 0; i < pathParts.length; i += 1) {
-      const part = pathParts[i];
+    for (const part of pathParts) {
       if (current && typeof current === "object" && part in current) {
         current = Object(current)[part];
       } else {

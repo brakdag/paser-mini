@@ -97,7 +97,7 @@ class CommandHandler {
   /**
    * Processes the user input to determine if it is a command and executes it.
    * @param {string} userInput - The raw input from the user.
-   * @returns {Promise<boolean|void>} True if a command was handled, false if it should be treated as a message.
+   * @returns {Promise<boolean>} True if it was a command, false if it should be treated as a message.
    */
   async handle(userInput) {
     const input = userInput.trim();
@@ -105,7 +105,8 @@ class CommandHandler {
     if (found) {
       // Only a terminal can type a command.
       const context = { cm: this.chatManager, ui: /** @type {TerminalUI} */ (this.ui), input };
-      return found.entry.run({ ...context, payload: this.#complete(found.payload) });
+      await found.entry.run({ ...context, payload: this.#complete(found.payload) });
+      return true;
     }
     if (input.startsWith("/") && (await runShortcut(this.chatManager, this.ui, this.#complete(userInput)))) return true;
     if (input.startsWith("/") || input.startsWith(":")) {

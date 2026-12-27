@@ -64,4 +64,13 @@
  * @typedef {Pick<Ui, "displayInfo"|"displayError"|"previewResponse"|"streaming">} ProviderUi
  */
 
+/**
+ * What a provider receives from the session.
+ * @typedef {object} AdapterOptions
+ * @property {ProviderUi} ui - Where it shows its notices and the response.
+ * @property {Settings} configManager - Settings of the user and of the project.
+ * @property {string} [userNickname] - Name of the user in the conversation.
+ * @property {string} [agentNickname] - Name of the agent in the conversation.
+ */
+
 export {};
