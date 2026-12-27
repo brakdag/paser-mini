@@ -351,7 +351,7 @@ class GeminiAdapter extends BaseAdapter {
       return data.models.map((m) => m.name);
     } catch (error) {
       logger.error(`Error fetching models: ${error.message}`);
-      return ["models/gemini-flash-lite-latest", "models/gemini-flash-latest"];
+      return [`models/${DEFAULT_MODELS.GEMINI}`, "models/gemini-flash-latest"];
     }
   }
 

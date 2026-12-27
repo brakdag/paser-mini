@@ -27,7 +27,7 @@ export default class OpenRouterAdapter extends OpenAICompatibleAdapter {
       baseURL: "https://openrouter.ai/api/v1",
       apiKeyEnv: "OPENROUTER_API_KEY",
       defaultModel: DEFAULT_MODELS.OPENROUTER,
-      fallbackModels: ["openai/gpt-3.5-turbo", "anthropic/claude-3-opus"],
+      fallbackModels: [DEFAULT_MODELS.OPENROUTER, "nvidia/nemotron-3.5-lightning:free"],
       headers: {
         "HTTP-Referer": "https://brakdag.github.io/paser-mini/",
         "X-Title": "Paser Mini",

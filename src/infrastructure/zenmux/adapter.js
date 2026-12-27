@@ -16,7 +16,7 @@ export default class ZenMuxAdapter extends OpenAICompatibleAdapter {
       baseURL: "https://zenmux.ai/api/v1",
       apiKeyEnv: "ZENMUX_API_KEY",
       defaultModel: DEFAULT_MODELS.ZENMUX,
-      fallbackModels: ["google/gemini-3.1-pro-preview"],
+      fallbackModels: [DEFAULT_MODELS.ZENMUX],
     });
   }
 }

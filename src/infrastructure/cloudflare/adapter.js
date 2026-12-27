@@ -4,12 +4,11 @@ import OpenAICompatibleAdapter from "../openAICompatibleAdapter.js";
 import { environmentVariable } from "../../shared/environment.js";
 
 const FALLBACK_MODELS = [
-  "@cf/meta/llama-3.1-8b-instruct",
+  DEFAULT_MODELS.CLOUDFLARE,
+  "@cf/openai/gpt-oss-120b",
+  "@cf/openai/gpt-oss-20b",
+  "@cf/zai-org/glm-4.7-flash",
   "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-  "@cf/meta/llama-3.2-1b-instruct",
-  "@cf/meta/llama-3.2-3b-instruct",
-  "@cf/qwen/qwq-32b",
-  "@cf/deepseek-ai/deepseek-r1-distill-qwen-32b",
 ];
 
 /** Adapter for Cloudflare Workers AI, whose routes belong to an account. */
