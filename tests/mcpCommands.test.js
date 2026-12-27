@@ -26,20 +26,19 @@ async function projectWithConfig(t, config) {
 }
 
 /**
- * Mocks the MCP manager and prompt cache so no real server or cache is touched.
+ * Mocks the MCP manager and the prompt so no real server is touched.
  * @param {object} t - The test context used for mocks.
- * @returns {{connect: object, disconnect: object, rebuild: object, save: object}} The recorded mocks.
+ * @returns {{connect: object, disconnect: object, rebuild: object}} The recorded mocks.
  */
 function mockRuntime(t) {
   const connect = t.mock.method(mcpManager, "connectServer", async () => {});
   const disconnect = t.mock.method(mcpManager, "disconnectServer", async () => {});
-  const rebuild = t.mock.method(promptManager, "rebuildCache", async () => ({
+  const rebuild = t.mock.method(promptManager, "rebuildPrompt", async () => ({
     systemInstruction: "",
     filteredTools: {},
     pureMode: false,
   }));
-  const save = t.mock.method(promptManager, "saveCache", () => {});
-  return { connect, disconnect, rebuild, save };
+  return { connect, disconnect, rebuild };
 }
 
 /**
@@ -164,7 +163,6 @@ test("/mcp off disables the server, persists it, disconnects and reloads the pro
   assert.deepEqual(runtime.disconnect.mock.calls[0].arguments, ["alpha"]);
   assert.equal(runtime.connect.mock.callCount(), 0);
   assert.equal(runtime.rebuild.mock.callCount(), 1);
-  assert.equal(runtime.save.mock.callCount(), 1);
   assert.equal(h.chat.updateSystemContext.mock.callCount(), 1);
   assert.deepEqual(h.infos, ["MCP server 'alpha' is now DISABLED."]);
   assert.deepEqual(h.errors, []);

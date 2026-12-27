@@ -254,7 +254,7 @@ projections and explicit unsupported-content responses.
 | `notify` | Starts asynchronous audio playback when its project sound and player are available |
 | `push` | Appends to memory and may update ranks of referenced entries |
 | `/s [file]` | Saves the last request payload, including conversation content, to JSON; defaults to `last_request.json` |
-| `/cache`, `/reload` | Rebuild prompt/catalog from startup options and role/MCP files; preserve conversation; no JS module reload |
+| `/reload` | Rebuild prompt/catalog from startup options and role/MCP files; preserve conversation; no JS module reload |
 | `reloadSchemas()` | Re-register schemas from already loaded modules; edited JS requires a restart |
 | `reloadTools()` | Close cached tool resources before clearing instances; it does not reload ESM modules or automatically rebind session contexts |
 
@@ -267,7 +267,7 @@ every provider. See the
 EOF, `/exit` (and its aliases), SIGINT/SIGTERM, startup failures and unhandled
 process errors use one idempotent application shutdown. EOF drains queued input
 and the current turn before shutdown; `/exit` and termination signals cancel the
-active turn and [stop its command](runtime.md#stopping-commands-and-tools). Shutdown closes readline/spinners, saves the prompt cache, closes
+active turn and [stop its command](runtime.md#stopping-commands-and-tools). Shutdown closes readline/spinners, closes
 MCP (including connections still being discovered), closes instantiated tool resources, deletes the
 [results that were saved for the agent](tool-results.md#size-limit) and awaits the session log flush. Normal exits use status 0, handled termination signals 130
 and fatal failures 1. Cleanup failure or timeout also uses 1.

@@ -180,12 +180,12 @@ now saves the tool call and result in conversation history, including status,
 metadata and media blocks, so the AI sees them on your next message. It does
 not request an immediate AI response.
 
-`/reload` is an alias for `/cache`: both rebuild the system prompt and tool
-catalog using the startup options, reread the role file and reconcile MCP
-configuration, then save the startup cache. Conversation history is retained.
-They do not reload JavaScript modules or change the provider or model; edited
-modules require restarting. If rebuilding fails, the command reports the error
+`/reload` rebuilds the system prompt and tool catalog using the startup options,
+rereads the role file and reconciles MCP configuration. Conversation history is
+retained. It does not reload JavaScript modules or change the provider or model;
+edited modules require restarting. If rebuilding fails, the command reports the error
 and leaves the session prompt and tool registry unchanged so it can be retried.
+`/cache`, its previous name, still works.
 
 `concat(destination, source)` now appends the **source file's contents**, rather
 than treating its path as text. Both paths must be inside the project and the

@@ -52,11 +52,6 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
 
 ### Mantenimiento
 
-- [ ] **D45 · Media · S · Quitar la caché del prompt.**
-  - **Problema:** no ahorra tiempo y puede servir un prompt viejo. Usarla tarda unos 5 ms y armar el prompt, 4 ms. `registry.js`, que genera el texto, no está entre sus dependencias: después de modificarlo siguió saliendo el anterior.
-  - **Dónde:** `src/core/systemPromptManager.js`.
-  - **Propuesta:** eliminar la huella, la validación y el guardado, y conservar `/reload`.
-
 - [ ] **D46 · Media · S · Arrancar más rápido.**
   - **Problema:** abrir y cerrar `paser-mini` tarda 2,4 s en esta máquina, casi todo en cargar módulos.
   - **Propuesta:** cargar el SDK de MCP solo si hay servidores activos y usar `module.enableCompileCache()`. Simulado con módulos vacíos, y ya sin `ora` (D48), baja primero a 1,8 s y después a 1,6 s.

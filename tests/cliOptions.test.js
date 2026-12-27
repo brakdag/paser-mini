@@ -1,6 +1,5 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fsp from "node:fs/promises";
 import parseCliOptions from "../src/core/cliOptions.js";
 import { SystemPromptManager } from "../src/core/systemPromptManager.js";
 import mcpManager from "../src/infrastructure/mcpManager.js";
@@ -24,19 +23,15 @@ test("normal mode initializes MCP and preserves an explicitly empty custom promp
   t.mock.method(mcpManager, "getTools", () => ({}));
   t.mock.method(mcpManager, "getSchemas", () => ({}));
   const manager = new SystemPromptManager();
-  manager._forceRebuild = true;
-  t.mock.method(manager, "_exists", async () => false);
   const context = await manager.buildPrompt(parseCliOptions(["node", "paser-mini", "-si", ""]));
   assert.equal(context.systemInstruction, "");
   assert.equal(context.pureMode, false);
   assert.equal(typeof context.filteredTools.read, "function");
   assert.equal(initialize.mock.callCount(), 1);
-  assert.ok(manager._pendingCache);
   const pure = await manager.buildPrompt(parseCliOptions(["node", "paser-mini", "-nsi"]));
   assert.equal(pure.pureMode, true);
-  assert.equal(manager._pendingCache, null);
   assert.equal(initialize.mock.callCount(), 1);
-  assert.deepEqual(await manager.rebuildCache(), pure);
+  assert.deepEqual(await manager.rebuildPrompt(), pure);
   assert.equal(initialize.mock.callCount(), 1);
 });
 
@@ -64,11 +59,7 @@ test("reset is not offered when there is only one turn", async (t) => {
    * @param {...string} args - Command-line arguments.
    * @returns {Promise<{filteredTools: object, systemInstruction: string}>} Prompt and tools of the session.
    */
-  const build = async (...args) => {
-    const manager = new SystemPromptManager();
-    manager._forceRebuild = true;
-    return manager.buildPrompt(parseCliOptions(["node", "paser-mini", ...args]));
-  };
+  const build = (...args) => new SystemPromptManager().buildPrompt(parseCliOptions(["node", "paser-mini", ...args]));
   const [interactive, ...others] = await Promise.all([build(), build("--pipeline"), build("--github-mode")]);
   assert.equal(typeof interactive.filteredTools.reset, "function");
   assert.match(interactive.systemInstruction, /\nreset\(/);
@@ -122,27 +113,4 @@ test("the last system instruction option wins when positive and negative flags a
   const custom = parseCliOptions(["node", "paser-mini", "-nsi", "-si", "Custom"]);
   assert.equal(custom.pureMode, false);
   assert.equal(custom.systemInstruction, "Custom");
-});
-
-[false, true].forEach((hasExplicitMode) => {
-  test(`prompt cache ${hasExplicitMode ? "preserves an explicit mode" : "rebuilds legacy entries"}`, async (t) => {
-    t.mock.method(mcpManager, "initialize", async () => undefined);
-    t.mock.method(mcpManager, "getTools", () => ({}));
-    t.mock.method(mcpManager, "getSchemas", () => ({}));
-    const manager = new SystemPromptManager();
-    t.mock.method(manager, "_exists", async () => false);
-    const options = parseCliOptions(["node", "paser-mini", "-si", ""]);
-    await manager.buildPrompt(options);
-    const cache = { ...manager._pendingCache, systemInstruction: "Cached prompt" };
-    if (!hasExplicitMode) delete cache.options.pureMode;
-    const readFile = fsp.readFile.bind(fsp);
-    t.mock.method(fsp, "readFile", async (file, ...args) =>
-      file === manager.cacheFile ? JSON.stringify(cache) : readFile(file, ...args),
-    );
-    const context = await manager.buildPrompt(options);
-    assert.equal(context.pureMode, false);
-    assert.equal(typeof context.filteredTools.read, "function");
-    assert.equal(context.systemInstruction, hasExplicitMode ? "Cached prompt" : "");
-    assert.equal(manager._pendingCache === null, hasExplicitMode);
-  });
 });

@@ -264,14 +264,12 @@ test("/trunc accepts whole budgets once and describes them as estimates", async 
     t.mock.method(mcpManager, "getSchemas", () => ({}));
     const file = path.join(dir, "role.txt");
     await fs.writeFile(file, 'Original role\nTOOLS_AVAILABLE = ["read"]');
-    const builder = new SystemPromptManager({ cacheDir: path.join(dir, "cache") });
+    const builder = new SystemPromptManager();
     const initial = await builder.buildPrompt({ fileSystemInstruction: file });
-    builder.saveCache();
     const h = harness(t, { systemInstruction: initial.systemInstruction, tools: initial.filteredTools });
     h.assistant.injectMessage("user", "Existing conversation");
     const history = structuredClone(h.assistant.getHistory());
-    t.mock.method(promptManager, "rebuildCache", () => builder.rebuildCache());
-    t.mock.method(promptManager, "saveCache", () => builder.saveCache());
+    t.mock.method(promptManager, "rebuildPrompt", () => builder.rebuildPrompt());
     await fs.writeFile(file, 'Updated role\nTOOLS_AVAILABLE = ["write"]');
 
     assert.equal(await h.manager.commandHandler.handle(`  ${command.toUpperCase()}  `), true);
@@ -282,9 +280,6 @@ test("/trunc accepts whole budgets once and describes them as estimates", async 
     assert.equal(h.manager.turnProcessor.tools, h.manager.tools);
     assert.deepEqual(h.assistant.getHistory(), history);
     assert.equal(h.errors.length, 0);
-    const cache = JSON.parse(await fs.readFile(builder.cacheFile, "utf8"));
-    assert.equal(cache.systemInstruction, h.manager.systemInstruction);
-    assert.deepEqual(cache.filteredToolNames, ["write"]);
     h.answers.push("Continued answer");
     await h.manager.processTurn("Continue");
     assert.match(JSON.stringify(h.payloads[0].systemInstruction), /Updated role/);
@@ -295,15 +290,13 @@ test("/trunc accepts whole budgets once and describes them as estimates", async 
     h.assistant.injectMessage("user", "Existing conversation");
     const history = structuredClone(h.assistant.getHistory());
     const { tools } = h.manager;
-    const rebuild = t.mock.method(promptManager, "rebuildCache", async () => {
+    const rebuild = t.mock.method(promptManager, "rebuildPrompt", async () => {
       throw new Error("Cannot read role file");
     });
-    const save = t.mock.method(promptManager, "saveCache", () => {});
     assert.equal(await h.manager.commandHandler.handle(command), true);
-    assert.match(h.errors.at(-1), /Failed to rebuild cache: Cannot read role file/);
+    assert.match(h.errors.at(-1), /Failed to rebuild the system prompt: Cannot read role file/);
     assert.equal(h.manager.systemInstruction, "Test system");
     assert.equal(h.manager.tools, tools);
-    assert.equal(save.mock.callCount(), 0);
     assert.deepEqual(h.assistant.getHistory(), history);
     rebuild.mock.mockImplementation(async () => ({
       systemInstruction: "Recovered prompt",
@@ -312,7 +305,6 @@ test("/trunc accepts whole budgets once and describes them as estimates", async 
     }));
     assert.equal(await h.manager.commandHandler.handle(command), true);
     assert.equal(h.manager.systemInstruction, "Recovered prompt");
-    assert.equal(save.mock.callCount(), 1);
     h.answers.push("Continued answer");
     await h.manager.processTurn("Continue");
     assert.equal(h.payloads.length, 1);
