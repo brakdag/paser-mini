@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import path from "node:path";
 import readline from "node:readline";
 import { PassThrough } from "node:stream";
 import { TerminalInput } from "../src/core/terminalInput.js";
@@ -12,6 +14,7 @@ const ENTER = "\r";
 const UP_ARROW = "\x1b[A";
 const BACKSPACE = "\x7f";
 const END_OF_INPUT = "\x04";
+const CTRL_C = "\x03";
 
 /**
  * @param {string} text - Clipboard text, with the line breaks that the terminal sends.
@@ -103,11 +106,11 @@ test("the chat goes on after Ctrl+Z and fg", { timeout: 15000 }, async (t) => {
   assert.equal((await h.until(/RECEIVED(.*)END/s))[1], '["before and after"]');
 });
 
-test("Ctrl+C works even if the end of a paste never arrives", { timeout: 15000 }, async (t) => {
+test("without a conversation, Ctrl+C exits at once, also if the end of a paste never arrives", async (t) => {
   const h = inputProgram(t, `process.on("SIGINT", () => process.exit(7)); await input.requestInput();`);
   await h.until(/> /);
   h.process.write("\x1b[200~unfinished\r");
-  h.process.write("\x03");
+  h.process.write(CTRL_C);
   assert.equal((await h.exit).exitCode, 7);
 });
 
@@ -203,15 +206,42 @@ test("what is typed during a response has its own row, and leaves nothing behind
   );
 });
 
-test("Ctrl+C during a response closes the application, also with something typed", { timeout: 20000 }, async (t) => {
-  const h = await startChat(t, [null], { args: ["--no-system-instruction"] });
-  h.type("Question");
+test("Ctrl+C stops the response, and the conversation goes on with what was typed", { timeout: 20000 }, async (t) => {
+  const h = await startChat(t, [null, "Final reply"], { args: ["--no-system-instruction"] });
+  h.type("First question");
   await h.until(/Endless reply/);
-  h.process.write("not sent");
-  await h.until(/not sent$/, () => h.screen);
-  h.process.write("\x03");
+  h.process.write("second");
+  await h.until(/> second$/, () => h.screen);
+  h.process.write(CTRL_C);
+  await h.cancelled;
+  await h.until(/<user> First question\n[^\n]*Interrupted\.\n> second$/, () => h.screen);
+  // This notice takes the place of the response, and disappears in turn.
+  assert.match(h.output, /Stopping\. Press Ctrl\+C again to exit\. /);
+  h.type(" question");
+  await h.until(/<assistant> Final reply/);
+  assert.deepEqual(h.requests, ["First question", "First question\n\nsecond question"]);
+});
+
+test("Ctrl+C has to be repeated to exit, without another key in between", { timeout: 20000 }, async (t) => {
+  const h = await startChat(t, [], { args: ["--no-system-instruction"] });
+  // The question of a command is left without an answer.
+  h.type("/connect");
+  await h.until(/Provider: /);
+  h.process.write(`1${CTRL_C}`);
+  await h.until(/┘\n>$/, () => h.screen);
+  h.process.write(`not sent${CTRL_C}`);
+  await h.until(/┘\n[^\n]*Press Ctrl\+C again to exit\.\n> not sent$/, () => h.screen);
+  // What follows a Ctrl+C in a pasted text is still a pasted text, and not a command.
+  h.process.write(paste(`one${CTRL_C}\r! touch pasted\r`));
+  await h.until(/([^\n]*Press Ctrl[^\n]*\n){2}> not sent\[Pasted #1: 2 lines\]$/, () => h.screen);
+  h.process.write(CTRL_C);
+  await h.until(/([^\n]*Press Ctrl[^\n]*\n){3}> not sent\[Pasted #1: 2 lines\]$/, () => h.screen);
+  h.process.write(CTRL_C);
   assert.equal((await h.exit).exitCode, 130);
-  assert.doesNotMatch(h.screen, /Endless|not sent|rror/);
+  assert.match(h.screen, /([^\n]*Press Ctrl[^\n]*\n){3}Paser Mini interrupted\n/);
+  assert.doesNotMatch(h.screen, /not sent|Invalid provider/);
+  assert.equal(existsSync(path.join(h.project, "pasted")), false);
+  assert.deepEqual(h.requests, []);
 });
 
 const MENU = ["", "┌──────┐", "│ M    │", "├──────┤", "│ 0. x │", "└──────┘"];

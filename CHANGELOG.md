@@ -9,6 +9,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 
 ### Changed
 
+- `Ctrl+C` stops the response or the command in progress, also your own `!`, and the conversation goes on. It used to close the application. With nothing in progress, press it twice to exit.
 - `--help` lists the short names `-si`, `-isi`, `-fsi` and `-nsi` as aliases in the option descriptions; they work as before.
 - Gemini: the default thinking level is now `medium` instead of a fixed `high`, which could think up to the output limit even for a simple tool call. `high` made fewer mistakes in a long calculation; use `/think high` for that kind of work.
 - OpenRouter: the default output limit goes from 4096 to 8192 tokens, because thinking takes about half of it. Z.AI now honors `max_tokens`.
@@ -58,7 +59,6 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - What you type while a response arrives has its own row, below it. It used to be written in the middle of the response, and a row was left when you pressed Enter. The output of `!`, the menus and the panels also start on their own row.
 - `/fav` works if `favorites` is not a list in the settings, and `/mcp`, if `mcp.json` only has `null`, instead of failing.
 - After `Ctrl+Z` during a response and `fg`, the response starts again below what the shell wrote. It used to go on in the middle, and then erase rows of the shell.
-- `Ctrl+C` during a response also erases what had arrived, instead of writing its notice at the end of it.
 - Gemini: tool calls written with the schwa protocol that the API rejects as `MALFORMED_FUNCTION_CALL` are recovered and executed instead of being lost.
 - An empty model response no longer discards the user message or the tool results. The same message is sent again up to two times; only a confirmed safety block discards it.
 - Gemini: long responses are no longer cut. Thinking counts against the output limit, and the fixed 4096 tokens left almost no room for the answer. A cut response is now reported.
@@ -73,7 +73,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - The models offered when a catalog is unavailable are current again. In OpenRouter all of them are free, like the rest of its list.
 - Pasting several lines sends one message. Each line used to interrupt the previous one, and only the last one reached the model.
 - A message sent while the model answers cancels that request at once. It used to wait for the complete response, which was never shown.
-- `/exit`, `Ctrl+C` and a new message stop the command in progress, with every process that it started. `/exit` used to wait for it up to a minute, and `Ctrl+C` took six seconds and ended with an error.
+- `/exit` and a new message stop the command in progress, with every process that it started. `/exit` used to wait for it up to a minute.
 - A command that exceeds 60 seconds no longer leaves processes running.
 - Results are not repeated to the model. The output of a failed command was sent two or three times, and the result of `run` and of many MCP tools, twice.
 - `issues` sends what matters of each issue, a quarter of the text. Each one used to arrive after a notice that said that it could not be shown.

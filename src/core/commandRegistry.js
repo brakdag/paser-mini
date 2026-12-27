@@ -289,7 +289,10 @@ export const COMMANDS = [
     names: ["/q", "/quit", "/exit", ":q"],
     args: "none",
     exit: true,
-    help: [["/q, /quit, /exit", "Exit application"]],
+    help: [
+      ["/q, /quit, /exit", "Exit application"],
+      ["Ctrl+C", "Stop the agent or a command; repeat it to exit"],
+    ],
     run: ({ cm }) => SystemCommands.handleExit(cm),
   },
 ];

@@ -46,6 +46,9 @@ You can write while the agent works: the new message interrupts it, stops its co
 receives both messages. Several pasted lines are one message, sent when you press Enter.
 See [writing while the agent works](docs/runtime.md#writing-while-the-agent-works).
 
+[`Ctrl+C`](docs/runtime.md#stopping-with-ctrlc) stops the agent or a command, and the conversation goes on. With
+nothing in progress, press it twice to exit.
+
 If a project brings its own MCP servers, endpoint, shell access, role or `.env` credentials,
 Paser Mini asks before using them. See [project trust](docs/operations.md#project-trust).
 

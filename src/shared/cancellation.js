@@ -21,7 +21,7 @@ export function currentSignal() {
  * @template T
  * @param {() => T|Promise<T>} operation - Operation to run.
  * @param {AbortSignal} [signal] - Cancellation; without one, the operation keeps that of the caller.
- * @param {number} [stopTimeoutMs] - Time to stop after the cancellation.
+ * @param {number} [stopTimeoutMs] - Time to stop after the cancellation; Infinity waits for as long as it takes.
  * @returns {Promise<T>} Result of the operation.
  * @throws {unknown} The error of the operation, or a TimeoutError if it did not stop in time.
  */
@@ -32,6 +32,7 @@ export async function runCancellable(operation, signal, stopTimeoutMs = STOP_TIM
   let timer;
   /** Starts counting the time to stop. */
   const onAbort = () => {
+    if (stopTimeoutMs === Infinity) return;
     timer = setTimeout(() => late.reject(new DOMException("It did not stop in time", "TimeoutError")), stopTimeoutMs);
   };
   signal.addEventListener("abort", onAbort, { once: true });

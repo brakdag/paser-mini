@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import ChatManager from "../src/core/chatManager.js";
 import CerebrasAdapter from "../src/infrastructure/cerebras/adapter.js";
+import { currentSignal } from "../src/shared/cancellation.js";
 import { SystemTools } from "../src/tools/systemTools.js";
 import stub from "./stub.js";
 
@@ -327,4 +328,79 @@ test("interactive initial turn limit leaves the next input available", async () 
   assert.equal(requests, 2);
   assert.ok(h.errors.some((error) => error.includes("request limit")));
   assert.ok(h.messages.some(([nick, text]) => nick === "bot" && text === "next answer"));
+});
+
+/** @type {Array<[string, RegExp]>} What the user asks for, and what the conversation keeps of it. */
+const interruptible = [
+  ["question", /question/],
+  ["/ping question", /question/],
+  ["/models", /^$/],
+  ["/mchk", /^$/],
+  ['/tool read("file")', /User invoked \/tool.*Interrupted by the user\./s],
+];
+interruptible.forEach(([input, kept]) => {
+  test(`${input} can be interrupted once, and the session goes on`, { timeout: 5000 }, async () => {
+    const h = harness();
+    const { loop } = h.manager;
+    const started = Promise.withResolvers();
+    /**
+     * @param {AbortSignal} [signal] - Cancellation.
+     * @returns {Promise<never>} Work that only ends when it is cancelled.
+     */
+    const endless = (signal) =>
+      new Promise((_, reject) => {
+        signal?.addEventListener("abort", () => reject(new Error("canceled")), { once: true });
+        started.resolve();
+      });
+    h.manager.tools.read = () => endless(currentSignal());
+    h.assistant.client.get = async (_url, { signal }) =>
+      input === "/mchk" ? { data: { data: [{ id: "first" }, { id: "second" }] } } : endless(signal);
+    const { post } = h.assistant.client;
+    h.assistant.client.post = (url, payload, { signal }) =>
+      JSON.stringify(payload).includes("next") ? post(url, payload) : endless(signal);
+    const infos = [];
+    h.ui.displayInfo = (text) => infos.push(text);
+    h.ui.displayMessage = () => {};
+    const inputs = [input, "next", null];
+    const idle = [];
+    h.ui.requestInput = () => {
+      idle.push(loop.interrupt());
+      return inputs.shift();
+    };
+    const running = h.manager.run();
+    await started.promise;
+    assert.equal(loop.interrupt(), true);
+    assert.equal(loop.interrupt(), false, "it is already stopping");
+    await running;
+    assert.deepEqual(idle, [false, false, false], "there is nothing to stop at the prompt");
+    assert.deepEqual(h.errors, []);
+    // A tool gives its own explanation.
+    assert.equal(infos.includes("Interrupted."), !input.startsWith("/tool"));
+    assert.equal(h.payloads.length, 1);
+    const request = h.payloads[0].messages.at(-1).content;
+    assert.match(request.replace(/\n*next$/, ""), kept);
+    assert.deepEqual(h.messages.at(-1), ["bot", "answer"]);
+  });
+});
+
+test("exiting stops the command in progress, without waiting for it", { timeout: 2000 }, async () => {
+  const h = harness();
+  const signals = [];
+  const started = Promise.withResolvers();
+  h.manager.tools.read = () =>
+    new Promise((_, reject) => {
+      signals.push(currentSignal());
+      currentSignal().addEventListener("abort", () => reject(new Error("canceled")), { once: true });
+      started.resolve();
+    });
+  h.ui.displayMessage = () => {};
+  h.ui.requestInput = () => '/tool read("file")';
+  const running = h.manager.run();
+  await started.promise;
+  h.manager.requestExit();
+  await running;
+  assert.deepEqual(
+    signals.map(({ aborted }) => aborted),
+    [true],
+  );
 });

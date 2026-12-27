@@ -291,3 +291,15 @@
 - **Sin cubrir:** no se probó con un modelo real en una issue de verdad.
 
 **D47 y D61, decididas.** Las notas de `push` y el plan para programadores de Z.AI se mantienen, pero por ahora no se usan. Los motivos y lo que haría falta están en las ideas del TODO.
+
+**D64 · `Ctrl+C` corta sin cerrar.** Terminada. Era una de las ideas del TODO.
+
+- **Antes** cerraba la aplicación y se perdía la conversación. Un `!` propio solo se podía cortar así.
+- **Ahora** detiene el mensaje o el comando en curso, y la conversación sigue. El modelo conserva el mensaje y se entera de lo que se había hecho, igual que cuando se le escribe mientras trabaja. Lo que se estaba escribiendo queda en la línea.
+- **Para salir:** sin nada en curso hay que repetirlo, porque la respuesta pudo haber terminado justo antes. Otra tecla en el medio anula el aviso. Si algo tarda en detenerse, un aviso lo dice, y el segundo `Ctrl+C` cierra.
+- **Cómo:** `ChatLoop` le da a cada mensaje o comando su propia cancelación. Las herramientas ya la encontraban con `currentSignal()`, así que `!` y `/tool` casi no cambiaron.
+- **`/models` y `/mchk`** también se cortan. El primero podía esperar 15 segundos, y el segundo, eso mismo por cada modelo.
+- **Un `!` cortado** no le pide al modelo que explique el resultado. El modelo lo recibe con el mensaje siguiente.
+- **Texto pegado:** un `Ctrl+C` que viene adentro no convierte el resto en teclas, que podrían ejecutar un comando.
+- **Pruebas:** en la aplicación real, con un modelo simulado. Se rompieron a propósito 25 protecciones, y las pruebas las detectaron todas.
+- **Sin cubrir:** `/reload` y `/mcp` terminan de conectar sus servidores antes de detenerse. Un mensaje que ya estaba en espera se procesa después del corte.

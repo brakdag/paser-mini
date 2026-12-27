@@ -287,6 +287,7 @@ test("help: /help shows the exact rows of the help panel", async (t) => {
         ["/s [file]", "Save last request payload to JSON"],
         ["/paste", "Paste system clipboard content as user turn"],
         ["/q, /quit, /exit", "Exit application"],
+        ["Ctrl+C", "Stop the agent or a command; repeat it to exit"],
       ],
     },
   ]);

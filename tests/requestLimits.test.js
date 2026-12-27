@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import axios from "axios";
 import ConfigCommands from "../src/core/commandHandlers/config.js";
 import ProviderManager from "../src/infrastructure/providerManager.js";
+import { runCancellable } from "../src/shared/cancellation.js";
 import stub from "./stub.js";
 
 /**
@@ -107,4 +108,37 @@ test("no list of models can wait as long as a response", async (t) => {
   await Promise.all(providers.map(async ({ id }) => (await create(id)).getAvailableModels()));
   assert.equal(requests.length, providers.length);
   requests.forEach(({ timeout, baseURL, url }) => assert.equal(timeout, 15000, `${baseURL ?? ""}${url}`));
+});
+
+test("an interruption stops the request for a list of models, and the check of one", async (t) => {
+  const previous = axios.defaults.adapter;
+  t.after(() => {
+    axios.defaults.adapter = previous;
+  });
+  /**
+   * @param {import("axios").InternalAxiosRequestConfig} config - Request.
+   * @returns {Promise<never>} It only ends when it is cancelled.
+   */
+  axios.defaults.adapter = ({ signal }) =>
+    new Promise((_, reject) => {
+      signal?.addEventListener?.("abort", () => reject(new Error("canceled")), { once: true });
+    });
+  const providers = new ProviderManager().getProviders().filter(({ id }) => id !== "COMPATIBLE");
+  const outcomes = providers.flatMap(({ id }) =>
+    ["getAvailableModels", "checkAvailability"].map(async (method) => {
+      const adapter = await create(id);
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new Error("interrupted")), 50);
+      const { message } = Object(
+        await runCancellable(() => adapter[method]("model"), controller.signal, 1000).catch((error) => error),
+      );
+      return [`${id} ${method}`, message];
+    }),
+  );
+  const results = await Promise.all(outcomes);
+  assert.deepEqual(
+    results,
+    results.map(([name]) => [name, "interrupted"]),
+  );
+  assert.equal(results.length, providers.length * 2);
 });

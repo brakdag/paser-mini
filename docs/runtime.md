@@ -177,6 +177,19 @@ needs a terminal with bracketed paste, which most have. In the others each line 
 its own, so check for lines that start with `!` or `/`; the model receives all the messages with
 the last one.
 
+## Stopping with Ctrl+C
+
+`Ctrl+C` stops the message or command in progress, also your own `!`, and the conversation goes on. As when you
+[write while the agent works](#writing-while-the-agent-works), the model keeps your message and learns what was
+done until then. What you were typing stays in the line.
+
+If something takes long to stop, a notice says so, and another `Ctrl+C` exits. With nothing in progress, the first
+one only warns you, because a response may have ended just before, and the second one exits. Any other key withdraws
+the warning.
+
+It exits at once in `--pipeline` and `--github-mode`, and before the conversation starts. During `/ssh`, it goes to
+the [remote terminal](local-tools.md#local-tool-call-contract).
+
 ## Stopping commands and tools
 
 Interrupting a turn stops its command, download, MCP tool or `run` code. The model receives what a
@@ -191,8 +204,8 @@ such as those started with `sudo`, cannot be stopped. A command that ends by its
 background processes running, provided that they do not keep its output:
 `npm run dev > dev.log 2>&1 &`.
 
-Exiting also stops your own `!` command, with the same rules. A message does not stop it: it waits
-until the command ends.
+`Ctrl+C` and exiting also stop your own `!` command, with the same rules. A message does not stop it: it
+waits until the command ends.
 
 Commands have an empty standard input, but they keep the terminal, where `sudo` can ask for your
 password. The variable `PASER_MINI_COMMAND` identifies their processes, which are found in `/proc`.
