@@ -69,7 +69,6 @@ class RetryHandler {
     // Check HTTP status codes (500, 429, 503, etc.) in the wrapped object
     const httpStatus = error.response?.status;
     if (httpStatus) return [429, 500, 502, 503, 504].includes(httpStatus);
-    if (error.name === "ServiceDegradedError") return true;
 
     // Check Axios network error codes
     const networkErrors = [

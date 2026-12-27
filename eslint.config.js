@@ -7,7 +7,7 @@ import globals from "globals";
 import limits from "./eslint.limits.js";
 
 export default [
-  { ignores: ["tests/errores/**", "node_modules/**"] },
+  { ignores: ["node_modules/**"] },
   {
     plugins: {
       "import-x": importX,

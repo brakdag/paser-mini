@@ -67,7 +67,6 @@ class ChatManager {
     );
 
     this.ui.setBashEnabled(this.configManager.get("execute_enabled", false) === true);
-    this.currentChannel = "#main";
 
     this.parser = new SmartToolParser();
     this.engine = new ExecutionEngine(this.tools, this.parser, this.ui, { pureMode: this.pureMode });
@@ -120,14 +119,6 @@ class ChatManager {
    */
   get exitSignal() {
     return this.#exit.signal;
-  }
-
-  /**
-   * Sets the current active channel.
-   * @param {string} channel - The channel name.
-   */
-  setCurrentChannel(channel) {
-    this.currentChannel = channel;
   }
 
   /**
@@ -193,15 +184,6 @@ class ChatManager {
   }
 
   /**
-   * Changes temperature through the same prepared-adapter operation.
-   * @param {number} temp - New temperature.
-   * @returns {Promise<void>} Reconfiguration completion.
-   */
-  async setTemperature(temp) {
-    await this.switchProvider({ providerId: this.assistant.providerId, modelName: this.model.name, temp });
-  }
-
-  /**
    * Updates the system instruction and tools registry dynamically.
    * @param {string} systemInstruction - The new system prompt.
    * @param {object} tools - The new tools object.
@@ -249,17 +231,6 @@ class ChatManager {
     this.assistant.checkContextLimit?.(limit);
     this.contextWindowLimit = limit;
     this.saveConfig("context_window_limit", limit);
-  }
-
-  /**
-   * Updates the agent's nickname across the UI and shared identity.
-   * @param {string} newNick - The new agent nickname.
-   */
-  updateModelNickname(newNick) {
-    this.model.nickname = newNick;
-    if (this.ui && this.ui.setIdentities) {
-      this.ui.setIdentities(this.user, this.model);
-    }
   }
 
   /**

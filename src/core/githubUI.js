@@ -115,30 +115,6 @@ class GitHubUI {
   }
 
   /**
-   * Logs that all tool monitoring has been stopped.
-   * @returns {void}
-   */
-  stopAllMonitoring() {
-    logger.info(`[GitHubUI] [MONITORING STOPPED] [Issue ${this.issueNumber}]`);
-  }
-
-  /**
-   * Logs a spacing marker to the console.
-   * @returns {void}
-   */
-  addSpacing() {
-    logger.info(`[GitHubUI] [SPACING] [Issue ${this.issueNumber}]`);
-  }
-
-  /**
-   * Logs a queue update marker to the console.
-   * @returns {void}
-   */
-  updateQueueCount() {
-    logger.info(`[GitHubUI] [QUEUE UPDATE] [Issue ${this.issueNumber}]`);
-  }
-
-  /**
    * Keeps shell access disabled in GitHub mode, regardless of saved configuration.
    * @param {boolean} _enabled - Ignored configuration value.
    * @returns {void}

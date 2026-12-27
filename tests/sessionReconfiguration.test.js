@@ -276,7 +276,9 @@ test("failed /models leaves model, config and transport usable", async (t) => {
   }));
   assert.equal(await old.sendMessage("Hello"), "Still usable");
   start.mock.restore();
-  await assert.rejects(h.manager.setTemperature(Number.NaN), /finite temperature/);
+  const { providerId } = old;
+  const invalid = { providerId, modelName: "old-model", temp: Number.NaN };
+  await assert.rejects(h.manager.switchProvider(invalid), /finite temperature/);
 });
 
 test("failed tool resolution leaves pure session usable and can be retried", async () => {

@@ -2,7 +2,6 @@ import { setTimeout as delay } from "node:timers/promises";
 import { randomUUID } from "node:crypto";
 import { providerContent } from "./contentBlocks.js";
 import IRCFormat from "../formats/ircFormat.js";
-import CleanFormat from "../formats/cleanFormat.js";
 import FountainFormat from "../formats/fountainFormat.js";
 import logger from "../shared/logger.js";
 import IRCFormatter from "../utils/ircFormatter.js";
@@ -48,7 +47,6 @@ export default class BaseAdapter {
     this.user = { nickname: userNickname };
     this.model = { nickname: agentNickname };
     this.ircFormatter = new IRCFormat();
-    this.cleanFormatter = new CleanFormat();
     this.fountainFormatter = new FountainFormat();
     this.renderingMode = "IRC";
     this.immersionMode = false;
@@ -281,17 +279,6 @@ export default class BaseAdapter {
         `Context estimate: ${action} (target ${settings.limit} tokens; further trims in this turn are silent).`,
       );
     }
-  }
-
-  /**
-   * Trims formatted message text using the common non-fatal budget policy.
-   * @param {object[]} messages - Final provider messages.
-   * @returns {object[]} The retained messages.
-   */
-  _enforcePayloadLimit(messages) {
-    const payload = { messages };
-    this._validateContextPayload(payload);
-    return payload.messages;
   }
 
   /**

@@ -52,9 +52,6 @@ export default class PipelineUI extends TerminalUI {
   }
 
   /** Pipeline has no monitoring UI. */
-  startToolMonitoring() {}
-
-  /** Pipeline has no monitoring UI. */
   endToolMonitoring() {}
 
   /** @param {string} _text - Partial response omitted from pipeline output. */
