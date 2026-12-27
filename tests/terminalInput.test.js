@@ -90,10 +90,13 @@ test("the chat goes on after Ctrl+Z and fg", { timeout: 15000 }, async (t) => {
   const h = inputProgram(t, COLLECT);
   await h.until(/> /);
   h.process.write("before\x1a");
-  // Nothing stops here because no shell controls this terminal: the signal of fg is enough.
+  // Nothing stops here because no shell controls this terminal: the signal of fg is enough. It is repeated
+  // because the first one is lost if it arrives before readline listens to it.
   await h.until(/before.*\x1b\[\?2004l/s); // eslint-disable-line no-control-regex
-  h.process.kill("SIGCONT");
+  const signal = setInterval(() => h.process.kill("SIGCONT"), 50);
+  t.after(() => clearInterval(signal));
   await h.until(/\x1b\[\?2004l.*\x1b\[\?2004h.*before/s); // eslint-disable-line no-control-regex
+  clearInterval(signal);
   h.process.write(` and after${ENTER}${END_OF_INPUT}`);
   assert.equal((await h.until(/RECEIVED(.*)END/s))[1], '["before and after"]');
 });

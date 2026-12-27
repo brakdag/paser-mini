@@ -59,3 +59,10 @@
 - **Costo:** unos 40 ms para un resultado de 5 MB.
 - **Pruebas:** se rompieron a propósito 41 protecciones, y las pruebas las detectaron todas. En la aplicación real, contra un modelo simulado, el agente encontró con `grep` un renglón que había quedado afuera, y al salir no quedó ningún archivo.
 - **Sin cubrir:** el tope es por resultado. Un modelo que lee muchos archivos en una sola respuesta todavía puede superar el contexto. Al medir apareció que `url` puede agotar la memoria del equipo con una página grande, que pasó a D60.
+
+**Pruebas que fallaban con el equipo en uso.** Con el navegador abierto, dos corridas completas seguidas fallaron en tres pruebas que solas pasaban. El defecto estaba en las pruebas, no en la aplicación.
+
+- **`Ctrl+Z` y `fg`:** la señal que reanuda el programa llegaba antes de que `readline` empezara a escucharla, y se perdía. Ahora se repite.
+- **Sandbox de `run`:** se reconocía por el número de su espacio de nombres. El kernel reutiliza esos números, así que podía ser el sandbox de otra prueba en paralelo: en seis arranques, uno se repitió. Ahora cuenta también su carpeta, y la prueba verifica que la búsqueda lo encuentra mientras vive. Era la prueba inestable anotada en D52.
+- **Límites de 10 segundos:** cerrar la aplicación con un servidor MCP que no responde ya lleva 7. Pasaron a 20, porque solo están para cortar un proceso colgado; el plazo del cierre se controla aparte.
+- **Resultado:** la corrida siguiente pasó completa, con más carga que las que habían fallado.

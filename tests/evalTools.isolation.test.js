@@ -29,16 +29,21 @@ async function fixture(t) {
 }
 
 /**
- * Finds every host-visible process still belonging to a run's PID namespace.
- * @param {string} namespace - Kernel namespace identifier written by the child.
- * @returns {Promise<string[]>} Live process IDs in that namespace.
+ * Finds every host-visible process still belonging to a run. The kernel gives the number of a finished
+ * namespace to the next one, which can be of a test in another process, so the directory counts too.
+ * @param {string} root - Project of the run.
+ * @returns {Promise<string[]>} Live process IDs.
  */
-async function processesIn(namespace) {
+async function processesIn(root) {
+  const namespace = await fs.readFile(path.join(root, "namespace"), "utf8");
   const entries = (await fs.readdir("/proc")).filter((name) => /^\d+$/u.test(name));
   const matches = await Promise.all(
     entries.map(async (name) => {
       try {
-        return (await fs.readlink(`/proc/${name}/ns/pid`)) === namespace ? name : null;
+        const [own, directory] = await Promise.all(
+          ["ns/pid", "cwd"].map((link) => fs.readlink(`/proc/${name}/${link}`)),
+        );
+        return own === namespace && directory === root ? name : null;
       } catch (error) {
         if (["ENOENT", "EACCES", "EPERM"].includes(error.code)) return null;
         throw error;
@@ -175,14 +180,21 @@ describe("run OS isolation", () => {
         timers.setInterval(() => fs.appendFileSync("parent-ticks", "x"), 20);
         ${endings[outcome]}
       `;
-      if (outcome === "timeout") await assert.rejects(tools.executeJS(code), /ASYNC_TIMEOUT/);
-      else if (outcome === "error") await assert.rejects(tools.executeJS(code), /deliberate failure/);
+      if (outcome === "timeout") {
+        let running = true;
+        const ended = assert.rejects(tools.executeJS(code), /ASYNC_TIMEOUT/).finally(() => {
+          running = false;
+        });
+        while (running && !(await fs.readdir(root)).includes("ticks")) await delay(10);
+        // Otherwise a search that finds nothing would pass below.
+        assert.equal((await processesIn(root)).length > 0, true);
+        await ended;
+      } else if (outcome === "error") await assert.rejects(tools.executeJS(code), /deliberate failure/);
       else assert.equal(JSON.parse(await tools.executeJS(code)).result, 42);
-      const namespace = await fs.readFile(path.join(root, "namespace"), "utf8");
       const snapshot = await fs.readFile(path.join(root, "ticks"), "utf8");
       await delay(150);
       assert.equal(await fs.readFile(path.join(root, "ticks"), "utf8"), snapshot);
-      assert.deepEqual(await processesIn(namespace), []);
+      assert.deepEqual(await processesIn(root), []);
     });
   });
 

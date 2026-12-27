@@ -12,6 +12,9 @@ const mainUrl = new URL("../src/main.js", import.meta.url);
 const lifecycleUrl = new URL("../src/core/applicationLifecycle.js", import.meta.url).href;
 const loggerUrl = new URL("../src/shared/logger.js", import.meta.url).href;
 
+/** Only stops a process that hangs, even in a busy computer. The deadline of the shutdown is checked apart. */
+const HUNG_MS = 20000;
+
 /**
  * Creates an empty project and HOME without inherited credentials.
  * @param {object} t - Test context.
@@ -22,7 +25,7 @@ async function fixture(t) {
   t.after(() => fs.rm(cwd, { recursive: true, force: true }));
   // The default provider needs a credential to start a turn; requests are intercepted below.
   const env = { PATH: process.env.PATH, HOME: cwd, PASER_MINI_LOG_LEVEL: "off", GEMINI_API_KEY: "test-credential" };
-  return { cwd, env, encoding: "utf8", timeout: 10000 };
+  return { cwd, env, encoding: "utf8", timeout: HUNG_MS };
 }
 
 test("close is idempotent, runs all cleanups after failure and flushes last", async () => {
@@ -177,7 +180,7 @@ test("a signal ends the process when its output pipes are closed", async (t) => 
       }, owner));
     `,
     ],
-    { cwd, env, timeout: 10000, killSignal: "SIGKILL" },
+    { cwd, env, timeout: HUNG_MS, killSignal: "SIGKILL" },
   );
   await once(child.stdout, "data");
   const closed = Promise.all([once(child.stdout, "close"), once(child.stderr, "close")]);
