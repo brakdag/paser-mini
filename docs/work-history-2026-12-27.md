@@ -303,3 +303,13 @@
 - **Texto pegado:** un `Ctrl+C` que viene adentro no convierte el resto en teclas, que podrían ejecutar un comando.
 - **Pruebas:** en la aplicación real, con un modelo simulado. Se rompieron a propósito 25 protecciones, y las pruebas las detectaron todas.
 - **Sin cubrir:** `/reload` y `/mcp` terminan de conectar sus servidores antes de detenerse. Un mensaje que ya estaba en espera se procesa después del corte.
+
+**D65 · Decir qué se está esperando.** Terminada. Era parte de una de las ideas del TODO.
+
+- **Antes** no se veía nada hasta que terminaba cada cosa: el pedido al modelo, una herramienta, un `!` o la lista de `/models`.
+- **Ahora** un renglón lo dice, como `Waiting for the model. Ctrl+C stops it.` La respuesta lo reemplaza, lo que se escribe va debajo, y vuelve si en el medio se muestra otra cosa.
+- **Sin contar los segundos, a propósito:** algunas terminales vuelven al final con cada salida nueva, y no dejarían leer lo de arriba mientras se espera.
+- **Cómo:** usa el lugar de la vista previa de las respuestas, en `src/core/responsePreview.js`. El aviso de `Ctrl+C` de D64 es ahora uno de estos.
+- **De paso,** lo que se está escribiendo sigue a la vista entre una herramienta y otra, que había quedado sin cubrir en D53.
+- **Pruebas:** en una terminal real, y con un emulador que da lo que se ve en cada paso. Se rompieron a propósito 19 protecciones, y las pruebas las detectaron todas.
+- **Sin cubrir:** Gemini, Cohere y Z.AI siguen mostrando la respuesta completa al final. La de Gemini quedó en las ideas del TODO, porque hay que probarla con una clave real. `/reload` y `/mcp` no dicen qué servidor están conectando.

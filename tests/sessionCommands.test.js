@@ -23,6 +23,7 @@ function harness(t, options = {}) {
   const messages = [];
   const payloads = [];
   const answers = [];
+  const activities = [];
   const configManager = {
     get(key, fallback) {
       return key === "rpm_limit" ? 60000000 : fallback;
@@ -42,6 +43,9 @@ function harness(t, options = {}) {
       errors.push(message);
     },
     displayInfo() {},
+    showActivity(text) {
+      activities.push(text);
+    },
     displayChatMessage(nick, message) {
       messages.push({ nick, message });
     },
@@ -71,7 +75,7 @@ function harness(t, options = {}) {
     ...options,
   });
   assistant.startChat(manager.model.name, manager.systemInstruction);
-  return { manager, assistant, errors, messages, payloads, answers };
+  return { manager, assistant, errors, messages, payloads, answers, activities };
 }
 
 test("/ssh shares remote command results with the AI and preserves them on provider failure", async (t) => {
@@ -576,6 +580,7 @@ test("an empty prompt allows tools unless pure mode is explicitly enabled", asyn
     assert.match(request, /Do not execute more commands/);
     assert.match(request, /✓ OK/);
     assert.equal(h.payloads.length, 1);
+    assert.deepEqual(h.activities, ["Running your command", "", "Waiting for the model", ""]);
   });
 });
 

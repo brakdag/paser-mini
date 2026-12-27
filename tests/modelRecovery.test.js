@@ -270,6 +270,7 @@ test("/models still lists models and selects a filtered index", async () => {
     },
   };
   const ui = {
+    showActivity() {},
     displayMenu(title, models) {
       menus.push(models);
     },

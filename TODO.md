@@ -2,9 +2,9 @@
 
 ## Tareas pendientes
 
-Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, D33, D36, D37, D54, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md), igual que [D32, D34, D35, D38 a D43, D45, D46, D48 a D53, D55, D57, D59, D60 y D64](docs/work-history-2026-12-27.md).
+Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, D33, D36, D37, D54, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md), igual que [D32, D34, D35, D38 a D43, D45, D46, D48 a D53, D55, D57, D59, D60, D64 y D65](docs/work-history-2026-12-27.md).
 
-**Estado al 2026-12-27:** 1.605 pruebas aprobadas y 97,11 % de líneas cubiertas. En seguridad no queda ninguna tarea.
+**Estado al 2026-12-27:** 1.607 pruebas aprobadas y 97,11 % de líneas cubiertas. En seguridad no queda ninguna tarea.
 
 **Para retomar:** no quedan tareas de prioridad alta. Las que quedan esperan una decisión (D63) o las claves de la persona. D47 y D61 pasaron a las ideas, porque por ahora no hacen falta. Las de las claves son D44 y D62, que ya tienen su herramienta: hasta entonces no se sabe si los modelos predeterminados responden, ni si el catálogo nuevo funciona mejor.
 
@@ -42,7 +42,7 @@ Son funciones nuevas o que por ahora no se usan. Falta elegir cuáles valen la p
 - **Usar las notas de `push` (era D47).** Se guardan en `memento.log` y nada las lee. Se conservan para más adelante: no se le pedía al modelo que las leyera porque tendía a reescribir o borrar el archivo. Hoy puede leerlo y buscar en él, pero no cambiarlo, salvo con un comando si `/execute` está activo. Para empezar alcanza con decir, en la descripción de `push`, que se buscan con `grep`.
 - **El plan para programadores de Z.AI (era D61).** La opción se mantiene, pero por ahora no se usa. Con `ZAI_CODING_PLAN`, el primer pedido va con `glm-4.7-flash`, que el plan [no incluye](https://docs.z.ai/devpack/faq): solo tiene `glm-5.3-flash`, `glm-5.3` y `glm-5.4`. Hay que elegir el modelo según la dirección, que decide `resolveBaseURL` en `src/infrastructure/zai/adapter.js`, y sumar esa lista a `npm run check:models`.
 - **`/execute ask`:** mostrar cada comando y pedir confirmación, como punto medio entre `on` y `off`. Puede usar la misma pregunta que D27.
-- **Mostrar que está trabajando:** mientras espera al modelo no se ve nada, y Gemini, el proveedor inicial, no muestra la respuesta a medida que llega.
+- **Gemini: mostrar la respuesta a medida que llega.** Es el proveedor inicial, y desde D65 dice que está esperando, pero la respuesta aparece completa al final. Con `streamGenerateContent` llegaría por partes. Hay que probarlo con una clave real: cambian el control de seguridad, las llamadas rechazadas y el conteo de tokens.
 - **Contexto lleno:** detectar el rechazo por tamaño y ofrecer recortar o resumir. Hoy `/trunc` empieza desactivado y, si el historial ya no entra, cada mensaje nuevo falla.
 - **Leer el `AGENTS.md` del proyecto,** el formato que ya comparten varios agentes. Tendría que pasar por la aprobación de D27.
 - **`/undo`:** restaurar los archivos que cambió el último turno. `/rewrite` no deshace cambios en disco.
@@ -53,7 +53,7 @@ Son funciones nuevas o que por ahora no se usan. Falta elegir cuáles valen la p
 
 Los trabajos completados y sus verificaciones se conservan en:
 
-- [D32, D34, D35, D38 a D43, D45, D46, D48 a D53, D55, D57, D59, D60 y D64, y partes de D44 y D62: búsquedas con `grep` y `glob`, pegado de texto, mensajes durante una respuesta, comandos que no se detenían, `Ctrl+C`, esperas y bloqueos de Gemini, límites sin supervisión, tope para los resultados, lectura por líneas, resultados que se perdían al fallar el proveedor, control de los modelos predeterminados, memoria de `url`, prompt y catálogo de herramientas, tokens reales, arranque, código sin uso, repositorios ajenos, medición del agente, documentación y controles — 2026-12-27](docs/work-history-2026-12-27.md).
+- [D32, D34, D35, D38 a D43, D45, D46, D48 a D53, D55, D57, D59, D60, D64 y D65, y partes de D44 y D62: búsquedas con `grep` y `glob`, pegado de texto, mensajes durante una respuesta, comandos que no se detenían, `Ctrl+C`, aviso de lo que se está esperando, esperas y bloqueos de Gemini, límites sin supervisión, tope para los resultados, lectura por líneas, resultados que se perdían al fallar el proveedor, control de los modelos predeterminados, memoria de `url`, prompt y catálogo de herramientas, tokens reales, arranque, código sin uso, repositorios ajenos, medición del agente, documentación y controles — 2026-12-27](docs/work-history-2026-12-27.md).
 - [D27 a D31, D33, D36, D37, D54, D56 y D58, confianza por proyecto, credenciales, repositorios git, cabeceras web, modelos predeterminados, terminal, formato de las respuestas, `/execute`, codificación, interrupciones y respuestas cortadas — 2026-12-26](docs/work-history-2026-12-26.md).
 - [D25 y D26, respuestas vacías, llamadas rechazadas y límite de salida — 2026-12-25](docs/work-history-2026-12-25.md).
 - [Correcciones, diagnóstico D01–D24 y versión 4.0.0 — 2026-12-23](docs/work-history-2026-12-23.md).

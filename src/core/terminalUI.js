@@ -9,6 +9,9 @@ import IRCFormat from "../formats/ircFormat.js";
 import CleanFormat from "../formats/cleanFormat.js";
 import FountainFormat from "../formats/fountainFormat.js";
 
+/** Characters of the arguments of a tool that are shown while it runs, to take a single row. */
+const MAX_ACTIVITY_DETAIL = 40;
+
 /** @import ChatManager from "./chatManager.js" */
 /** @import {Identity, ModelIdentity, Ui} from "../shared/contracts.js" */
 /** @import CommandHandler from "./commandHandler.js" */
@@ -131,10 +134,20 @@ class TerminalUI {
     this.preview.update(text);
   }
 
-  /** Removes transient text before permanent output; a live preview is redrawn below it. */
+  /**
+   * Says what is happening, in a line that is erased when it ends or when something else is shown.
+   * @param {string} text - Activity, or empty when it ends.
+   * @param {string} [hint] - What the user can do about it.
+   */
+  showActivity(text, hint = "Ctrl+C stops it.") {
+    this.preview.notify(text && `${text}. ${hint}`);
+  }
+
+  /** Removes transient text before permanent output; what is still going on is shown again below it. */
   _prepareOutput() {
     this.preview.clear();
     this.input.clearCurrentLine();
+    queueMicrotask(() => this.preview.restore());
   }
 
   /**
@@ -244,8 +257,14 @@ class TerminalUI {
     process.stdout.write(renderedMenu);
   }
 
-  /** The terminal only shows a tool when it ends. */
-  startToolMonitoring() {}
+  /**
+   * Shows a tool while it runs.
+   * @param {string} name The name of the tool.
+   * @param {string} [detail] The detail of the operation.
+   */
+  startToolMonitoring(name, detail = "") {
+    this.showActivity(`Running ${name} (${detail.replace(/\s+/g, " ").slice(0, MAX_ACTIVITY_DETAIL)})`);
+  }
 
   /**
    * Displays the final status of a tool operation.
@@ -277,6 +296,7 @@ class TerminalUI {
    * @param {string} [detail] The detail of the operation.
    */
   endToolMonitoring(name, success, detail) {
+    this.showActivity("");
     this.displayToolStatus(name, success, detail);
   }
 
@@ -297,7 +317,7 @@ class TerminalUI {
 
   /** Releases the input and removes what was transient. */
   close() {
-    this.preview.clear();
+    this.showActivity("");
     this.input.close();
   }
 

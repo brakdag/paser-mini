@@ -207,6 +207,7 @@ test("/mchk scans NVIDIA models, saves the blocked ones and /models hides them",
     displayError(message) {
       throw new Error(message);
     },
+    showActivity() {},
     displayMenu(_title, items) {
       menus.push(items);
     },
@@ -263,6 +264,7 @@ test("the former single list hides nothing and is replaced by the next scan", as
     displayError(message) {
       throw new Error(message);
     },
+    showActivity() {},
     displayMenu(_title, items) {
       menus.push(items);
     },

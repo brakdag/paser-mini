@@ -330,15 +330,15 @@ test("interactive initial turn limit leaves the next input available", async () 
   assert.ok(h.messages.some(([nick, text]) => nick === "bot" && text === "next answer"));
 });
 
-/** @type {Array<[string, RegExp]>} What the user asks for, and what the conversation keeps of it. */
+/** @type {Array<[string, RegExp, string[]]>} What the user asks for, what the conversation keeps, and what is shown. */
 const interruptible = [
-  ["question", /question/],
-  ["/ping question", /question/],
-  ["/models", /^$/],
-  ["/mchk", /^$/],
-  ['/tool read("file")', /User invoked \/tool.*Interrupted by the user\./s],
+  ["question", /question/, ["Waiting for the model", "Stopping", "", ""]],
+  ["/ping question", /question/, ["Waiting for the model", "Stopping", "", ""]],
+  ["/models", /^$/, ["Asking for the list of models", "Stopping", ""]],
+  ["/mchk", /^$/, ["Stopping", ""]],
+  ['/tool read("file")', /User invoked \/tool.*Interrupted by the user\./s, ["Stopping", ""]],
 ];
-interruptible.forEach(([input, kept]) => {
+interruptible.forEach(([input, kept, notices]) => {
   test(`${input} can be interrupted once, and the session goes on`, { timeout: 5000 }, async () => {
     const h = harness();
     const { loop } = h.manager;
@@ -361,6 +361,8 @@ interruptible.forEach(([input, kept]) => {
     const infos = [];
     h.ui.displayInfo = (text) => infos.push(text);
     h.ui.displayMessage = () => {};
+    const activities = [];
+    h.ui.showActivity = (text) => activities.push(text);
     const inputs = [input, "next", null];
     const idle = [];
     h.ui.requestInput = () => {
@@ -380,6 +382,8 @@ interruptible.forEach(([input, kept]) => {
     const request = h.payloads[0].messages.at(-1).content;
     assert.match(request.replace(/\n*next$/, ""), kept);
     assert.deepEqual(h.messages.at(-1), ["bot", "answer"]);
+    // An empty notice ends the previous one: first the request, and then everything that the user asked for.
+    assert.deepEqual(activities, [...notices, "Waiting for the model", "", ""]);
   });
 });
 
