@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import readline from "node:readline";
 import { PassThrough } from "node:stream";
 import { TerminalInput } from "../src/core/terminalInput.js";
-import { startChat, Terminal } from "./terminalHarness.js";
+import { screenOf, startChat, Terminal } from "./terminalHarness.js";
 
 const MODULE = new URL("../src/core/terminalInput.js", import.meta.url).href;
+const UI_MODULE = new URL("../src/core/terminalUI.js", import.meta.url).href;
 const ENTER = "\r";
 const UP_ARROW = "\x1b[A";
 const BACKSPACE = "\x7f";
@@ -184,4 +185,112 @@ test("a message sent during a response cancels it, and the model receives both",
   h.type("/exit");
   assert.equal((await h.exit).exitCode, 0);
   assert.ok(h.output.lastIndexOf("\x1b[?2004l") > h.output.lastIndexOf("\x1b[?2004h"));
+});
+
+test("what is typed during a response has its own row, and leaves nothing behind", { timeout: 40000 }, async (t) => {
+  const h = await startChat(t, [null, "Final reply"], { args: ["--no-system-instruction"] });
+  h.type("First question");
+  await h.until(/Endless reply/);
+  h.process.write("second question");
+  await h.until(/second question$/, () => h.screen);
+  assert.match(h.screen, /<user> First question\nEndless reply\n> second question$/);
+  h.process.write(ENTER);
+  await h.until(/<assistant> Final reply/);
+  assert.match(
+    h.screen,
+    /<user> First question\n[^\n]*Agent interrupted[^\n]*\n[^\n]*<user> second question\n[^\n]*<assistant> Final reply/,
+  );
+});
+
+test("Ctrl+C during a response closes the application, also with something typed", { timeout: 20000 }, async (t) => {
+  const h = await startChat(t, [null], { args: ["--no-system-instruction"] });
+  h.type("Question");
+  await h.until(/Endless reply/);
+  h.process.write("not sent");
+  await h.until(/not sent$/, () => h.screen);
+  h.process.write("\x03");
+  assert.equal((await h.exit).exitCode, 130);
+  assert.doesNotMatch(h.screen, /Endless|not sent|rror/);
+});
+
+const MENU = ["", "┌──────┐", "│ M    │", "├──────┤", "│ 0. x │", "└──────┘"];
+const PANEL = ["", "┌───────┐", "│ P     │", "├───────┤", "│ a   b │", "└───────┘"];
+
+/** @type {Array<[string, string, string[]]>} Case, step, and what is on the screen after it. */
+const typing = [
+  ["typed while waiting, in two rows", 'type("hi, how is it going?")', ["> hi, how is it goin", "g?"]],
+  ["the response arrives", 'say("One two ")', ["One two", "> hi, how is it goin", "g?"]],
+  ["it goes on", 'say("One two three ")', ["One two three", "> hi, how is it goin", "g?"]],
+  ["it ends", 'say("")', [""]],
+  ["a key at the beginning", 'press("home"); type("O")', ["> Ohi, how is it goi", "ng?"]],
+  ["another response", 'say("One two three 4 ")', ["One two three 4", "> Ohi, how is it goi", "ng?"]],
+  ["a key in the middle", 'type("h")', ["One two three 4", "> Ohhi, how is it go", "ing?"]],
+  ["the screen is full", 'say("One two three 4 \\nB\\nC\\nD\\nE ")', ["E", "> Ohhi, how is it go", "ing?"]],
+  ["another output", 'ui.displayThought("note")', ["🗬  note", ""]],
+  ["the response again", 'say("A\\nB\\nC\\nD ")', ["🗬  note", "A", "B", "C", "D", "> Ohhi, how is it go", "ing?"]],
+  ["Enter", 'press("return")', ["🗬  note", "A", "B", "C", "D"]],
+  ["a paste", 'paste("x\\ny")', ["🗬  note", "A", "B", "C", "D", "> [Pasted #1: 2 line", "s]"]],
+  [
+    "more rows than the ones left",
+    'type(" and something else")',
+    ["🗬  note", "", "> [Pasted #1: 2 line", "s] and something els", "e"],
+  ],
+  ["a line that does not fit in the screen", 'type("x".repeat(60)); say("A\\nB\\nC\\nD\\nE ")', ["🗬  note", "E"]],
+  [
+    "it fits again",
+    'for (let i = 0; i < 60; i += 1) press("backspace")',
+    ["🗬  note", "E", "> [Pasted #1: 2 line", "s] and something els", "e"],
+  ],
+  ["the end of the response", 'say("")', ["🗬  note", ""]],
+  [
+    "a change before the prompt",
+    'press("home"); type("!")',
+    ["🗬  note", "> ![Pasted #1: 2 lin", "es] and something el", "se"],
+  ],
+  [
+    "the output of a command, and what follows",
+    'press("end"); ui.displayMessage("one\\ntwo"); ui.displayThought("three")',
+    ["🗬  note", "one", "two", "🗬  three", ""],
+  ],
+  [
+    "a menu, and what follows",
+    'press("home"); press("end"); ui.displayMenu("M", ["x"]); ui.displayThought("four")',
+    ["🗬  note", "one", "two", "🗬  three", ...MENU, "🗬  four", ""],
+  ],
+  [
+    "a panel, and what follows",
+    'press("home"); press("end"); ui.displayInfoPanel("P", [["a", "b"]]); ui.displayThought("five")',
+    ["🗬  note", "one", "two", "🗬  three", ...MENU, "🗬  four", ...PANEL, "🗬  five", ""],
+  ],
+  [
+    "the typed text goes to a file",
+    "process.stdout.isTTY = false; say('A ')",
+    ["🗬  note", "one", "two", "🗬  three", ...MENU, "🗬  four", ...PANEL, "🗬  five", "A"],
+  ],
+  [
+    "text that arrives after closing",
+    "process.stdout.isTTY = true; ui.close(); say('late ')",
+    ["🗬  note", "one", "two", "🗬  three", ...MENU, "🗬  four", ...PANEL, "🗬  five", "late"],
+  ],
+];
+
+test("a response and what is typed meanwhile never share a row", { timeout: 15000 }, async (t) => {
+  const program = `import TerminalUI from ${JSON.stringify(UI_MODULE)};
+    const ui = new TerminalUI();
+    ui.initInput();
+    const say = (text) => ui.previewResponse(text);
+    const key = (text, name) => process.stdin.emit("keypress", text, { name, sequence: text });
+    const type = (text) => Array.from(text).forEach((char) => key(char, char));
+    const press = (name) => key(undefined, name);
+    const paste = (text) => { press("paste-start"); type(text); press("paste-end"); };
+    process.stdout.write("before\\n");
+    ${typing.map(([, step]) => `${step}; process.stdout.write("\\x1b]step\\x07");`).join("\n")}`;
+  const size = { cols: 20, rows: 6 };
+  const h = new Terminal(t, ["--input-type=module", "-e", program], size);
+  assert.equal((await h.exit).exitCode, 0, h.output);
+  const steps = h.output.split("\x1b]step\x07");
+  typing.forEach(([name, , expected], index) => {
+    const screen = screenOf(steps.slice(0, index + 1).join(""), size.cols, size.rows);
+    assert.deepEqual(screen, ["before", ...expected], name);
+  });
 });

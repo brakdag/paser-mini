@@ -28,6 +28,8 @@ export class TerminalInput {
     /** @type {((answer: string|null) => void)|null} Receives the next line, before commands and the queue. */
     this.confirmationResolver = null;
     this.commandHandler = null;
+    /** @type {import("./responsePreview.js").default|null} Response that is arriving, which goes above the line. */
+    this.preview = null;
     this.closed = false;
   }
 
@@ -44,6 +46,7 @@ export class TerminalInput {
     });
 
     this.rl.on("SIGINT", () => {
+      this.preview?.clear();
       this.close();
       process.emit("SIGINT");
     });
@@ -135,12 +138,58 @@ export class TerminalInput {
         pasted += key.sequence;
       } else {
         if (control === "z") this.#setPasteMode(false);
-        edit.forEach((listener) => listener(text, key));
+        this.#edit(() => edit.forEach((listener) => listener(text, key)));
       }
     };
     edit.forEach((listener) => input.removeListener("keypress", listener));
     input.on("keypress", onKey);
     this.rl.once("close", () => input.removeListener("keypress", onKey));
+  }
+
+  /**
+   * Changes the line being edited, or submits it. Readline writes each change where the cursor is, which
+   * during a response is the end of its text, so then the line is written again in its own place.
+   * @param {() => void} change - Change that readline makes.
+   */
+  #edit(change) {
+    if (!this.preview?.visible) {
+      change();
+      return;
+    }
+    this.preview.hideInput();
+    const rl = Object(this.rl);
+    const { output } = rl;
+    rl.output = null;
+    try {
+      change();
+    } finally {
+      rl.output = output;
+    }
+    this.preview.showInput();
+  }
+
+  /** @returns {number} Rows that the line being edited takes, or 0 if it is empty or does not fit below a response. */
+  get lineRows() {
+    if (this.closed || !this.rl?.line || !process.stdout.isTTY) return 0;
+    const { cursor, line } = this.rl;
+    Object.assign(this.rl, { cursor: line.length });
+    const { rows } = this.rl.getCursorPos();
+    Object.assign(this.rl, { cursor });
+    return rows + 1 < process.stdout.rows ? rows + 1 : 0;
+  }
+
+  /** Writes the line being edited, starting in the row of the cursor. */
+  drawLine() {
+    this.rl.prompt(true);
+  }
+
+  /**
+   * Forgets where the line being edited is, because somebody else erases it.
+   * @returns {number} Rows from its beginning to the cursor.
+   */
+  leaveLine() {
+    Object.assign(this.rl, { prevRows: 0 });
+    return this.rl.getCursorPos().rows;
   }
 
   /**
@@ -151,7 +200,7 @@ export class TerminalInput {
     const text = terminalText(pasted.replace(/[\u2028\u2029]/g, "\n")).replace(/^\n+|\n+$/g, "");
     const lines = text.split("\n").length;
     if (lines > 1) this.#pastes.push(text);
-    this.rl.write(lines > 1 ? `[Pasted #${this.#pastes.length}: ${lines} lines]` : text);
+    this.#edit(() => this.rl.write(lines > 1 ? `[Pasted #${this.#pastes.length}: ${lines} lines]` : text));
   }
 
   /**
@@ -267,12 +316,13 @@ export class TerminalInput {
   }
 
   /**
-   * Clears the current line in the terminal output.
+   * Erases the line being edited from the terminal, with all its rows.
    * @returns {void}
    */
   clearCurrentLine() {
     if (this.rl) {
-      process.stdout.write("\r\x1b[K");
+      const { prevRows } = Object(this.rl);
+      process.stdout.write(`${prevRows ? `\x1b[${prevRows}A` : ""}\r\x1b[J`);
       // Readline must not go back over the output that follows to redraw a line of several rows.
       Object.assign(this.rl, { prevRows: 0 });
     }

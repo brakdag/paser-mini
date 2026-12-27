@@ -23,14 +23,22 @@ const sanitize = (text) => terminalText(text).replace(/\t/g, "  ");
  * Append-only transient view of a growing response. Written text never moves:
  * complete words are added on the right and long lines continue on the next row.
  * When the screen is full the view starts a new page, so it can always be erased.
+ * What the user types meanwhile has its own rows, below the response.
  */
 export default class ResponsePreview {
   /**
    * @param {object} [stream] - Terminal stream; defaults to stderr.
+   * @param {import("./terminalInput.js").TerminalInput|null} [input] - Owner of the line that the user edits.
    */
-  constructor(stream = process.stderr) {
+  constructor(stream = process.stderr, input = null) {
     this.stream = stream;
+    this.input = input;
     this._reset();
+  }
+
+  /** @returns {boolean} Whether a part of the response is on the screen. */
+  get visible() {
+    return this.rowWidths.length > 0;
   }
 
   /** Forgets the current view without touching the terminal. */
@@ -40,6 +48,7 @@ export default class ResponsePreview {
     this.rowWidths = [];
     this.columns = 0;
     this.rows = 0;
+    this.inputShown = false;
   }
 
   /**
@@ -50,7 +59,7 @@ export default class ResponsePreview {
     if (!this.stream.isTTY) return;
     const columns = this.stream.columns || DEFAULT_COLUMNS;
     const rows = this.stream.rows || DEFAULT_ROWS;
-    const resized = this.rowWidths.length > 0 && (columns !== this.columns || rows !== this.rows);
+    const resized = this.visible && (columns !== this.columns || rows !== this.rows);
     if (!text || text.length < this.consumed || resized) this.clear();
 
     const added = text.slice(this.consumed);
@@ -59,22 +68,56 @@ export default class ResponsePreview {
     this.consumed += ready.length;
     this.columns = columns;
     this.rows = rows;
-    let output = "";
-    if (!this.rowWidths.length) {
-      output = "\r\x1b[2K";
-      this.rowWidths = [0];
-    }
+    let output = this._leaveInput() + this._start();
     const tokens = sanitize(ready).match(/\n| +|[^\n ]+/g) || [];
     tokens.forEach((token) => {
       output += this._append(token);
     });
     this.stream.write(output);
+    this.showInput();
+  }
+
+  /**
+   * @returns {string} Output that prepares the first row, if the view does not have one yet.
+   */
+  _start() {
+    if (this.visible) return "";
+    this.rowWidths = [0];
+    // What was typed while waiting is shown again below.
+    this.input?.clearCurrentLine();
+    return "\r\x1b[2K";
   }
 
   /** Erases every row of the view, leaving the cursor where it started. */
   clear() {
-    if (this.rowWidths.length) this.stream.write(this._erase());
+    if (this.visible) this.stream.write(this._leaveInput() + this._erase());
     this._reset();
+  }
+
+  /** Shows the line that the user edits below the response, if there is something in it. */
+  showInput() {
+    const height = this.input?.lineRows ?? 0;
+    if (!height) return;
+    const page = this.rowWidths.length + height > this.rows ? this._newPage() : "";
+    this.stream.write(`${page}\r\n`);
+    this.input.drawLine();
+    this.inputShown = true;
+  }
+
+  /** Erases the line that the user edits, and goes back to the end of the response. */
+  hideInput() {
+    const output = this._leaveInput();
+    if (output) this.stream.write(output);
+  }
+
+  /**
+   * @returns {string} Output that erases the line that the user edits, and goes back to the end of the response.
+   */
+  _leaveInput() {
+    if (!this.inputShown) return "";
+    this.inputShown = false;
+    const column = this.rowWidths.at(-1);
+    return `\x1b[${this.input.leaveLine() + 1}A\r${column ? `\x1b[${column}C` : ""}\x1b[J`;
   }
 
   /**
@@ -119,10 +162,17 @@ export default class ResponsePreview {
    * @returns {string} Output that starts the next row, or a new page on a full screen.
    */
   _newRow() {
-    if (this.rowWidths.length < Math.max(1, this.rows - 1)) {
+    if (this.rowWidths.length < this.rows - Math.max(1, this.input?.lineRows ?? 0)) {
       this.rowWidths.push(0);
       return "\r\n";
     }
+    return this._newPage();
+  }
+
+  /**
+   * @returns {string} Output that erases the view to go on from its first row.
+   */
+  _newPage() {
     const output = this._erase();
     this.rowWidths = [0];
     return output;

@@ -8,6 +8,59 @@ import { spawn as spawnPty } from "node-pty";
 
 const MAIN = fileURLToPath(new URL("../src/main.js", import.meta.url));
 
+/**
+ * Interprets what a program wrote, with the sequences that Paser Mini and readline use.
+ * @param {string} output - Everything that it wrote.
+ * @param {number} [columns] - Width of the terminal.
+ * @param {number} [height] - Rows of the terminal.
+ * @returns {string[]} Every row that can be seen, also the ones that went up out of the screen.
+ */
+export function screenOf(output, columns = 80, height = 24) {
+  /** @type {string[][]} */
+  const rows = [[]];
+  let [top, y, x] = [0, 0, 0];
+  /** Goes down, which moves the screen in its last row. */
+  const newRow = () => {
+    y += 1;
+    rows[y] ??= [];
+    top = Math.max(top, y - height + 1);
+  };
+  /**
+   * @param {string} name - Letter of a sequence.
+   * @param {number} number - Its number, or 0.
+   */
+  const run = (name, number) => {
+    const distance = number || 1;
+    if (name === "A") y = Math.max(top, y - distance);
+    else if (name === "C") x = Math.min(columns - 1, x + distance);
+    else if (name === "D") x = Math.max(0, x - distance);
+    else if (name === "G") x = distance - 1;
+    else if (name === "K" && number === 2) rows[y] = [];
+    else if (name === "J" || name === "K") rows[y] = rows[y].slice(0, x);
+    if (name === "J") rows.length = y + 1;
+  };
+  /** @param {string} char - Character that takes one column. */
+  const write = (char) => {
+    // A terminal starts another row when the next character does not fit, and not before.
+    if (x === columns) {
+      newRow();
+      x = 0;
+    }
+    while (rows[y].length < x) rows[y].push(" ");
+    rows[y][x] = char;
+    x += 1;
+  };
+  // eslint-disable-next-line no-control-regex -- Terminal sequences are the subject under test.
+  const pieces = output.matchAll(/\x1b\[\??([\d;]*)([A-Za-z])|\x1b\][^\x07]*\x07|[\s\S]/gu);
+  Array.from(pieces).forEach(([text, number, name]) => {
+    if (name) run(name, Number(number));
+    else if (text === "\r") x = 0;
+    else if (text === "\n") newRow();
+    else if (!text.startsWith("\x1b")) write(text);
+  });
+  return rows.map((row) => row.join("").trimEnd());
+}
+
 /** A program that runs in a real terminal, with everything it wrote. */
 export class Terminal {
   output = "";
@@ -47,18 +100,24 @@ export class Terminal {
     this.process.write(`${text}\r`);
   }
 
+  /** @returns {string} What a person sees, one line for each row. */
+  get screen() {
+    return screenOf(this.output, this.process.cols, this.process.rows).join("\n");
+  }
+
   /**
    * Waits for some output. The deadline belongs to each test.
    * @param {RegExp} pattern - Expected output.
+   * @param {() => string} [read] - Where to look for it, by default in everything that the program wrote.
    * @returns {Promise<RegExpExecArray>} The match.
    */
-  async until(pattern) {
+  async until(pattern, read = () => this.output) {
     let exited = false;
-    while (!pattern.test(this.output)) {
+    while (!pattern.test(read())) {
       if (exited) throw new Error(`Exited without ${pattern}: ${JSON.stringify(this.output)}`);
       exited = await Promise.race([this.#changed.promise.then(() => false), this.exit.then(() => true)]);
     }
-    return pattern.exec(this.output);
+    return pattern.exec(read());
   }
 }
 
