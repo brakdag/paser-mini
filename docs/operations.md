@@ -85,6 +85,26 @@ execution; old saved values are left untouched. Shell execution is gated by
 operating-system sandbox. Persistence and concurrent-writer limitations are
 documented in the [runtime reference](runtime.md#configuration-persistence); use one writer process per project.
 
+## Web headers
+
+`fetch_headers`, in `~/.paser-mini/config.json`, adds headers to the pages that `fetch` and `url`
+open. They are grouped by site, because they may include a token and the agent can open any address:
+
+```json
+{
+  "fetch_headers": {
+    "https://gitlab.example.com": { "PRIVATE-TOKEN": "..." },
+    "*": { "Accept-Language": "es" }
+  }
+}
+```
+
+A site is a protocol, a host and a port. Without a protocol it means `https://`, the path is ignored,
+and each subdomain is another site. `*` means every site, so do not put credentials there.
+
+If a page redirects to another site, that one does not receive the headers of the first, nor those that
+the agent added to the call, except the ones that every browser sends, such as `Accept`.
+
 ## Project trust
 
 A project can come from anyone, so opening it is not enough to use everything in it. Paser Mini

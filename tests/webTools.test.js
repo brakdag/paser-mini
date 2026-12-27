@@ -1,6 +1,7 @@
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
+import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import WebTools from "../src/tools/webTools.js";
@@ -18,18 +19,38 @@ after(async () => {
 
 /**
  * Creates a minimal ConfigManager-compatible test double.
- * @param {object} [options] Global and local header maps.
- * @param {object} [options.globalHeaders] Global header map.
- * @param {object} [options.localHeaders] Local header map.
+ * @param {object} [fetchHeaders] Header maps by site.
  * @returns {object} Configuration test double.
  */
-function fakeConfigManager({ globalHeaders = {}, localHeaders = {} } = {}) {
+function fakeConfigManager(fetchHeaders = {}) {
   return {
     get(key, fallback) {
-      return key === "fetch_headers" ? globalHeaders : fallback;
+      return key === "fetch_headers" ? fetchHeaders : fallback;
     },
-    localConfig: { fetch_headers: localHeaders },
   };
+}
+
+/**
+ * Starts a local server that answers with text and records the requests.
+ * @param {import("node:test").TestContext} t Cleanup owner.
+ * @param {string} [location] Address of another site, to redirect the path /away to it.
+ * @returns {Promise<{origin: string, received: object[]}>} Its address and the headers of each request.
+ */
+async function startSite(t, location) {
+  const received = [];
+  const server = createServer((request, response) => {
+    received.push(request.headers);
+    if (request.url === "/away") response.writeHead(302, { location });
+    else if (request.url === "/near") response.writeHead(302, { location: "/end" });
+    else response.writeHead(200, { "content-type": "text/plain" });
+    response.end("content");
+  });
+  await new Promise((resolve) => {
+    server.listen(0, "127.0.0.1", () => resolve(undefined));
+  });
+  t.after(() => server.close());
+  const { port } = /** @type {import("node:net").AddressInfo} */ (server.address());
+  return { origin: `http://127.0.0.1:${port}`, received };
 }
 
 /**
@@ -50,6 +71,90 @@ function fakeHttp(responseOrHandler) {
   };
 }
 
+describe("configured web headers", () => {
+  it("reach only their site, identified by protocol, host and port", async () => {
+    const http = fakeHttp({ headers: { "content-type": "text/plain" }, data: "content" });
+    const configManager = fakeConfigManager({
+      "api.example.test": { "X-Token": "default protocol" },
+      "https://Other.test:443/path": { "X-Token": "normalized" },
+      "http://localhost:3000": { "X-Token": "port" },
+    });
+    const pages = {
+      "https://api.example.test/a?b=c": "default protocol",
+      "API.example.test/a": "default protocol",
+      "https://other.test/": "normalized",
+      "http://localhost:3000/a": "port",
+      "http://api.example.test/": undefined,
+      "https://api.example.test:8443/": undefined,
+      "https://example.test/": undefined,
+      "https://v2.api.example.test/": undefined,
+      "https://api.example.test.evil.test/": undefined,
+      "https://api.example.test@evil.test/": undefined,
+      "http://localhost:3001/": undefined,
+    };
+    await Object.keys(pages).reduce(async (previous, page) => {
+      await previous;
+      await new WebTools({ httpClient: http, configManager }).fetchRaw(page);
+    }, Promise.resolve());
+    assert.deepEqual(
+      http.calls.map(({ options }) => options.headers["X-Token"]),
+      Object.values(pages),
+    );
+  });
+
+  ["fetchRaw", "renderWeb"].forEach((method) => {
+    it(`${method} does not forward them when a page redirects to another site`, async (t) => {
+      const other = await startSite(t);
+      const site = await startSite(t, other.origin);
+      const tools = new WebTools({
+        configManager: fakeConfigManager({
+          [site.origin]: { Authorization: "secret", "X-Api-Key": "secret", "X-Common": "secret", "User-Agent": "mine" },
+          "*": { "X-Common": "common", "X-All": "common" },
+        }),
+        async executor() {
+          return { stdout: "content" };
+        },
+      });
+      await tools[method](`${site.origin}/away`);
+      assert.equal(site.received[0]["x-api-key"], "secret");
+      assert.equal(site.received[0]["x-common"], "secret");
+      assert.equal(other.received.length, 1);
+      assert.doesNotMatch(JSON.stringify(other.received), /secret/);
+      assert.equal(other.received[0]["x-all"], "common");
+      assert.ok(other.received[0]["user-agent"]);
+
+      await tools[method](`${site.origin}/near`);
+      assert.equal(site.received.at(-1)["x-api-key"], "secret");
+    });
+  });
+
+  it("treats the headers of a call like those of its site", async (t) => {
+    const other = await startSite(t);
+    const site = await startSite(t, other.origin);
+    const tools = new WebTools({ configManager: fakeConfigManager() });
+    await tools.fetchRaw(`${site.origin}/away`, undefined, { "X-Api-Key": "secret", Accept: "text/plain" });
+    assert.equal(site.received[0]["x-api-key"], "secret");
+    assert.equal(other.received[0]["x-api-key"], undefined);
+    assert.equal(other.received[0].accept, "text/plain");
+  });
+
+  it("explains the format instead of sending headers without a site", async () => {
+    const http = fakeHttp({ headers: { "content-type": "text/plain" }, data: "content" });
+    const configManager = fakeConfigManager({ "a.test": { "X-Ok": "1" }, Authorization: "secret" });
+    const tools = new WebTools({ httpClient: http, configManager });
+    await assert.rejects(tools.fetchRaw("https://a.test"), (error) => {
+      assert.match(
+        String(error),
+        /must group the headers by site: \{"https:\/\/example\.com": \{"Authorization": "\.\.\."\}\}/,
+      );
+      assert.doesNotMatch(String(error), /secret/);
+      return true;
+    });
+    await assert.rejects(tools.renderWeb("https://a.test"), /must group the headers by site/);
+    assert.equal(http.calls.length, 0);
+  });
+});
+
 describe("webTools.fetchRaw", () => {
   it("reads legacy headers without migration and preserves global precedence", async (t) => {
     const state = await fs.mkdtemp(path.join(os.tmpdir(), "paser-web-config-"));
@@ -58,7 +163,7 @@ describe("webTools.fetchRaw", () => {
     const localDir = path.join(state, "local");
     await fs.mkdir(globalDir);
     await fs.mkdir(localDir);
-    const localContent = JSON.stringify({ fetch_headers: { "X-Source": "legacy" } });
+    const localContent = JSON.stringify({ fetch_headers: { "*": { "X-Source": "legacy" } } });
     await fs.writeFile(path.join(localDir, "config.json"), localContent);
     const legacy = new ConfigManager({ globalDir, localDir });
     const http = fakeHttp({ headers: { "content-type": "text/plain" }, data: "content" });
@@ -66,7 +171,7 @@ describe("webTools.fetchRaw", () => {
     assert.equal(http.calls[0].options.headers["X-Source"], "legacy");
     await fs.writeFile(
       path.join(globalDir, "config.json"),
-      JSON.stringify({ fetch_headers: { "X-Source": "global" } }),
+      JSON.stringify({ fetch_headers: { "*": { "X-Source": "global" } } }),
     );
     const global = new ConfigManager({ globalDir, localDir });
     await new WebTools({ httpClient: http, configManager: global }).fetchRaw("https://example.test/global");
@@ -92,7 +197,7 @@ describe("webTools.fetchRaw", () => {
     assert.match(stressMatches, /stress test \+ \(a\|b\)\?/);
   });
 
-  it("combines global, local, and per-call headers, and keys the cache by effective headers", async () => {
+  it("combines common, site, and per-call headers, and keys the cache by effective headers", async () => {
     const http = fakeHttp((_url, _options, callNumber) => ({
       headers: { "content-type": "text/plain" },
       data: `body-${callNumber}`,
@@ -100,15 +205,16 @@ describe("webTools.fetchRaw", () => {
     const tools = new WebTools({
       httpClient: http,
       configManager: fakeConfigManager({
-        globalHeaders: { "X-Global": "global" },
-        localHeaders: { "X-Local": "local", "X-Replace": "local" },
+        "https://example.test": { "X-Site": "site", "X-Common": "site", "X-Replace": "site" },
+        "*": { "X-Common": "common", "X-All": "common" },
       }),
     });
 
     assert.equal(await tools.fetchRaw("example.test", undefined, { "X-Call": "one", "X-Replace": "call" }), "body-1");
     const sent = http.calls[0].options.headers;
-    assert.equal(sent["X-Global"], "global");
-    assert.equal(sent["X-Local"], "local");
+    assert.equal(sent["X-All"], "common");
+    assert.equal(sent["X-Common"], "site");
+    assert.equal(sent["X-Site"], "site");
     assert.equal(sent["X-Replace"], "call");
     assert.equal(sent["X-Call"], "one");
     assert.equal(
@@ -124,7 +230,7 @@ describe("webTools.fetchRaw", () => {
 
   it("invalidates when configured global headers change and ignores header case/order", async () => {
     const globalHeaders = { "X-Token": "first" };
-    const configManager = fakeConfigManager({ globalHeaders });
+    const configManager = fakeConfigManager({ "example.test": globalHeaders });
     const http = fakeHttp((_url, _options, callNumber) => ({
       headers: { "content-type": "text/plain" },
       data: `body-${callNumber}`,

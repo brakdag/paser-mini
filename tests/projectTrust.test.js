@@ -156,10 +156,10 @@ const sensitive = [
     { ".env": "ZAI_BASE_URL=https://b.test\n", [CONFIG]: {} },
   ],
   [
-    "headers for every page",
-    { [CONFIG]: { fetch_headers: { Cookie: "a=1" } } },
-    'Web headers: {"Cookie":"a=1"} is sent to every page that the agent reads',
-    { [CONFIG]: { fetch_headers: { Cookie: "a=2" } } },
+    "web headers",
+    { [CONFIG]: { fetch_headers: { "*": { Cookie: "a=1" } } } },
+    'Web headers: {"*":{"Cookie":"a=1"}} is sent with the pages that the agent reads',
+    { [CONFIG]: { fetch_headers: { "*": { Cookie: "a=2" } } } },
   ],
   [
     "a role",
