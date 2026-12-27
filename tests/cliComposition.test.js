@@ -606,6 +606,22 @@ test("retry discards failed fragments before storing the successful reply", asyn
   });
 });
 
+test("real CLI works in a project that cannot be written", { skip: process.getuid?.() === 0 }, async (t) => {
+  const { args, ...h } = await pipelineFixture(t);
+  const folder = path.join(h.directory, ".paser-mini");
+  await fs.chmod(folder, 0o555);
+  try {
+    // With every tool, because some of them also keep files there.
+    const withTools = args.filter((arg) => arg !== "--no-system-instruction");
+    const result = await runPipeline({ ...h, args: withTools }, "document");
+    assert.equal(result.code, 0, result.stderr);
+    assert.equal(result.stdout, "Summarize\n\ndocument\n");
+    assert.match(result.stderr, /^This conversation is not being saved in the log: EACCES[^\n]+\n$/);
+  } finally {
+    await fs.chmod(folder, 0o755);
+  }
+});
+
 test("real CLI scheduling limits leave stdout empty and fail", async (t) => {
   const h = await pipelineFixture(t);
   const result = await runPipeline(h, "document", { FIXTURE_LIMIT: "1" });

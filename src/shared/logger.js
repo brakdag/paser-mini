@@ -38,6 +38,8 @@ class Logger {
     const level = (process.env.PASER_MINI_LOG_LEVEL || "off").toLowerCase();
     this.logLevel = Object.hasOwn(LEVELS, level) ? LEVELS[level] : LEVELS.off;
     this.technicalFailed = false;
+    /** Whether the session goes on without its log. */
+    this.sessionFailed = false;
     this.closed = false;
 
     /** @type {fs.WriteStream|null} */
@@ -46,13 +48,29 @@ class Logger {
     this.shutdownPromise = null;
   }
 
-  /** Opens the session stream only when the application starts or a write is requested. */
+  /**
+   * Opens the session stream only when the application starts or a write is requested. The session goes on without
+   * a log that cannot be opened, for example in a folder of the system.
+   */
   start() {
-    if (this.closed || this.sessionStream) return;
-    fs.mkdirSync(path.dirname(this.sessionFile), { recursive: true });
-    this.#prepareSessionFile();
-    this.sessionStream = fs.createWriteStream(this.sessionFile, { flags: "a", encoding: "utf8", mode: 0o600 });
-    this.sessionStream.on("error", (err) => console.error("Session Stream Error:", err));
+    if (this.closed || this.sessionStream || this.sessionFailed) return;
+    /**
+     * @param {Error} error - Reason.
+     * @returns {void}
+     */
+    const explain = (error) => console.error(`This conversation is not being saved in the log: ${error.message}`);
+    try {
+      fs.mkdirSync(path.dirname(this.sessionFile), { recursive: true });
+      this.#prepareSessionFile();
+      // A stream only says later that it cannot open a file.
+      const fd = fs.openSync(this.sessionFile, "a", 0o600);
+      this.sessionStream = fs.createWriteStream(this.sessionFile, { fd, encoding: "utf8" });
+    } catch (error) {
+      this.sessionFailed = true;
+      explain(error);
+      return;
+    }
+    this.sessionStream.on("error", explain);
     const startMessage = `\n--- Session Started: ${new Date().toISOString()} ---\n`;
     if (this.logLevel) this.writeTechnical(startMessage);
     this.sessionStream.write(startMessage);

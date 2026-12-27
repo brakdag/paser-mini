@@ -11,7 +11,9 @@ const pendingWrites = new Map();
  * Manages the memento log file, handling memory storage and rank tracking.
  */
 class MementoManager {
-  #LOG_FILE;
+  #logDir;
+
+  #LOG_FILE = "";
 
   /**
    * Initializes a new instance of the MementoManager.
@@ -21,10 +23,16 @@ class MementoManager {
    *   directory so they never touch the user's real memory log.
    */
   constructor({ logDir = LOG_DIR } = {}) {
-    if (!fsSync.existsSync(logDir)) {
-      fsSync.mkdirSync(logDir, { recursive: true });
-    }
-    this.#LOG_FILE = path.join(fsSync.realpathSync(logDir), "memento.log");
+    this.#logDir = logDir;
+  }
+
+  /**
+   * Prepares the folder the first time that something is stored, because some projects cannot be written.
+   * @returns {string} Real path of the log. Those who reach it through different paths share its queue.
+   */
+  #open() {
+    fsSync.mkdirSync(this.#logDir, { recursive: true });
+    return path.join(fsSync.realpathSync(this.#logDir), "memento.log");
   }
 
   /**
@@ -37,6 +45,7 @@ class MementoManager {
    * @throws {Error} If the memory cannot be stored.
    */
   async pushMemory(role, scope, value, key = null) {
+    this.#LOG_FILE ||= this.#open();
     const previous = pendingWrites.get(this.#LOG_FILE) ?? Promise.resolve();
     const operation = previous.then(() => this.#storeMemory(role, scope, value, key));
     // A failed write rejects its caller, but must not poison subsequent writes.

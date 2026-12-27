@@ -94,6 +94,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - Downloads, MCP tools and the code of `run` also stop when you interrupt the agent.
 - An interrupted message stays in the history, also after changing the model, and `/rewrite` can replace it.
 - `Ctrl+Z` followed by `fg` no longer ends the session.
+- Paser Mini opens in a folder that cannot be written, such as `/etc`, without a log. It used to end with an error.
 - What you were typing when a response arrives is shown again next to the prompt.
 - Interrupting a turn no longer loses the results of the tools that already ran: the model receives them with the next message, along with the calls that did not run.
 - `--github-mode` and `--pipeline` do not offer the `reset` tool, which erased the issue or the document before failing.

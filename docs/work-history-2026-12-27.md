@@ -330,3 +330,12 @@
 - **Ahora** todos dicen por qué no se pudo pedir la lista, y que se muestran los modelos conocidos.
 - **Cómo:** había tres copias de la misma función, y queda una sola, en el adaptador base. Cada proveedor solo dice cómo pedir su lista.
 - **Pruebas:** con los diez proveedores que necesitan una clave, sin ella y sin red. Se rompieron a propósito 7 protecciones, y las pruebas las detectaron todas.
+
+**D68 · Abrir en una carpeta de solo lectura.** Terminada. Apareció al probar la aplicación en lugares poco comunes.
+
+- **Antes,** en una carpeta como `/etc`, terminaba con `EACCES: permission denied, mkdir '.paser-mini/log'`. Dos partes creaban esa carpeta al arrancar: el registro y las notas de `push`, aunque nadie guardara ninguna.
+- **Ahora** sigue sin registro, lo dice una vez y no anuncia un archivo que no existe. Vale también si algo ocupa el lugar de `session.log`.
+- **De paso,** cuando un comando falla por algo inesperado se lee `Unexpected error`, y no `Critical error in processTurn`.
+- **También se probó** con una ruta con espacios y acentos, con la configuración dañada y con la carpeta de configuración de solo lectura. En los tres casos el mensaje alcanza para saber qué pasa.
+- **Pruebas:** la aplicación real en una carpeta de solo lectura, con todas las herramientas. Se rompieron a propósito 9 protecciones, y las pruebas las detectaron todas.
+- **Sin cubrir:** si el disco se llena durante la sesión, el aviso aparece en medio de lo que se está escribiendo.
