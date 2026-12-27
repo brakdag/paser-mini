@@ -7,6 +7,8 @@ import { currentSignal } from "../shared/cancellation.js";
 import ConfigManager from "../shared/configManager.js";
 import runCommand from "../utils/runCommand.js";
 
+/** @import {Settings} from "../shared/contracts.js" */
+
 const CHUNK_SIZE = 10000;
 const SEARCH_TIMEOUT_MS = 20000;
 const FETCH_TIMEOUT_MS = 15000;
@@ -281,8 +283,10 @@ export default class WebTools {
 
   #execFilePromise;
 
+  /** @type {Pick<import("axios").AxiosStatic, "get">} */
   #httpClient;
 
+  /** @type {Settings|null|undefined} */
   #configManager;
 
   #tempDir;
@@ -297,12 +301,13 @@ export default class WebTools {
 
   #now;
 
+  /** @type {{url: string, headers: string[][], data: string, expiresAt: number}|null} */
   #fetchBuffer = null;
 
   /**
    * @param {object} [options] Optional dependencies and resource limits.
-   * @param {object|null} [options.configManager] ConfigManager-compatible instance; created lazily by default.
-   * @param {object} [options.httpClient] Axios-compatible client.
+   * @param {Settings|null} [options.configManager] ConfigManager-compatible instance; created lazily by default.
+   * @param {Pick<import("axios").AxiosStatic, "get">} [options.httpClient] Axios-compatible client.
    * @param {(command: string, args: string[], options: object) => Promise<{stdout: string}>} [options.executor] Promise-returning execFile-compatible function.
    * @param {string} [options.tempDir] Directory for exclusive PDF temporary files.
    * @param {number} [options.fetchTimeoutMs] HTTP request timeout in milliseconds.
@@ -360,7 +365,7 @@ export default class WebTools {
    */
   #headerOptions(url, callHeaders = {}) {
     this.#configManager ??= new ConfigManager();
-    const { common, own } = configuredHeaders(this.#configManager.get("fetch_headers", {}) ?? {}, url);
+    const { common, own } = configuredHeaders(Object(this.#configManager.get("fetch_headers", {})), url);
     const browserNames = new Set(Object.keys(this.#BROWSER_HEADERS).map((name) => name.toLowerCase()));
     return {
       headers: mergeHeaders(this.#BROWSER_HEADERS, common, own, callHeaders),
@@ -461,7 +466,7 @@ export default class WebTools {
       throw new Error(`Fetch failed: ${e.message}`);
     }
 
-    const contentType = response.headers["content-type"] || "";
+    const contentType = String(response.headers["content-type"] || "");
     const bufferData = Buffer.from(response.data);
     if (bufferData.byteLength > this.#maxDownloadBytes) {
       throw sizeLimitError(this.#maxDownloadBytes);
@@ -550,7 +555,7 @@ export default class WebTools {
         expiresAt: now + Math.max(0, ttl),
       };
     }
-    return extractFetchedText(this.#fetchBuffer.data, searchQuery);
+    return extractFetchedText(this.#fetchBuffer?.data ?? "", searchQuery);
   }
 
   /**
@@ -603,7 +608,7 @@ export default class WebTools {
       maxBodyLength: this.#maxDownloadBytes,
     });
 
-    const contentType = response.headers?.["content-type"] || "";
+    const contentType = String(response.headers?.["content-type"] || "");
     const contentLength = Number(response.headers?.["content-length"]);
     if (Number.isFinite(contentLength) && contentLength > this.#maxDownloadBytes) {
       throw sizeLimitError(this.#maxDownloadBytes);

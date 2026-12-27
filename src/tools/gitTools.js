@@ -86,7 +86,9 @@ export default class GitTools {
   async #run(args, input, { trim = true, options = [] } = {}) {
     return new Promise((resolve, reject) => {
       let commandComplete = false;
+      /** @type {Error|undefined} */
       let stdinError;
+      /** @type {ReturnType<typeof setTimeout>|undefined} */
       let stdinErrorTimer;
       let terminatedForStdinError = false;
 
@@ -123,7 +125,7 @@ export default class GitTools {
         },
       );
 
-      child.stdin.on("error", (err) => {
+      child.stdin?.on("error", (err) => {
         // EPIPE commonly means the command has already exited and its real
         // exit code is about to arrive. Let that callback win; if the child
         // remains alive, stop it promptly instead of waiting for the command
@@ -138,9 +140,9 @@ export default class GitTools {
       });
 
       if (input !== undefined) {
-        child.stdin.end(input);
+        child.stdin?.end(input);
       } else {
-        child.stdin.end();
+        child.stdin?.end();
       }
     });
   }

@@ -75,6 +75,7 @@ class EvalTools {
     }
   }
 
+  /** @type {string[]} */
   #trace = [];
 
   #context;

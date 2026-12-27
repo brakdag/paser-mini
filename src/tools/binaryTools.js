@@ -188,6 +188,7 @@ class BinaryTools {
   #convertBinary(hexString, type, endianness) {
     const buf = parseHex(hexString, "hexString", MAX_CONVERT_BYTES);
     if (endianness !== "LE" && endianness !== "BE") throw new Error("endianness must be LE or BE");
+    /** @type {Record<string, number>} */
     const sizes = { Int8: 1, UInt8: 1, Int16: 2, UInt16: 2, Int32: 4, UInt32: 4, Float32: 4, Float64: 8 };
     if (!Object.hasOwn(sizes, type)) throw new Error(`Unsupported type: ${type}`);
     if (buf.length !== sizes[type]) throw new Error(`${type} requires exactly ${sizes[type]} byte(s)`);
@@ -222,7 +223,7 @@ class BinaryTools {
    * @param {number} [length] Number of bytes.
    * @param {number} [end] Exclusive end offset for extraction.
    * @param {string} [endianness] Endianness (LE or BE).
-   * @param {object} [options] Additional options (outputFile, pattern, hexString, type).
+   * @param {{outputFile?: string, pattern?: string, hexString?: string, type?: string}} [options] Values that only some actions need.
    * @returns {Promise<unknown>} Command result.
    */
   async handleHexCommand(action, filePath, offset = 0, length = 256, end = undefined, endianness = "LE", options = {}) {
@@ -232,7 +233,7 @@ class BinaryTools {
       throw new Error(`Unsupported action: ${action}`);
     }
     const safeInput = PathValidator.getSafePath(filePath);
-    const safeOutput = action === "extract" ? PathValidator.getSafeMutationPath(params.outputFile) : undefined;
+    const safeOutput = action === "extract" ? PathValidator.getSafeMutationPath(params.outputFile ?? "") : undefined;
     return this.#executeHexCommand({ ...params, filePath: safeInput, outputFile: safeOutput });
   }
 
@@ -253,15 +254,15 @@ class BinaryTools {
    */
   async #executeHexCommand({
     action,
-    filePath,
-    offset,
-    length,
+    filePath = "",
+    offset = 0,
+    length = 256,
     end,
-    endianness,
-    outputFile,
-    pattern,
-    hexString,
-    type,
+    endianness = "",
+    outputFile = "",
+    pattern = "",
+    hexString = "",
+    type = "",
   }) {
     switch (action) {
       case "inspect":

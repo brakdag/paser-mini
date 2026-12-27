@@ -15,10 +15,12 @@ const IMAGE_QUALITY = "75";
  * Tools for the identity of the agent and for images.
  */
 export default class UtilTools {
+  /** @type {ModelIdentity|null} */
   #model = null;
 
   #executor;
 
+  /** @type {((key: string, value: unknown) => void)|null} */
   #saveConfig = null;
 
   /**

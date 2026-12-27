@@ -43,7 +43,7 @@ export default class JsonTools {
     for (let i = 0; i < pathParts.length; i += 1) {
       const part = pathParts[i];
       if (current && typeof current === "object" && part in current) {
-        current = current[part];
+        current = Object(current)[part];
       } else {
         throw new Error(`Path segment '${part}' not found.`);
       }
@@ -63,11 +63,11 @@ export default class JsonTools {
     if (pathParts.length === 0) return value;
 
     const [first, ...rest] = pathParts;
-    const objectData = /** @type {object} */ (data);
-    const cloned = Array.isArray(data) ? [...data] : { ...objectData };
+    const source = Object(data);
+    const cloned = Object(Array.isArray(data) ? [...data] : { ...source });
 
     if (data && typeof data === "object" && first in data) {
-      cloned[first] = this.#setByPathImmutable(data[first], rest, value);
+      cloned[first] = this.#setByPathImmutable(source[first], rest, value);
     } else if (pathParts.length === 1) {
       cloned[first] = value;
     } else {

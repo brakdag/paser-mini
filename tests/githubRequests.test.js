@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import GithubTools, { shouldRetryRequest } from "../src/tools/githubTools.js";
+import stub from "./stub.js";
 
 test("repository names keep .git inside the name and drop only the suffix", async (t) => {
   const previous = process.env.GITHUB_TOKEN;
@@ -11,12 +12,12 @@ test("repository names keep .git inside the name and drop only the suffix", asyn
   });
   const urls = [];
   const tool = new GithubTools({
-    client: {
+    client: stub({
       async get(url) {
         urls.push(url);
         return { data: [], headers: {} };
       },
-    },
+    }),
   });
   const names = [
     "user/user.github.io",
@@ -50,11 +51,11 @@ test("label names are encoded as one URL segment", async (t) => {
   });
   const urls = [];
   const tool = new GithubTools({
-    client: {
+    client: stub({
       async delete(url) {
         urls.push(url);
       },
-    },
+    }),
   });
   await tool.removeLabel(3, "a/b?c#d e", "owner/repo");
   assert.deepEqual(urls, ["/repos/owner/repo/issues/3/labels/a%2Fb%3Fc%23d%20e"]);

@@ -26,10 +26,11 @@ function enumerate(items) {
  * @returns {string[]} Warnings for the model.
  */
 function coverageWarnings({ skipped, unreadable }, empty) {
-  return [
+  const warnings = [
     empty && skipped.length && `No matches. Not searched, unless you give their path: ${enumerate(skipped)}.`,
     unreadable.length && `Unreadable directories: ${enumerate(unreadable)}.`,
-  ].filter(Boolean);
+  ];
+  return warnings.filter((warning) => typeof warning === "string");
 }
 
 /**
@@ -113,11 +114,13 @@ export default class SearchTools {
     if (!query || query.trim() === "") return "No matches.";
     const listing = await this.#list(searchPath);
     const files = listing.files.filter((file) => !holdsSecrets(file));
+    /** @type {Awaited<ReturnType<typeof searchFiles>>} */
+    const nothing = { matches: [], counts: [], large: [] };
     const { matches, counts, large } = await searchExpressions(query).reduce(async (previous, { source, literal }) => {
       const result = await previous;
-      if (result?.matches.length) return result;
+      if (result.matches.length) return result;
       return this.#search({ root: listing.root, files, source, limit: MAX_RESULTS }, literal);
-    }, Promise.resolve(null));
+    }, Promise.resolve(nothing));
 
     const total = counts.reduce((sum, [, count]) => sum + count, 0);
     const shown = new Set(matches.map(({ file }) => file));

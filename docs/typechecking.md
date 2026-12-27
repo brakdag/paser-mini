@@ -25,9 +25,10 @@ expects there, and the members that it has are still checked.
 
 ## Strict folders
 
-`src/formats`, `src/shared` and `src/utils` are also checked in strict mode, where `object` has no properties and a
-value that can be missing has to be checked. They have no reviewed debt: every diagnostic is an error. Only
-`useUnknownInCatchVariables` is off, because checking each caught error would add noise. When another folder has no
+`src/formats`, `src/shared`, `src/tools` and `src/utils` are also checked in strict mode, where `object` has no
+properties and a value that can be missing has to be checked. They have no reviewed debt: every diagnostic is an error. Only
+`useUnknownInCatchVariables` is off, because checking each caught error would add noise, and a dependency that
+does not describe its types, such as `qrcode`, is not reported. When another folder has no
 diagnostics, add it to `STRICT_FOLDERS` in `scripts/typecheck.js`.
 
 ## Reviewed debt (T21, 2026-11-09)
