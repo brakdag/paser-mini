@@ -249,7 +249,7 @@ projections and explicit unsupported-content responses.
 | `run` | Requires Linux/Bubblewrap/prlimit; fresh isolated process per call, writable project, read-only top-level protected metadata/runtime, no host network/environment; terminates namespace processes within 5 seconds; completed file effects persist. See the [execution policy](local-tools.md#run-execution-policy) for limits and project inode caveats |
 | `execute`, inspector commands | Execute with user permissions; arbitrary code can access resources beyond convenience path helpers |
 | `doc` | Writes generated HTML to the requested validated destination |
-| `fetch`, `url`, `search` | Make network requests and may start renderers; results use the documented limits and cache policies |
+| `fetch`, `url`, `search` | Make network requests and may start renderers; results use the documented limits and cache policies. `url` converts up to 1 MB of a page, without counting scripts, styles and drawings, because `elinks` needs up to 250 times that memory |
 | GitHub create/edit/close/post | Publish changes to the selected remote repository |
 | `notify` | Starts asynchronous audio playback when its project sound and player are available |
 | `push` | Appends to memory and may update ranks of referenced entries |

@@ -56,6 +56,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - Results are not repeated to the model. The output of a failed command was sent two or three times, and the result of `run` and of many MCP tools, twice.
 - `issues` sends what matters of each issue, a quarter of the text. Each one used to arrive after a notice that said that it could not be shown.
 - `run` no longer fails when the result is a `BigInt`.
+- `url` no longer takes up to 890 MB of memory with a page of 5 MB. Beyond 1 MB, it removes what the page does not show and reads its beginning.
 - Downloads, MCP tools and the code of `run` also stop when you interrupt the agent.
 - An interrupted message stays in the history, also after changing the model, and `/rewrite` can replace it.
 - `Ctrl+Z` followed by `fg` no longer ends the session.

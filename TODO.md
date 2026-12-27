@@ -2,11 +2,11 @@
 
 ## Tareas pendientes
 
-Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, D33, D36, D37, D54, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md), igual que [D32, D34, D35, D40, D55 y D59](docs/work-history-2026-12-27.md).
+Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, D33, D36, D37, D54, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md), igual que [D32, D34, D35, D40, D55, D59 y D60](docs/work-history-2026-12-27.md).
 
 **Estado al 2026-12-27:** 1.389 pruebas aprobadas y 96,03 % de líneas cubiertas. En seguridad solo queda D57, de prioridad baja.
 
-**Para retomar:** no quedan tareas de prioridad alta. Conviene seguir con D60 y D61, que son chicas, y después D42, que completa a D40. Los modelos predeterminados existen, pero todavía no se probaron con un pedido real, porque para eso hay que usar las claves de la persona (D62).
+**Para retomar:** no quedan tareas de prioridad alta. Conviene seguir con D42, que completa a D40. D61 espera una decisión. Los modelos predeterminados existen, pero todavía no se probaron con un pedido real, porque para eso hay que usar las claves de la persona (D62).
 
 **Al terminar una tarea:** sale de este archivo y pasa al historial del día, `docs/work-history-AAAA-MM-DD.md`, y el cambio se anota en `CHANGELOG.md`. Cómo correr las pruebas y los controles está en `docs/development.md`.
 
@@ -34,11 +34,6 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
   - **Problema:** en `--pipeline` y `--github-mode` un modelo puede repetir la misma llamada y gastar sin freno: hizo 400 pedidos iguales hasta que la prueba lo cortó. `TurnControl` admite límites, pero nada en `src/` los usa. Además, en `--github-mode` la herramienta `reset` borra la conversación y después falla, así que el modelo pierde la issue.
   - **Dónde:** `src/core/turnControl.js`, `src/core/sessionFactory.js` y `reset` en `src/tools/systemTools.js`.
   - **Propuesta:** límites predeterminados solo en esos modos, por ejemplo 100 pedidos y 10 errores seguidos, ajustables con `--max-requests`. No ofrecer `reset` en ellos. Las sesiones interactivas siguen sin límite.
-
-- [ ] **D60 · Media · S · `url` puede agotar la memoria con una página grande.**
-  - **Problema:** `elinks` usa unas 200 veces el tamaño de la página: 143 MB con 0,5 MB, 489 MB con 2 MB y 890 MB con 5 MB. Se aceptan descargas de hasta 10 MB. En un equipo de 1,8 GB, dos páginas de 5 MB a la vez lo dejaron sin memoria durante casi dos minutos.
-  - **Dónde:** `#renderHtml` en `src/tools/webTools.js`.
-  - **Propuesta:** pasarle a `elinks` solo el primer MB, con un aviso, o limitar su memoria con `prlimit`, como en `run`. Con el tope de D40, el modelo recibe 30.000 caracteres de todos modos.
 
 - [ ] **D61 · Media · S · Con el plan para programadores de Z.AI, el modelo predeterminado no existe.**
   - **Problema:** con `ZAI_CODING_PLAN`, el primer pedido va a la dirección del plan con `glm-4.7-flash`, que solo existe en la general. El plan [admite](https://docs.z.ai/devpack/faq) GLM-5.4, GLM-5.3 y GLM-5.3-Flash. La lista de respaldo también ofrece `glm-5.2`, que tampoco está. Se comprobó la dirección y el modelo del pedido, sin enviarlo.
@@ -145,7 +140,7 @@ Son funciones nuevas, no fallas. Falta elegir cuáles valen la pena.
 
 Los trabajos completados y sus verificaciones se conservan en:
 
-- [D32, D34, D35, D40, D55 y D59, búsquedas con `grep` y `glob`, pegado de texto, mensajes durante una respuesta, comandos que no se detenían, tope para los resultados, resultados que se perdían al fallar el proveedor y control de los modelos predeterminados — 2026-12-27](docs/work-history-2026-12-27.md).
+- [D32, D34, D35, D40, D55, D59 y D60, búsquedas con `grep` y `glob`, pegado de texto, mensajes durante una respuesta, comandos que no se detenían, tope para los resultados, resultados que se perdían al fallar el proveedor, control de los modelos predeterminados y memoria de `url` — 2026-12-27](docs/work-history-2026-12-27.md).
 - [D27 a D31, D33, D36, D37, D54, D56 y D58, confianza por proyecto, credenciales, repositorios git, cabeceras web, modelos predeterminados, terminal, formato de las respuestas, `/execute`, codificación, interrupciones y respuestas cortadas — 2026-12-26](docs/work-history-2026-12-26.md).
 - [D25 y D26, respuestas vacías, llamadas rechazadas y límite de salida — 2026-12-25](docs/work-history-2026-12-25.md).
 - [Correcciones, diagnóstico D01–D24 y versión 4.0.0 — 2026-12-23](docs/work-history-2026-12-23.md).

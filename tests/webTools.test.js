@@ -354,6 +354,65 @@ describe("webTools.fetchRaw", () => {
     assert.deepEqual(await fs.readdir(tempDir), []);
   });
 
+  describe("large pages", () => {
+    const LIMIT = 1024 * 1024;
+
+    /**
+     * Renders a page with a converter that returns what it received.
+     * @param {string|Buffer} page Page contents.
+     * @returns {Promise<string>} Result, with one character for each byte.
+     */
+    const render = (page) =>
+      new WebTools({
+        httpClient: fakeHttp({ headers: { "content-type": "text/html" }, data: Buffer.from(page) }),
+        configManager: fakeConfigManager(),
+        /**
+         * @param {string} _command Executable name.
+         * @param {string[]} args Command arguments.
+         * @returns {Promise<{stdout: string}>} Contents of the temporary file.
+         */
+        executor: async (_command, args) => ({ stdout: await fs.readFile(args[2], "latin1") }),
+        tempDir,
+      }).renderWeb("https://example.test/large");
+
+    it("does not touch a page of up to one MB", async () => {
+      const page = `<script>1</script>${"x".repeat(LIMIT - 18)}`;
+      assert.equal(await render(page), page);
+    });
+
+    it("removes first what is never shown, in any encoding, and explains nothing if the rest fits", async () => {
+      const filler = "y".repeat(LIMIT / 4);
+      const page = [
+        `<p>caf`,
+        Buffer.from([0xe9]), // An accented letter in Latin-1, which is not valid UTF-8.
+        `</p><SCRIPT type="x">if (a < b) "</p>"; ${filler}</Script >one`,
+        `<style>${filler}</style>two<!-- ${filler} -- > still hidden -->three`,
+        `<svg width="1"><title>${filler}</title></svg>four<scripted>five</scripted>`,
+      ];
+      const visible = "<p>caf\xe9</p>onetwothreefour<scripted>five</scripted>";
+      assert.equal(await render(Buffer.concat(page.map((part) => Buffer.from(part)))), visible);
+    });
+
+    it("cuts the end of a page that is still too long, and says so first", async () => {
+      const result = await render(`<script>1</script>start${"x".repeat(3 * LIMIT)}end`);
+      const [notice, text] = result.split("\n");
+      assert.equal(
+        notice,
+        "[The page has 3.0 MB and only its beginning was read. To look for something in the rest, use fetch with a searchQuery.]",
+      );
+      assert.equal(text.length, LIMIT);
+      assert.match(text, /^startx+$/);
+    });
+
+    ["<script>", "<!--", "<svg><!-- -->", "<style></style", "<!-- --><script></script>", "<"].forEach((piece) => {
+      it(`reads once a page made of ${piece}`, async () => {
+        const started = performance.now();
+        await render(`shown${piece.repeat(Math.ceil((8 * LIMIT) / piece.length))}`);
+        assert.ok(performance.now() - started < 5000, "it must not grow with the square of the size");
+      });
+    });
+  });
+
   it("removes the exclusive PDF temporary when conversion fails", async () => {
     const http = fakeHttp({ headers: { "content-type": "application/pdf" }, data: Buffer.from("%PDF fixture") });
     /**
