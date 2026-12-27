@@ -164,14 +164,16 @@ describe("run OS isolation", () => {
   ["success", "timeout", "error"].forEach((outcome) => {
     it(`kills timers and detached descendants after ${outcome}`, async (t) => {
       const { root, tools } = await fixture(t, outcome === "timeout" ? 3000 : undefined);
-      const descendant = `const fs=require("node:fs"); fs.writeFileSync("namespace", fs.readlinkSync("/proc/self/ns/pid")); setInterval(()=>fs.appendFileSync("ticks","x"),20);`;
+      // A shell starts at once. Another Node took as long as the sandbox, and both have to fit in five seconds.
+      const descendant =
+        'printf %s "$(readlink /proc/self/ns/pid)" > namespace; while :; do printf x >> ticks; sleep 0.02; done';
       const endings = {
         success: "return 42;",
         timeout: "await new Promise(() => {});",
         error: 'throw new Error("deliberate failure");',
       };
       const code = `${escape}
-        p.getBuiltinModule("node:child_process").spawn("/runtime/node", ["--jitless", "-e", ${JSON.stringify(descendant)}], {detached:true, stdio:"ignore"});
+        p.getBuiltinModule("node:child_process").spawn("/usr/bin/sh", ["-c", ${JSON.stringify(descendant)}], {detached:true, stdio:"ignore"});
         const timers = p.getBuiltinModule("node:timers");
         await new Promise(resolve => {
           const timer = timers.setInterval(() => {
