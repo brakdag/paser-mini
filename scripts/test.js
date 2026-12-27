@@ -57,7 +57,7 @@ const SLOW_FILES = {
   "typecheck.test.js": 8,
   "evalTools.deadline.test.js": 5,
   "pathPolicyConsumers.test.js": 5,
-  "runCommand.test.js": 5,
+  "runCommand.test.js": 9,
   "askModels.test.js": 5,
   "contextBudget.test.js": 5,
   "logger.test.js": 5,
