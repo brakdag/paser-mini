@@ -100,7 +100,8 @@ class AICommands {
       const providerNames = providers.map((p) => p.name);
       ui.displayMenu("Select Provider", providerNames);
       const choice = await ui.requestInput("Provider: ");
-      const selectedIndex = parseInt(String(choice), 10);
+      if (choice === null) return;
+      const selectedIndex = parseInt(choice, 10);
 
       if (Number.isNaN(selectedIndex) || selectedIndex < 0 || selectedIndex >= providers.length) {
         ui.displayError("Invalid provider.");

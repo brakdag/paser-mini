@@ -2,6 +2,7 @@ import axios from "axios";
 import { normalizeRole } from "../historyNormalizer.js";
 import DEFAULT_MODELS, { BUNDLED_MODELS } from "../providerDefaults.js";
 import { contentBlocks, describeBlock } from "../contentBlocks.js";
+import { currentSignal } from "../../shared/cancellation.js";
 import logger from "../../shared/logger.js";
 import { environmentVariable } from "../../shared/environment.js";
 import { thinkingLevel } from "../../shared/thinkingLevels.js";
@@ -384,10 +385,11 @@ class GeminiAdapter extends BaseAdapter {
     try {
       this.assertCredentials();
       const url = `${BASE_URL}/models`;
-      const response = await this.client.get(url, { timeout: this.catalogTimeoutMs });
+      const response = await this.client.get(url, this.catalogOptions);
       const { data } = response;
       return data.models.map((/** @type {{name: string}} */ { name }) => name);
     } catch (error) {
+      currentSignal()?.throwIfAborted();
       logger.error(`Error fetching models: ${error.message}`);
       return BUNDLED_MODELS.GEMINI.map((name) => `models/${name}`);
     }

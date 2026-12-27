@@ -4,6 +4,7 @@ import { environmentVariable } from "../../shared/environment.js";
 import DEFAULT_MODELS, { BUNDLED_MODELS } from "../providerDefaults.js";
 import { contentBlocks } from "../contentBlocks.js";
 import BaseAdapter from "../baseAdapter.js";
+import { currentSignal } from "../../shared/cancellation.js";
 import logger from "../../shared/logger.js";
 import IRCFormatter from "../../utils/ircFormatter.js";
 import RetryHandler from "../../utils/retryHandler.js";
@@ -323,9 +324,10 @@ class CohereAdapter extends BaseAdapter {
   async getAvailableModels() {
     try {
       this.assertCredentials();
-      const response = await this.client.get("/models", { timeout: this.catalogTimeoutMs });
+      const response = await this.client.get("/models", this.catalogOptions);
       return response.data.models.map((/** @type {{name: string}} */ { name }) => name);
     } catch (error) {
+      currentSignal()?.throwIfAborted();
       logger.error(`[CohereAdapter] Error fetching models: ${error.message}`);
       return [...BUNDLED_MODELS.COHERE];
     }

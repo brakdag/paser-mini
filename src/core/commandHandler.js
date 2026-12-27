@@ -85,6 +85,14 @@ class CommandHandler {
   }
 
   /**
+   * Stops the message or command in progress, because the user pressed Ctrl+C.
+   * @returns {boolean} Whether something was running that nobody had stopped yet.
+   */
+  interrupt() {
+    return this.chatManager.loop.interrupt();
+  }
+
+  /**
    * Puts the pasted texts in the arguments of a command. The command itself has to be typed: the user does
    * not see the whole pasted text, so it never runs as one.
    * @param {string} text - Typed text.

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { providerContent } from "./contentBlocks.js";
 import IRCFormat from "../formats/ircFormat.js";
 import FountainFormat from "../formats/fountainFormat.js";
+import { currentSignal } from "../shared/cancellation.js";
 import logger from "../shared/logger.js";
 import IRCFormatter from "../utils/ircFormatter.js";
 import RequestBudget from "../utils/requestBudget.js";
@@ -459,6 +460,11 @@ export default class BaseAdapter {
     throw new Error("Method 'hardReset()' must be implemented.");
   }
 
+  /** @returns {{timeout: number, signal?: AbortSignal}} When to stop waiting for a list of models. */
+  get catalogOptions() {
+    return { timeout: this.catalogTimeoutMs, signal: currentSignal() };
+  }
+
   /**
    * Fetches the list of available models from the AI provider.
    * @returns {Promise<string[]>} A list of model names.
@@ -477,9 +483,10 @@ export default class BaseAdapter {
   async checkAvailability(modelName) {
     this.assertCredentials();
     try {
-      await this._probeModel(modelName, { timeout: PROBE_TIMEOUT_MS });
+      await this._probeModel(modelName, { timeout: PROBE_TIMEOUT_MS, signal: currentSignal() });
       return true;
     } catch (error) {
+      currentSignal()?.throwIfAborted();
       const status = error.response?.status;
       const available = !UNAVAILABLE_STATUSES.has(status);
       logger.warn(

@@ -57,6 +57,16 @@ test("nobody waits for an operation that does not stop, nor for its later failur
   });
 });
 
+test("without a time limit, the caller waits until the operation stops", async () => {
+  const controller = new AbortController();
+  const stopped = Promise.withResolvers();
+  const running = runCancellable(() => stopped.promise, controller.signal, Infinity);
+  controller.abort();
+  // A timer cannot wait forever: it would end at once.
+  setTimeout(() => stopped.resolve("stopped"), 30);
+  assert.equal(await running, "stopped");
+});
+
 test("the model learns whether an interrupted tool stopped", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const statuses = [];
@@ -260,15 +270,28 @@ test("a message or /exit stops the command of the agent, and /help does not", { 
   assert.doesNotMatch(h.output.slice(h.output.lastIndexOf("/exit")), /Processing new request|rror:/);
 });
 
-test("Ctrl+C stops the user's own command and exits without errors", { timeout: 40000 }, async (t) => {
-  const h = await startChat(t, [], { args: ["--no-system-instruction"] });
-  h.type("! echo $$ > own; sleep 300");
-  const pid = await startedProcess(`${h.project}/own`);
+test("Ctrl+C stops the user's own command, and exits if it is repeated", { timeout: 40000 }, async (t) => {
+  const h = await startChat(t, ["Final reply"], { args: ["--no-system-instruction"] });
+  h.type("! echo working; echo $$ > own; sleep 300");
+  const own = await startedProcess(`${h.project}/own`);
+  h.process.write("\x03");
+  await h.until(/Interrupted\.\n>$/, () => h.screen);
+  assert.equal(await isRunning(own), false);
+  // Nobody asks the model about it, but it learns what happened with the next message.
+  assert.deepEqual(h.requests, []);
+  h.type("Go on");
+  await h.until(/<assistant> Final reply/);
+  assert.match(h.requests[0], /^User invoked ! echo working;.*Interrupted by the user\nworking\n.*\n\nGo on$/s);
+  // This one takes two seconds to stop, because it has to be killed.
+  h.type("! trap '' TERM; echo $$ > stubborn; sleep 300");
+  const stubborn = await startedProcess(`${h.project}/stubborn`);
+  h.process.write("\x03");
+  await h.until(/Stopping\. Press Ctrl\+C again to exit\.$/, () => h.screen);
   h.process.write("\x03");
   assert.equal((await h.exit).exitCode, 130);
-  assert.equal(await isRunning(pid), false);
+  assert.equal(await isRunning(stubborn), false);
   // Its result is of no interest to somebody who is leaving.
-  assert.deepEqual(h.requests, []);
+  assert.equal(h.requests.length, 1);
   assert.match(h.output, /Paser Mini interrupted/);
   assert.doesNotMatch(h.output, /shutdown|deadline|at .*\.js:/);
 });

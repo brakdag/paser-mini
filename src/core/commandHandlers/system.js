@@ -2,6 +2,7 @@ import SmartToolParser from "../smartParser.js";
 import limitResult from "../resultLimit.js";
 import { normalizeToolResult, toolResultsContent, toolResultText } from "../toolResult.js";
 import { SystemTools } from "../../tools/systemTools.js";
+import { currentSignal } from "../../shared/cancellation.js";
 import reloadPrompt from "./reloadPrompt.js";
 import { THINKING_LEVELS, thinkingLevel } from "../../shared/thinkingLevels.js";
 
@@ -220,7 +221,7 @@ class SystemCommands {
 
     try {
       ui.displayInfo(`Executing tool: ${data.name}`);
-      const execution = await chatManager.engine.executeToolCall(data.name, data.args);
+      const execution = await chatManager.engine.executeToolCall(data.name, data.args, currentSignal());
 
       const output = toolResultText(execution.outcome);
       ui.displayMessage(`\n[Tool Output]\n${output}\n`);

@@ -1,3 +1,4 @@
+import { currentSignal } from "../../shared/cancellation.js";
 import parseCommandArguments from "../../utils/commandArguments.js";
 
 /** @import ChatManager from "../chatManager.js" */
@@ -13,6 +14,17 @@ import parseCommandArguments from "../../utils/commandArguments.js";
 function unavailableByProvider(configManager) {
   const saved = configManager.get("unavailable_models", {});
   return saved && typeof saved === "object" && !Array.isArray(saved) ? Object(saved) : {};
+}
+
+/**
+ * Explains why the model did not change, unless the user stopped the command.
+ * @param {TerminalUI} ui - Terminal UI.
+ * @param {Error} error - Failure.
+ * @throws {unknown} The interruption of the user.
+ */
+function explainFailure(ui, error) {
+  currentSignal()?.throwIfAborted();
+  ui.displayError(error.message || "Invalid model index or temperature.");
 }
 
 /**
@@ -84,7 +96,7 @@ class ModelCommands {
 
       ui.displayInfo(`Model changed to ${modelName} | Temperature: ${newTemp}`);
     } catch (error) {
-      ui.displayError(error.message || "Invalid model index or temperature.");
+      explainFailure(ui, error);
     }
   }
 

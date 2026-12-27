@@ -1,4 +1,5 @@
 import { runCancellable } from "../shared/cancellation.js";
+import { UserInterruptException } from "../shared/exceptions.js";
 import logger from "../shared/logger.js";
 import failureAdvice from "./failureAdvice.js";
 
@@ -7,6 +8,9 @@ export default class ChatLoop {
   #session;
 
   #logOpened = false;
+
+  /** @type {AbortController|null} Cancellation of the message or command in progress. */
+  #request = null;
 
   /**
    * @param {import("./chatManager.js").default} session - Session driven by this loop.
@@ -30,6 +34,21 @@ export default class ChatLoop {
   }
 
   /**
+   * Stops the message or command in progress, and the conversation goes on.
+   * @returns {boolean} Whether something was running that nobody had stopped yet.
+   */
+  interrupt() {
+    if (!this.#request || this.#request.signal.aborted) return false;
+    const { ui, turnProcessor } = this.#session;
+    // Some commands take seconds to stop. The next thing that is shown erases this notice.
+    ui.previewResponse?.("");
+    ui.previewResponse?.("Stopping. Press Ctrl+C again to exit. ");
+    this.#request.abort(new UserInterruptException());
+    turnProcessor.cancelPendingTurn();
+    return true;
+  }
+
+  /**
    * Handles the initial message and every line of input.
    * @param {string|null} initialInput - Optional initial message to process.
    * @returns {Promise<void>} Loop completion.
@@ -47,9 +66,9 @@ export default class ChatLoop {
 
     if (initialInput) {
       this.#announceLog("System initialized. Ready for input.");
-      await this.#reportFailure(() => session.processTurn(initialInput));
+      await this.#attend(() => session.processTurn(initialInput));
     }
-    while (!session.stopRequested) await this.#reportFailure(() => this.#step());
+    while (!session.stopRequested) await this.#step();
   }
 
   /**
@@ -65,10 +84,12 @@ export default class ChatLoop {
     }
     if (!input) return;
     if (!this.#logOpened && session.systemInstruction) this.#announceLog();
-    if (await session.commandHandler.handle(input)) return;
-    const message = session.ui.expandPastes?.(input) ?? input;
-    session.ui.displayChatMessage(session.user.nickname, message);
-    await session.processTurn(message);
+    await this.#attend(async () => {
+      if (await session.commandHandler.handle(input)) return;
+      const message = session.ui.expandPastes?.(input) ?? input;
+      session.ui.displayChatMessage(session.user.nickname, message);
+      await session.processTurn(message);
+    });
   }
 
   /**
@@ -82,15 +103,21 @@ export default class ChatLoop {
   }
 
   /**
-   * Keeps the session available after a failed operation.
+   * Runs what the user asked for, which Ctrl+C can stop, and keeps the session available if it fails.
    * @param {() => Promise<unknown>} operation - Turn or command.
    * @returns {Promise<void>} Completion after reporting any failure.
    */
-  async #reportFailure(operation) {
+  async #attend(operation) {
+    const { exitSignal, ui } = this.#session;
+    this.#request = new AbortController();
     try {
-      await operation();
+      // Nobody goes on without it: what it did later would get into the next turn.
+      await runCancellable(operation, AbortSignal.any([exitSignal, this.#request.signal]), Infinity);
     } catch (error) {
       this.#report(error);
+    } finally {
+      this.#request = null;
+      ui.previewResponse?.("");
     }
   }
 
@@ -102,8 +129,9 @@ export default class ChatLoop {
     if (error.name === "MissingCredentialError") {
       ui.displayError(error.message);
     } else if (error.name === "UserInterruptException") {
-      logger.info("Turn interrupted by user input");
-      if (!this.#session.stopRequested) ui.displayInfo("Agent interrupted. Processing new request...");
+      logger.info("Interrupted by the user");
+      if (this.#session.stopRequested) return;
+      ui.displayInfo(ui.inputQueue?.length ? "Agent interrupted. Processing new request..." : "Interrupted.");
     } else if (error.name === "APIError") {
       const status = error.response?.status || error.code || error.name;
       const advice = failureAdvice(error);

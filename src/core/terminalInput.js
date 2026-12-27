@@ -21,6 +21,9 @@ export class TerminalInput {
    */
   #pastes = [];
 
+  /** Whether the last key was a Ctrl+C that asked for another one to exit. */
+  #exitWarned = false;
+
   /**
    * Initializes the TerminalInput instance.
    */
@@ -51,11 +54,6 @@ export class TerminalInput {
       terminal: Boolean(process.stdin.isTTY),
     });
 
-    this.rl.on("SIGINT", () => {
-      this.preview?.clear();
-      this.close();
-      process.emit("SIGINT");
-    });
     // After Ctrl+Z and fg, readline leaves the input paused, and without input the application would end.
     this.rl.on("SIGCONT", () => {
       this.rl?.resume();
@@ -99,6 +97,30 @@ export class TerminalInput {
   }
 
   /**
+   * Reacts to Ctrl+C. What is running stops, and the conversation goes on. With nothing to stop, it has to be
+   * repeated to exit, because the response may have ended just before.
+   */
+  #interrupt() {
+    const { commandHandler } = this;
+    if (commandHandler?.interrupt()) {
+      // What was typed stays in the line, unless it answers the command that stops, as in the menu of /connect.
+      if (this.inputResolver) this.#edit(() => Object.assign(Object(this.rl), { line: "", cursor: 0 }));
+      this.#resolvePending();
+      return;
+    }
+    if (commandHandler && this.inputResolver && !this.#exitWarned) {
+      this.#exitWarned = true;
+      commandHandler.ui.displayInfo("Press Ctrl+C again to exit.");
+      this.#showPrompt();
+      return;
+    }
+    this.preview?.clear();
+    if (this.inputResolver) this.clearCurrentLine();
+    this.close();
+    process.emit("SIGINT");
+  }
+
+  /**
    * Hands an input to the chat, or leaves it waiting until the interrupted turn ends.
    * @param {string} submitted - Input.
    * @param {boolean} [goesFirst] - Whether it goes before the ones already waiting.
@@ -135,12 +157,17 @@ export class TerminalInput {
      */
     const onKey = (text, key) => {
       const control = key.ctrl ? key.name : "";
+      // It always works, in case the end of a paste never arrives.
+      if (control === "c") {
+        this.#interrupt();
+        return;
+      }
+      this.#exitWarned = false;
       if (key.name === "paste-start") pasted = "";
       else if (key.name === "paste-end") {
         this.#insertPaste(pasted ?? "");
         pasted = null;
-      } else if (pasted !== null && control !== "c") {
-        // Ctrl+C always works, in case the end of a paste never arrives.
+      } else if (pasted !== null) {
         pasted += key.sequence;
       } else {
         if (control === "z") {
@@ -238,10 +265,17 @@ export class TerminalInput {
 
     return new Promise((resolve) => {
       this.inputResolver = resolve;
-      // What the user was typing is still in the line, but the output of the turn erased it from the screen.
-      if (this.rl?.line) this.rl.prompt(true);
-      else process.stdout.write(prompt);
+      this.#showPrompt(prompt);
     });
+  }
+
+  /**
+   * Shows the prompt, with what the user was typing: it is still in the line, but other output erased it.
+   * @param {string} [prompt] - The prompt to display to the user.
+   */
+  #showPrompt(prompt = "> ") {
+    if (this.rl?.line) this.rl.prompt(true);
+    else process.stdout.write(prompt);
   }
 
   /**
@@ -302,7 +336,7 @@ export class TerminalInput {
     this.rl?.close();
   }
 
-  /** Ends every pending read when no more input can arrive. */
+  /** Ends every pending read without an answer. */
   #resolvePending() {
     const pending = [this.inputResolver, this.confirmationResolver];
     this.inputResolver = null;

@@ -3,6 +3,7 @@ import SmartToolParser from "./smartParser.js";
 import ExecutionEngine from "./executionEngine.js";
 import CommandHandler from "./commandHandler.js";
 import RepetitionDetector from "./repetitionDetector.js";
+import { currentSignal } from "../shared/cancellation.js";
 import logger from "../shared/logger.js";
 import ConfigManager from "../shared/configManager.js";
 import TurnProcessor from "./turnProcessor.js";
@@ -33,6 +34,9 @@ import { UserInterruptException } from "../shared/exceptions.js";
  */
 class ChatManager {
   #exit = new AbortController();
+
+  /** Reads what the user writes in a terminal. The other modes do not start it. */
+  loop = new ChatLoop(this);
 
   /** Tokens of the session, which does not start again when the provider changes. */
   usage = new TokenUsage();
@@ -351,7 +355,7 @@ class ChatManager {
    * @returns {Promise<void>}
    */
   async run(initialInput = null) {
-    await new ChatLoop(this).run(initialInput);
+    await this.loop.run(initialInput);
   }
 
   /**
@@ -361,8 +365,8 @@ class ChatManager {
    */
   async processTurn(userInput) {
     if (!userInput?.trim()) return undefined;
-    // A command that was stopped to exit must not ask the model about its result.
-    this.exitSignal.throwIfAborted();
+    // A command that was stopped, maybe to exit, must not ask the model about its result.
+    (currentSignal() ?? this.exitSignal).throwIfAborted();
     if (this._turnInProgress) throw new Error("A turn is already active.");
     if (this._initialization || this._reconfiguring) throw new Error("Session reconfiguration is in progress.");
     const { assistant } = this;
