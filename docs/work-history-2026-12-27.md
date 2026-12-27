@@ -339,3 +339,11 @@
 - **También se probó** con una ruta con espacios y acentos, con la configuración dañada y con la carpeta de configuración de solo lectura. En los tres casos el mensaje alcanza para saber qué pasa.
 - **Pruebas:** la aplicación real en una carpeta de solo lectura, con todas las herramientas. Se rompieron a propósito 9 protecciones, y las pruebas las detectaron todas.
 - **Sin cubrir:** si el disco se llena durante la sesión, el aviso aparece en medio de lo que se está escribiendo.
+
+**D69 · Cerrar la ventana de la terminal.** Terminada. Apareció al probar qué queda atrás cuando la terminal desaparece.
+
+- **Antes,** al cerrar la ventana o cortarse una conexión SSH, el proceso terminaba en el acto. Los resultados guardados para el modelo quedaban en el proyecto, hasta que otra sesión los borraba un día después.
+- **En el modo GitHub era peor, por lectura:** la issue conservaba la etiqueta `paser-processing`, y las que la tienen no se vuelven a tomar.
+- **Ahora** se cierra en orden, como con `/exit`: tarda un cuarto de segundo.
+- **`nohup` no cambia:** Node restablece esa señal al arrancar, así que el proceso ya terminaba igual. Para dejarlo corriendo sirven `setsid`, `tmux` o `screen`.
+- **Pruebas:** en la aplicación real, con un comando en marcha y un resultado guardado.

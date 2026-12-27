@@ -184,7 +184,7 @@ test("a start only loads what every session uses, and keeps the compiled modules
   assert.deepEqual(await fs.readdir(path.join(project, ".paser-mini")), ["log"]);
 });
 
-["normal", "SIGINT", "SIGTERM", "exception", "rejection", "startup"].forEach((mode) => {
+["normal", "SIGINT", "SIGTERM", "SIGHUP", "exception", "rejection", "startup"].forEach((mode) => {
   test(`process ${mode} closes owned resources once and flushes the final log`, async (t) => {
     const options = await fixture(t);
     const result = spawnSync(
@@ -222,7 +222,7 @@ test("a start only loads what every session uses, and keeps the compiled modules
     );
     assert.ifError(result.error);
     let expected = 0;
-    if (["SIGINT", "SIGTERM"].includes(mode)) expected = 130;
+    if (mode.startsWith("SIG")) expected = 130;
     if (["exception", "rejection", "startup"].includes(mode)) expected = 1;
     assert.equal(result.status, expected, result.stderr);
     const log = await fs.readFile(path.join(options.cwd, ".paser-mini/log/session.log"), "utf8");

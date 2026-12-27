@@ -270,6 +270,24 @@ test("a message or /exit stops the command of the agent, and /help does not", { 
   assert.doesNotMatch(h.output.slice(h.output.lastIndexOf("/exit")), /Processing new request|rror:/);
 });
 
+test(
+  "closing the terminal stops the command, and deletes what was saved for the model",
+  { timeout: 20000 },
+  async (t) => {
+    const h = await startChat(t, ['Əexecute("seq 20000")', 'Əexecute("echo $$ > last; exec sleep 300")'], {
+      config: { execute_enabled: true },
+    });
+    h.type("Go");
+    const last = await startedProcess(`${h.project}/last`);
+    const results = `${h.project}/.paser-mini/results`;
+    assert.equal((await fs.readdir(results)).length, 1);
+    h.process.kill("SIGHUP");
+    await h.exit;
+    assert.equal(await isRunning(last), false);
+    assert.deepEqual(await fs.readdir(results), []);
+  },
+);
+
 test("Ctrl+C stops the user's own command, and exits if it is repeated", { timeout: 40000 }, async (t) => {
   const h = await startChat(t, ["Final reply"], { args: ["--no-system-instruction"] });
   h.type("! echo working; echo $$ > own; sleep 300");

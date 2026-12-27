@@ -51,7 +51,7 @@ const SLOW_FILES = {
   "terminalInput.test.js": 14,
   "evalTools.isolation.test.js": 10,
   "projectTrust.test.js": 10,
-  "cancellation.test.js": 9,
+  "cancellation.test.js": 12,
   "evalTools.test.js": 9,
   "typecheck.test.js": 8,
   "evalTools.deadline.test.js": 5,
