@@ -137,6 +137,10 @@ labeled `paser-processing` are skipped. Only issues and comments whose GitHub
 stays disabled in this mode, even if `execute_enabled` is saved. Issues and comments
 are paginated.
 
+The system prompt tells the model that it works alone and that its last message is published by
+itself, and asks for a short plan, as a comment, before it changes files. `--system-instruction`
+replaces that text too.
+
 Sessions use the configured provider, model, temperature and identities; without
 `model_name`, the selected provider's bundled default is used. Tool contexts are
 initialized as in terminal mode. `--no-system-instruction` also disables tools

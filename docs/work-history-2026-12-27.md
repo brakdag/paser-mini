@@ -281,3 +281,13 @@
 - **La proporción no bajó:** un tercio de `src/` siguen siendo comentarios, porque los tipos de D49 ocupan lo que se quitó. La diferencia es que ahora el control de tipos los usa.
 - **Falta decidir, D63:** ESLint exige describir cada parámetro, y 109 descripciones solo repiten el nombre.
 - **Una prueba inestable menos:** una de `gitTools` le daba un segundo a Node para arrancar, y con el equipo en uso no alcanzaba.
+
+**D48 · `github_instruction`, la decisión que faltaba.** Terminada: el modo GitHub ahora la usa.
+
+- **Qué recibe el modelo:** que trabaja solo en una issue, que publique un plan corto antes de cambiar archivos, y que su último mensaje se publica solo. Se agrega al final del prompt, únicamente con `--github-mode`.
+- **El texto es nuevo.** El anterior pedía hacer todo por comentarios, y la respuesta habría salido dos veces, porque Paser Mini ya la publica. También pedía actualizar los avances, y no hay una herramienta para editar un comentario.
+- **Si un rol deja afuera `post`,** no se le pide el plan. `--system-instruction` reemplaza también este texto.
+- **Pruebas:** con un GitHub y un modelo simulados se publican el plan, la respuesta una sola vez y el aviso final. Se rompieron a propósito 3 protecciones, y las pruebas las detectaron todas.
+- **Sin cubrir:** no se probó con un modelo real en una issue de verdad.
+
+**D47 y D61, decididas.** Las notas de `push` y el plan para programadores de Z.AI se mantienen, pero por ahora no se usan. Los motivos y lo que haría falta están en las ideas del TODO.
