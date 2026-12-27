@@ -1,7 +1,7 @@
 import fs from "fs/promises";
 import { constants } from "fs";
 import path from "path";
-import ignore from "ignore";
+import { ignoreLayer, isIgnored } from "../utils/ignoreRules.js";
 import PathValidator, { holdsSecrets, PROTECTED_NAMES } from "../utils/pathValidator.js";
 
 const FILE_SIZE_LIMIT = 100 * 1024;
@@ -135,25 +135,7 @@ class LoadTools {
       const relative = path.join(path.relative(root, directory), ".gitignore");
       throw loadError(error.code || "IGNORE_ERROR", `Cannot read ${relative}: ${error.message}`);
     }
-    return [...layers, { directory, matcher: ignore({ ignorecase: false }).add(content.toString("utf8")) }];
-  }
-
-  /**
-   * Applies ancestor rules followed by more specific rules and negations.
-   * @param {string} fullPath Candidate absolute path.
-   * @param {boolean} directory Whether it is a directory.
-   * @param {Array} layers Ordered ancestor .gitignore matchers.
-   * @returns {boolean} Whether the candidate should be pruned.
-   */
-  #isIgnored(fullPath, directory, layers) {
-    let ignored = false;
-    layers.forEach((layer) => {
-      const relative = path.relative(layer.directory, fullPath);
-      const result = layer.matcher.test(`${relative}${directory ? "/" : ""}`);
-      if (result.ignored) ignored = true;
-      else if (result.unignored) ignored = false;
-    });
-    return ignored;
+    return [...layers, ignoreLayer(directory, content.toString("utf8"))];
   }
 
   /**
@@ -210,7 +192,7 @@ class LoadTools {
           state.visited += 1;
           const fullPath = path.join(directory, entry.name);
           const hidden = PROTECTED_NAMES.has(entry.name) || holdsSecrets(path.relative(state.root, fullPath));
-          if (!hidden && !this.#isIgnored(fullPath, entry.isDirectory(), layers)) {
+          if (!hidden && !isIgnored(fullPath, entry.isDirectory(), layers)) {
             if (entry.isDirectory()) await this.#scan(fullPath, layers, state, depth + 1);
             else if (entry.isFile()) await this.#indexFile(fullPath, state);
           }
@@ -300,7 +282,7 @@ class LoadTools {
     for (let i = 0; i < segments.length && !excluded; i += 1) {
       layers = await this.#rules(current, layers, root);
       current = path.join(current, segments[i]);
-      excluded = PROTECTED_NAMES.has(segments[i]) || this.#isIgnored(current, true, layers);
+      excluded = PROTECTED_NAMES.has(segments[i]) || isIgnored(current, true, layers);
     }
     // Validate root rules before scanning so invalid external rule symlinks reject.
     if (!segments.length) layers = await this.#rules(root, [], root);

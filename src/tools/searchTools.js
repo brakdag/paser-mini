@@ -1,18 +1,44 @@
-import { spawn } from "child_process";
-import path from "path";
 import fs from "fs/promises";
+import path from "path";
+import { Worker } from "node:worker_threads";
 import PathValidator, { holdsSecrets } from "../utils/pathValidator.js";
+import projectFiles from "../utils/projectFiles.js";
+import { searchExpressions, searchFiles } from "../utils/textSearch.js";
 
-const MAX_STDOUT_SIZE = 50 * 1024; // 50KB limit to prevent context overflow
 const MAX_RESULTS = 10;
-const MAX_GREP_LINES = 50;
-const GREP_TIMEOUT_MS = 80000;
-const STOP_WARNINGS = {
-  lines: `Search stopped after ${MAX_GREP_LINES} matching lines; results are incomplete. Use a more specific query or path.`,
-  size: `Search stopped after ${MAX_STDOUT_SIZE / 1024}KB of output; results are incomplete. Use a more specific query or path.`,
-  timeout: `Search timed out after ${GREP_TIMEOUT_MS / 1000}s; results are incomplete. Use a more specific query or path.`,
-};
-const TRUNCATED_WARNING = `Truncated: showing ${MAX_RESULTS} matches; more exist. Use a more specific query or path.`;
+const EXPRESSION_TIMEOUT_MS = 10000;
+const SEARCH_WORKER = new URL("../utils/searchWorker.js", import.meta.url);
+
+/**
+ * Writes the first elements of a list and how many more there are.
+ * @param {string[]} items - Elements to name.
+ * @returns {string} Text for a warning.
+ */
+function enumerate(items) {
+  const more = items.length - MAX_RESULTS;
+  return `${items.slice(0, MAX_RESULTS).join(", ")}${more > 0 ? ` and ${more} more` : ""}`;
+}
+
+/**
+ * Explains what was left out, because an empty answer would mean that there is nothing.
+ * @param {{skipped: string[], unreadable: string[]}} listing - Paths that were not covered.
+ * @param {boolean} empty - Whether nothing was found.
+ * @returns {string[]} Warnings for the model.
+ */
+function coverageWarnings({ skipped, unreadable }, empty) {
+  return [
+    empty && skipped.length && `No matches. Not searched, unless you give their path: ${enumerate(skipped)}.`,
+    unreadable.length && `Unreadable directories: ${enumerate(unreadable)}.`,
+  ].filter(Boolean);
+}
+
+/**
+ * Prepares a path or a pattern to compare them. The case is ignored, and hidden files count, although
+ * the dot that starts their names is special for path.matchesGlob.
+ * @param {string} text - Path or pattern.
+ * @returns {string} Text to compare.
+ */
+const comparable = (text) => text.toLowerCase().replace(/(^|[/{,])\./g, "$1\u{fdd0}");
 
 /**
  * Tools for searching files and text within the project.
@@ -20,232 +46,108 @@ const TRUNCATED_WARNING = `Truncated: showing ${MAX_RESULTS} matches; more exist
 export default class SearchTools {
   #paths;
 
+  #timeoutMs;
+
   /**
    * Binds searches to one stable project root.
    * @param {object} [options] - Tool dependencies.
    * @param {PathValidator|typeof PathValidator} [options.pathValidator] - Project policy.
+   * @param {number} [options.timeoutMs] - Time for a regular expression, in milliseconds.
    */
-  constructor({ pathValidator = PathValidator } = {}) {
+  constructor({ pathValidator = PathValidator, timeoutMs = EXPRESSION_TIMEOUT_MS } = {}) {
     this.#paths = pathValidator;
+    this.#timeoutMs = timeoutMs;
   }
 
   /**
-   * Searches for files matching a glob-like pattern.
+   * Lists the files under a path of the project.
+   * @param {string} target - Path relative to the root.
+   * @returns {Promise<{root: string, files: string[], links: string[], skipped: string[], unreadable: string[]}>}
+   *   Real root and paths relative to it.
+   */
+  async #list(target) {
+    const root = await fs.realpath(this.#paths.getRoot());
+    const start = await fs.realpath(this.#paths.getSafePath(target)).catch((error) => {
+      if (error.code === "ENOENT") throw new Error(`Path not found: ${target}`, { cause: error });
+      throw error;
+    });
+    return { root, ...(await projectFiles(root, start)) };
+  }
+
+  /**
+   * Searches for files matching a glob pattern. Without a slash it is compared with the names at any depth.
    * @param {string} pattern - The search pattern.
    * @returns {Promise<string>} JSON string of matching file paths.
    * @throws {Error} If the search process fails.
    */
   async searchFilesPatternFixed(pattern) {
-    const results = [];
-    let skipped = 0;
-    const regex = this.#globToRegex(pattern);
-    const root = this.#paths.getRoot();
-
-    /**
-     * Recursively walks through directories to find matching files.
-     * @param {string} dir - The directory to walk.
-     */
-    const walk = async (dir) => {
-      let files;
-      try {
-        files = await fs.readdir(dir, { withFileTypes: true });
-      } catch (error) {
-        // Entries may be deleted after their parent directory was listed.
-        if (error.code === "ENOENT" && dir !== root) return;
-        if (["EACCES", "EPERM"].includes(error.code) && dir !== root) {
-          skipped += 1;
-          return;
-        }
-        throw error;
-      }
-      await Promise.all(
-        files.map(async (file) => {
-          if (file.name === ".git" || file.name === "node_modules") {
-            return;
-          }
-
-          const res = path.join(dir, file.name);
-          const relative = path.relative(root, res);
-          if (file.isDirectory()) {
-            await walk(res);
-          } else if (regex.test(file.name) || regex.test(relative)) {
-            results.push(relative);
-          }
-        }),
-      );
-    };
-
-    await walk(root);
-    results.sort();
-    const visible = results.slice(0, MAX_RESULTS);
-    if (results.length > MAX_RESULTS) {
-      visible.push(`[warning] truncated: showing ${MAX_RESULTS} of ${results.length} matches; use a narrower pattern`);
+    const wanted = pattern.replace(/^(\.?\/)+/, "");
+    // The folders before the first wildcard are a path given on purpose, even if .gitignore leaves it out.
+    const folders = wanted.split("/").slice(0, -1);
+    const fixed = folders.slice(
+      0,
+      folders.concat("*").findIndex((name) => /[*?[\]{}]/.test(name)),
+    );
+    const listing = await this.#list(fixed.join("/") || ".");
+    const matches = [...listing.files, ...listing.links].sort().filter((file) => {
+      const name = wanted.includes("/") ? file : path.basename(file);
+      return path.matchesGlob(comparable(name), comparable(wanted));
+    });
+    const visible = matches.slice(0, MAX_RESULTS);
+    const warnings = coverageWarnings(listing, !matches.length);
+    if (matches.length > MAX_RESULTS) {
+      warnings.unshift(`truncated: showing ${MAX_RESULTS} of ${matches.length} matches; use a narrower pattern`);
     }
-    if (skipped) visible.push(`[warning] ${skipped} unreadable directories skipped`);
-    return JSON.stringify(visible);
+    return JSON.stringify([...visible, ...warnings.map((warning) => `[warning] ${warning}`)]);
   }
 
   /**
-   * Converts a simple glob pattern to a Regular Expression.
-   * @param {string} glob - The glob pattern.
-   * @returns {RegExp} The resulting regular expression.
-   */
-  #globToRegex(glob) {
-    let result = "";
-    const specialChars = '.+^${}()|[]"\\';
-    for (let i = 0; i < glob.length; i += 1) {
-      const char = glob[i];
-      if (glob.startsWith("**/", i)) {
-        result += "(?:.*/)?";
-        i += 2;
-      } else if (char === "*") {
-        result += ".*";
-      } else if (char === "?") {
-        result += ".";
-      } else if (specialChars.includes(char)) {
-        result += `\\${char}`;
-      } else {
-        result += char;
-      }
-    }
-    return new RegExp(`^${result}$`, "i");
-  }
-
-  /**
-   * Searches for a text query globally across the project using grep.
-   * @param {string} query - The text to search for.
+   * Searches for text in the files of the project, ignoring case. A query that finds nothing as text is
+   * tried as a regular expression, and the other way round.
+   * @param {string} query - Text, one|two alternatives or a regular expression.
    * @param {string} searchPath - The path to search in.
    * @returns {Promise<string>} JSON string of matching lines and files.
-   * @throws {Error} If the grep process fails unexpectedly.
+   * @throws {Error} If the path does not exist or the expression takes too long.
    */
   async searchText(query, searchPath = ".") {
-    if (!query || query.trim() === "") {
-      return JSON.stringify([]);
-    }
+    if (!query || query.trim() === "") return JSON.stringify([]);
+    const listing = await this.#list(searchPath);
+    const files = listing.files.filter((file) => !holdsSecrets(file));
+    const { matches, counts, large } = await searchExpressions(query).reduce(async (previous, { source, literal }) => {
+      const result = await previous;
+      if (result?.matches.length) return result;
+      return this.#search({ root: listing.root, files, source, limit: MAX_RESULTS }, literal);
+    }, Promise.resolve(null));
 
-    return new Promise((resolve, reject) => {
-      const rootPath = this.#paths.getRoot();
-      const targetPath = this.#paths.getSafePath(searchPath);
-      const child = spawn("grep", [
-        "-rInHZ",
-        "--exclude-dir=.git",
-        "--exclude-dir=node_modules",
-        "--exclude-dir=log",
-        "--",
-        query,
-        targetPath,
-      ]);
-
-      let stdoutData = "";
-      let stderrData = "";
-      let timer;
-      let settled = false;
-
-      /**
-       * Settles the promise once and stops the grep process.
-       * @param {string|null} stopReason - Why the search was cut short, if it was.
-       */
-      const stop = (stopReason) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        child.kill("SIGKILL");
-        resolve(JSON.stringify(this.#parseGrepOutput(stdoutData, rootPath, stopReason)));
-      };
-
-      child.stdout.on("data", (data) => {
-        if (settled) return;
-        stdoutData += data.toString();
-
-        // Abort early so that huge outputs are never read in full
-        if (Buffer.byteLength(stdoutData, "utf8") > MAX_STDOUT_SIZE) {
-          stop("size");
-        } else if (stdoutData.split("\n").filter(Boolean).length >= MAX_GREP_LINES) {
-          stop("lines");
-        }
-      });
-
-      child.stderr.on("data", (data) => {
-        if (stderrData.length < 1000) stderrData += data.toString();
-      });
-
-      child.on("error", (err) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        reject(err);
-      });
-
-      child.on("close", (code) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        if (code === 1) {
-          resolve(JSON.stringify([]));
-        } else if (code === 0 || code === null) {
-          resolve(JSON.stringify(this.#parseGrepOutput(stdoutData, rootPath)));
-        } else if (stdoutData) {
-          const results = this.#parseGrepOutput(stdoutData, rootPath);
-          results.push({ warning: `Some paths were not searched: ${stderrData.trim().slice(0, 500)}` });
-          resolve(JSON.stringify(results));
-        } else {
-          reject(new Error(`Grep failed (code ${code}): ${stderrData.trim().slice(0, 500)}`));
-        }
-      });
-
-      timer = setTimeout(() => stop("timeout"), GREP_TIMEOUT_MS);
-    });
+    const total = counts.reduce((sum, [, count]) => sum + count, 0);
+    const shown = new Set(matches.map(({ file }) => file));
+    const others = counts.filter(([file]) => !shown.has(file)).map(([file, count]) => `${file} (${count})`);
+    const warnings = [
+      total > matches.length &&
+        `Truncated: showing ${matches.length} of ${total} matches.${others.length ? ` Also in: ${enumerate(others)}.` : ""}`,
+      ...coverageWarnings(listing, !total),
+      large.length && `Too large to search: ${enumerate(large)}.`,
+    ].filter(Boolean);
+    return JSON.stringify([...matches, ...warnings.map((warning) => ({ warning }))]);
   }
 
   /**
-   * Parses the raw stdout from grep into structured results, appending a warning when cut short.
-   * @param {string} stdout - The raw grep output.
-   * @param {string} rootPath - The root path for relative path calculation.
-   * @param {string|null} [stopReason] - Why grep was killed early: "lines", "size" or "timeout".
-   * @returns {object[]} Matches, followed by at most one warning object.
+   * Runs a search. Plain text always ends; a regular expression runs apart, where it can be stopped.
+   * @param {{root: string, files: string[], source: string, limit: number}} request - Search to run.
+   * @param {boolean} literal - Whether it is plain text.
+   * @returns {ReturnType<typeof searchFiles>} Matches found.
    */
-  #parseGrepOutput(stdout, rootPath, stopReason = null) {
-    const MAX_RESULT_LENGTH = 1000; // 1KB limit per matched line content
-
-    // The last segment is empty, or a partial line cut off by an early kill.
-    const matches = stdout
-      .split("\n")
-      .slice(0, -1)
-      .map((line) => {
-        // grep -Z separates the file name with NUL, so names may contain colons.
-        const separator = line.indexOf("\0");
-        const colon = line.indexOf(":", separator);
-        if (separator === -1 || colon === -1) return null;
-
-        const file = path.relative(rootPath, line.slice(0, separator));
-        if (holdsSecrets(file)) return null;
-        const lineNum = parseInt(line.slice(separator + 1, colon), 10);
-        const content = line.slice(colon + 1);
-
-        if (Number.isNaN(lineNum)) {
-          return null;
-        }
-
-        const truncatedContent =
-          content.length > MAX_RESULT_LENGTH
-            ? `${content.substring(0, MAX_RESULT_LENGTH)}... (truncated)`
-            : content.trim();
-
-        return {
-          file,
-          line: lineNum,
-          content: truncatedContent,
-        };
-      })
-      .filter(Boolean);
-
-    /** @type {object[]} */
-    const results = matches.slice(0, MAX_RESULTS);
-    if (stopReason) {
-      results.push({ warning: STOP_WARNINGS[stopReason] });
-    } else if (matches.length > MAX_RESULTS) {
-      results.push({ warning: TRUNCATED_WARNING });
-    }
-    return results;
+  #search(request, literal) {
+    if (literal) return searchFiles(request);
+    return new Promise((resolve, reject) => {
+      const worker = new Worker(SEARCH_WORKER, { workerData: request });
+      const timer = setTimeout(() => {
+        reject(new Error("The regular expression takes too long. Use a simpler one, plain text or a narrower path."));
+        worker.terminate();
+      }, this.#timeoutMs);
+      worker.once("message", resolve);
+      worker.once("error", reject);
+      worker.once("exit", () => clearTimeout(timer));
+    });
   }
 }

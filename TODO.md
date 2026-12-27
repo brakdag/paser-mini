@@ -2,9 +2,13 @@
 
 ## Tareas pendientes
 
-Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, D33, D36, D37, D54, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md).
+Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, D33, D36, D37, D54, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md), igual que [D32](docs/work-history-2026-12-27.md).
 
-**Estado general al revisar:** `npm run check` pasa, con 1.118 pruebas aprobadas y 93,85 % de líneas cubiertas. La base es sólida. Los problemas están en los bordes, donde hay pocas pruebas: lo que se muestra en la terminal, lo que recibe el modelo y lo que se acepta de un proyecto ajeno.
+**Estado al 2026-12-27:** 1.320 pruebas aprobadas y 95,78 % de líneas cubiertas. En seguridad solo queda D57, de prioridad baja.
+
+**Para retomar:** quedan tres de prioridad alta, y conviene hacerlas en este orden: D34, D35 y D40. Después, D59 y D55, que son chicas. Los modelos predeterminados que eligió D54 todavía no se probaron con un pedido real, porque para eso hay que usar las claves de la persona.
+
+**Al terminar una tarea:** sale de este archivo y pasa al historial del día, `docs/work-history-AAAA-MM-DD.md`, y el cambio se anota en `CHANGELOG.md`. Cómo correr las pruebas y los controles está en `docs/development.md`.
 
 **Evidencia:** las fallas se reprodujeron con el código real, en proyectos temporales, con claves ficticias y sin llamar a ningún proveedor. Lo que solo se leyó dice «por lectura».
 
@@ -20,11 +24,6 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
   - **Propuesta:** aceptar un índice de afuera solo si reconoce al proyecto, como ocurre en los worktrees enlazados y en los submódulos. Probarlo con contenedores, donde cambian las rutas absolutas.
 
 ### Fallas comprobadas
-
-- [ ] **D32 · Alta · M · `grep` y `glob` responden «no hay» cuando sí hay.**
-  - **Problema:** `grep` se anuncia como búsqueda de texto, pero usa expresiones regulares básicas: `items[0]`, `foo|bar` y `\d+` devuelven `[]`. También omite toda carpeta llamada `log`, sin avisar. `glob` devuelve `[]` con `**/*.{js,ts}`, y `src/*.js` trae archivos de subcarpetas. Ninguno respeta `.gitignore`, así que `dist/` ocupa parte de los 10 resultados.
-  - **Dónde:** `src/tools/searchTools.js`.
-  - **Propuesta:** buscar texto literal (`-F`) y ofrecer un parámetro opcional para expresiones regulares. Excluir `.paser-mini` en lugar de `log`. Reemplazar `#globToRegex` por `path.matchesGlob`, incluido en Node 26. Compartir las reglas de `.gitignore` que ya usa `index`.
 
 - [ ] **D34 · Alta · M · Se pierden mensajes al pegar texto o al escribir durante una respuesta.**
   - **Problema:** cada línea pegada cuenta como un mensaje que interrumpe al anterior: al pegar tres, solo la última llegó al modelo. Además, escribir mientras el modelo responde no cancela el pedido: se espera la respuesta completa, se paga y no se muestra.
@@ -93,7 +92,7 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
   - **Propuesta:** cargar el SDK de MCP solo si hay servidores activos y usar `module.enableCompileCache()`. Simulado con módulos vacíos, y ya sin `ora` (D48), baja primero a 1,8 s y después a 1,6 s.
 
 - [ ] **D47 · Media · M · Completar o quitar la memoria.**
-  - **Problema:** `push` guarda recuerdos en `memento.log`, pero nada los lee: no hay herramienta para consultarlos, no llegan al prompt, el rango no se usa y `grep` omite esa carpeta (por lectura).
+  - **Problema:** `push` guarda recuerdos en `memento.log`, pero nada los lee: no hay herramienta para consultarlos, no llegan al prompt, el rango no se usa y `grep` solo mira esa carpeta si se le da la ruta.
   - **Dónde:** `src/tools/memoryTools.js` y `src/tools/mementoManager.js`.
   - **Propuesta:** agregar `recall(texto)` e incluir los de mayor rango al iniciar, o quitar `push`.
 
@@ -155,6 +154,7 @@ Son funciones nuevas, no fallas. Falta elegir cuáles valen la pena.
 
 Los trabajos completados y sus verificaciones se conservan en:
 
+- [D32, búsquedas con `grep` y `glob` — 2026-12-27](docs/work-history-2026-12-27.md).
 - [D27 a D31, D33, D36, D37, D54, D56 y D58, confianza por proyecto, credenciales, repositorios git, cabeceras web, modelos predeterminados, terminal, formato de las respuestas, `/execute`, codificación, interrupciones y respuestas cortadas — 2026-12-26](docs/work-history-2026-12-26.md).
 - [D25 y D26, respuestas vacías, llamadas rechazadas y límite de salida — 2026-12-25](docs/work-history-2026-12-25.md).
 - [Correcciones, diagnóstico D01–D24 y versión 4.0.0 — 2026-12-23](docs/work-history-2026-12-23.md).

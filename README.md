@@ -13,8 +13,8 @@ a minimal terminal interface with Markdown.
 
 ## Quick start
 
-Requires Node **26.x** and npm. Git and GNU grep are needed for Git
-and text-search tools; additional tool dependencies are listed in the
+Requires Node **26.x** and npm. Git is needed for the Git tools;
+additional tool dependencies are listed in the
 [operating reference](docs/operations.md#executables-and-credentials).
 
 ```bash
