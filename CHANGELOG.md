@@ -23,6 +23,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - `grep` answers with lines such as `src/main.js:20: text` instead of JSON, which took a quarter more and escaped the quotes.
 - `index` and `load` return up to 128 KiB instead of 512.
 - The system prompt is 17 % shorter, and says which arguments of each tool are optional. For MCP tools it also says what they accept, from the schema of the server.
+- Paser Mini starts 40 % faster. Node keeps its compiled modules in `~/.paser-mini/compile-cache/`, about 3 MB that can be deleted at any time.
 - A rejected tool call tells the model which one it was and how to write it. It used to say `repo: Required` without the name of the tool.
 - `post` uses the repository of the project if none is given, like the other GitHub tools. `list`, `diff`, `structure` and `node` can also be called without the argument that has an obvious value.
 - `/help`, `/tools`, `/sp`, `/clear`, `/think` and `/rpm` no longer interrupt the agent, like `/config`.
@@ -39,6 +40,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 ### Removed
 
 - GNU grep is no longer needed.
+- The `ora` package, for a progress icon that was never shown.
 - The saved copy of the system prompt, in `.paser-mini/cache/`, which took as long to read as building the prompt. After updating Paser Mini, the model could still receive the old one. That folder can be deleted. `/cache` still works, as another name for `/reload`.
 - The `snapshot` tool, because a heap snapshot contains every API key in memory.
 - Five tools that added nothing: `reloadTools`, which left `token`, `reset` and `nickname` failing until the next start; `reloadSchemas`, which changed nothing; `metrics`, about the memory of Paser Mini; `validate`, for a JSON text that the model had to write again; and `arrange`, whose answer `structure` also gives.

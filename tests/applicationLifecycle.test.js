@@ -111,6 +111,39 @@ test("importing domain modules and the entry point creates no session files or h
   });
 });
 
+test("a start only loads what every session uses, and keeps the compiled modules for the next one", async (t) => {
+  const options = await fixture(t);
+  const project = path.join(options.cwd, "project");
+  await fs.mkdir(project);
+  const preload = path.join(options.cwd, "preload.mjs");
+  const loaded = path.join(options.cwd, "loaded.txt");
+  await fs.writeFile(
+    preload,
+    `
+    import { registerHooks } from "node:module";
+    import { appendFileSync } from "node:fs";
+    registerHooks({
+      load(url, context, next) {
+        appendFileSync(${JSON.stringify(loaded)}, url + "\\n");
+        return next(url, context);
+      },
+    });
+  `,
+  );
+  const args = ["--import", preload, mainUrl.pathname];
+  const result = spawnSync(process.execPath, args, { ...options, cwd: project, input: "/exit\n" });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
+  const urls = await fs.readFile(loaded, "utf8");
+  assert.match(urls, /src\/app\.js/);
+  // The first two add 0.7 seconds to the start.
+  ["@modelcontextprotocol/sdk", "string-width", "src/tools/webTools"].forEach((name) => {
+    assert.ok(!urls.includes(name), `${name} was loaded`);
+  });
+  assert.equal((await fs.readdir(path.join(options.cwd, ".paser-mini", "compile-cache"))).length, 1);
+  assert.deepEqual(await fs.readdir(path.join(project, ".paser-mini")), ["log"]);
+});
+
 ["normal", "SIGINT", "SIGTERM", "exception", "rejection", "startup"].forEach((mode) => {
   test(`process ${mode} closes owned resources once and flushes the final log`, async (t) => {
     const options = await fixture(t);

@@ -152,3 +152,27 @@
 - **Una falla que no estaba anotada:** `update` con `undefined` como valor borraba el nodo sin avisar. La encontró la prueba que compara el prompt con el validador.
 - **Pruebas:** se rompieron a propósito 28 protecciones. Dos no se notaban: una sobraba y se quitó, y a la otra le faltaba una prueba.
 - **Sin cubrir:** no se midió con modelos reales si entienden mejor el catálogo nuevo, que es para lo que está D44.
+
+**D48 · Borrar el código sin uso.** Terminada, salvo una decisión.
+
+- **Lo que se quitó:** las seis funciones sin llamadas, `setTemperature`, el spinner con su dependencia `ora` (14 paquetes), `currentChannel`, `ServiceDegradedError` y el prefijo `ø`. También `cleanFormatter` de los adaptadores y `stopAllMonitoring`, que quedaron sin uso.
+- **Archivos:** `tests/errores/` y `tests/guardian*.js` eran demostraciones de julio para el depurador. Están en el historial de Git.
+- **Falta decidir:** `github_instruction` nunca llega al modelo. Conectarla cambia lo que publica el modo GitHub, así que la decisión sigue en el TODO.
+
+**D46 · Arrancar más rápido.** Terminada, con más alcance que la propuesta.
+
+- **Medido:** abrir y cerrar pasa de 2,51 a 1,52 s. Es la mediana de cinco vueltas que alternan las cinco versiones.
+
+  | Con cada cambio | Tarda |
+  | --- | --- |
+  | Antes | 2,51 s |
+  | Sin `ora` | 2,45 s |
+  | El SDK de MCP se carga al conectar un servidor | 1,86 s |
+  | `string-width` se carga al medir un texto con acentos o emojis | 1,75 s |
+  | Node guarda los módulos compilados | 1,52 s |
+
+- **`string-width`, que no estaba en la propuesta:** al cargarse arma expresiones con todos los emojis, y eso tardaba más que todo el código de Paser Mini.
+- **Módulos compilados:** están en `~/.paser-mini/compile-cache/`, 3 MB. Si no se le dice otra carpeta, Node usa una en `/tmp`, donde otro usuario del equipo podría prepararla. Para activarlos antes de cargar el resto, `main.js` es ahora solo la entrada, y la aplicación está en `app.js`.
+- **Un riesgo que aparecía con el cambio:** si la aplicación se cierra mientras se carga el SDK, el servidor podía arrancar después del cierre. Ahora no arranca.
+- **Pruebas:** una comprueba qué módulos se cargan al abrir, para que no vuelvan sin que nadie lo note. Se rompieron a propósito 6 protecciones, y las pruebas las detectaron todas.
+- **Sin cubrir:** un tercio de lo que queda es `axios`, que hace falta para el primer pedido. Cargar su versión en un solo archivo ahorraría 0,2 s más, pero cambia cómo las pruebas interceptan los pedidos.

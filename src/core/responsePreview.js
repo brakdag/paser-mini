@@ -1,5 +1,5 @@
-import stringWidth from "string-width";
 import terminalText from "../utils/terminalText.js";
+import stringWidth from "../utils/stringWidth.js";
 
 const DEFAULT_COLUMNS = 80;
 const DEFAULT_ROWS = 24;

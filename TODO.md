@@ -47,20 +47,12 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
 
 ### Mantenimiento
 
-- [ ] **D46 · Media · S · Arrancar más rápido.**
-  - **Problema:** abrir y cerrar `paser-mini` tarda 2,4 s en esta máquina, casi todo en cargar módulos.
-  - **Propuesta:** cargar el SDK de MCP solo si hay servidores activos y usar `module.enableCompileCache()`. Simulado con módulos vacíos, y ya sin `ora` (D48), baja primero a 1,8 s y después a 1,6 s.
-
 - [ ] **D47 · Media · M · Completar o quitar la memoria.**
   - **Problema:** `push` guarda recuerdos en `memento.log`, pero nada los lee: no hay herramienta para consultarlos, no llegan al prompt, el rango no se usa y `grep` solo mira esa carpeta si se le da la ruta.
   - **Dónde:** `src/tools/memoryTools.js` y `src/tools/mementoManager.js`.
   - **Propuesta:** agregar `recall(texto)` e incluir los de mayor rango al iniciar, o quitar `push`.
 
-- [ ] **D48 · Baja · S · Borrar el código sin uso.**
-  - **Sin llamadas:** `_enforcePayloadLimit`, `formatChatMessage`, `handleInsertSceneFountain`, `updateModelNickname`, y `addSpacing` y `updateQueueCount` de `GitHubUI`. `setTemperature` solo se usa en pruebas.
-  - **Sin efecto:** el spinner, porque `noSpinner` siempre es `true`, y con él la dependencia `ora`; `currentChannel`, que se escribe y no se lee; `ServiceDegradedError` y el prefijo `ø`, que nadie produce.
-  - **Archivos:** `tests/guardian*.js` y `tests/errores/`, que ninguna prueba usa y tres configuraciones excluyen.
-  - **A decidir:** `github_instruction`, en `systemInstruction.json`, nunca llega al modelo. Conectarla al modo GitHub o borrarla.
+- [ ] **D48 · Baja · S · Decidir qué hacer con `github_instruction`.** Está en `systemInstruction.json` y nunca llega al modelo: pide un plan de trabajo antes de los cambios y avances en los comentarios. Conectarla al modo GitHub o borrarla.
 
 - [ ] **D49 · Media · L · Describir los contratos principales.**
   - **Problema:** 337 parámetros y propiedades están documentados como `object`, así que el control de tipos casi no protege a `ui`, `assistant` ni a la sesión. Con `--strict` hay 1.111 errores en `src/`, y 685 son propiedades desconocidas.
