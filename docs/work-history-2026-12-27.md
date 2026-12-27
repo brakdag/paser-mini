@@ -77,3 +77,14 @@
 - **Sandbox de `run`:** se reconocía por el número de su espacio de nombres. El kernel reutiliza esos números, así que podía ser el sandbox de otra prueba en paralelo: en seis arranques, uno se repitió. Ahora cuenta también su carpeta, y la prueba verifica que la búsqueda lo encuentra mientras vive. Era la prueba inestable anotada en D52.
 - **Límites de 10 segundos:** cerrar la aplicación con un servidor MCP que no responde ya lleva 7. Pasaron a 20, porque solo están para cortar un proceso colgado; el plazo del cierre se controla aparte.
 - **Resultado:** la corrida siguiente pasó completa, con más carga que las que habían fallado.
+
+**D55 · Conservar los resultados si el proveedor falla después de una herramienta.** Terminada, con más alcance que la propuesta.
+
+- **Reproducido en la aplicación real:** el agente escribe un archivo y el pedido con el resultado falla. Al decir «seguí», el modelo solo veía su propia llamada. Ahora recibe qué corrió y qué devolvió.
+- **Cuándo se conserva solo el estado:** si los resultados pueden ser la causa, por su tamaño o su contenido, guardarlos haría fallar todos los pedidos siguientes. Con HTTP 400, 403, 413 y 422, o tras varias respuestas vacías, queda `[write] ✓ OK` sin lo que devolvió, y el pedido de no repetir lo que cambió algo.
+- **Bloqueo de seguridad, que no estaba en la propuesta:** al modelo se le pedía «Please rephrase», sin contarle qué herramientas habían corrido. Ahora recibe el estado de cada una.
+- **Límites de un turno:** se perdían los resultados del lote que quedaba a medias. Hoy solo los usa quien integra el código, pero D39 los activaría en `--pipeline` y `--github-mode`.
+- **Error inesperado a mitad de un lote:** no se agrega nada, porque no se sabe qué llamadas corrieron, y decir que no corrieron sería peor.
+- **`/rewrite`:** también reemplaza un turno que falló después de usar herramientas. Antes respondía que no había nada para reemplazar.
+- **Pruebas:** se rompieron a propósito 11 protecciones, y las pruebas las detectaron todas.
+- **Sin cubrir:** si falla el reemplazo de `/rewrite`, se restaura la conversación anterior, como está documentado, y se pierde lo que hicieron sus herramientas.

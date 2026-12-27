@@ -9,7 +9,7 @@ import ToolExecutor from "../src/core/toolExecutor.js";
 import TurnProcessor from "../src/core/turnProcessor.js";
 import RepetitionDetector from "../src/core/repetitionDetector.js";
 import TerminalUI from "../src/core/terminalUI.js";
-import { interruptedBatchNote, normalizeToolResult, toolResultsContent } from "../src/core/toolResult.js";
+import { normalizeToolResult, toolResultsContent, unsentBatchNote } from "../src/core/toolResult.js";
 import { normalizeContent } from "../src/infrastructure/historyNormalizer.js";
 
 const image = { type: "image", mimeType: "image/png", data: "YWJj" };
@@ -175,15 +175,20 @@ test("two MCP tools retain block order and remote errors through the real turn a
  */
 const executed = (name, value, success = true) => ({ name, outcome: normalizeToolResult(value, success), success });
 
-test("the note of an interrupted batch keeps each status and the text, and only names media", () => {
-  const note = interruptedBatchNote(
-    [executed("write", undefined), executed("img", [image, "caption"]), executed("read", "ENOENT", false), "ERR: bad"],
-    [{ data: { name: "list" } }, { data: null }],
-  );
+test("the note of a batch that was not sent keeps each status and the text, and only names media", () => {
+  const batch = {
+    results: [
+      executed("write", undefined),
+      executed("img", [image, "caption"]),
+      executed("read", "ENOENT", false),
+      "ERR: bad",
+    ],
+    pending: [{ data: { name: "list" } }, { data: null }],
+  };
   assert.equal(
-    note,
+    unsentBatchNote("The reason", batch),
     [
-      "[The user interrupted the turn]",
+      "[The reason]",
       "[write] ✓ OK",
       "[img] ✓ OK",
       "[image omitted]",
@@ -194,20 +199,32 @@ test("the note of an interrupted batch keeps each status and the text, and only 
       "Not executed: list, invalid call.",
     ].join("\n\n"),
   );
+  // If the content may be the problem, not even an error message stays.
+  assert.equal(
+    unsentBatchNote("The reason", batch, true),
+    [
+      "[The reason]",
+      "[write] ✓ OK",
+      "[img] ✓ OK",
+      "[read] ✗ ERROR",
+      "ERR: bad",
+      "Not executed: list, invalid call.",
+    ].join("\n\n"),
+  );
 });
 
-test("the note of an interrupted batch stays small and still shows every tool", () => {
-  const huge = interruptedBatchNote([executed("url", `start${"x".repeat(5_000_000)}end`)], []);
+test("the note of a batch that was not sent stays small and still shows every tool", () => {
+  const huge = unsentBatchNote("Reason", {
+    results: [executed("url", `start${"x".repeat(5_000_000)}end`)],
+    pending: [],
+  });
   assert.ok(huge.length < 21_000, String(huge.length));
-  assert.match(
-    huge,
-    /^\[The user interrupted the turn\]\n\n\[url\] ✓ OK\n\nstartx+\n\[\.\.\. \d+ characters omitted \.\.\.\]\nx+end$/,
-  );
+  assert.match(huge, /^\[Reason\]\n\n\[url\] ✓ OK\n\nstartx+\n\[\.\.\. \d+ characters omitted \.\.\.\]\nx+end$/);
   const names = Array.from({ length: 40 }, (_, index) => `tool${index}`);
-  const many = interruptedBatchNote(
-    names.map((name) => executed(name, "y".repeat(100_000))),
-    [],
-  );
+  const many = unsentBatchNote("Reason", {
+    results: names.map((name) => executed(name, "y".repeat(100_000))),
+    pending: [],
+  });
   assert.ok(many.length < 25_000, String(many.length));
   names.forEach((name) => assert.ok(many.includes(`[${name}] ✓ OK`), name));
 });

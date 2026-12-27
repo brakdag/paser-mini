@@ -1,4 +1,4 @@
-import { interruptedBatchNote, toolResultsContent } from "./toolResult.js";
+import { toolResultsContent, unsentBatchNote } from "./toolResult.js";
 import logger from "../shared/logger.js";
 import { ModelSafetyError, ModelEmptyResponseError, UserInterruptException } from "../shared/exceptions.js";
 import ApiCommunicator from "./apiCommunicator.js";
@@ -10,6 +10,38 @@ import TurnLimitError from "../shared/exceptions/turnLimitError.js";
 
 const MAX_EMPTY_RESENDS = 2;
 
+/** Explanations for the model of why it did not receive the results of its tools. */
+const INTERRUPTED = "The user interrupted the turn";
+const LIMITED = "The turn reached a limit before you received these results";
+const FAILED = "The request with these results failed, so you have not seen them";
+const REJECTED =
+  "Model Error: the provider did not accept what these tools returned, perhaps for its length or its content. " +
+  "Only their status follows. Do not repeat the ones that changed something";
+
+/** HTTP statuses that can be about the content of a request, instead of the state of the provider. */
+const CONTENT_STATUSES = [400, 403, 413, 422];
+
+/**
+ * @param {Error} error - What stopped the turn.
+ * @param {boolean} rejected - Whether the content may be the problem.
+ * @returns {string} Explanation for the model.
+ */
+function reasonFor(error, rejected) {
+  if (error instanceof UserInterruptException) return INTERRUPTED;
+  if (error instanceof TurnLimitError) return LIMITED;
+  return rejected ? REJECTED : FAILED;
+}
+
+/**
+ * Tells whether the content of a request may have caused its failure. Then it cannot stay in the history,
+ * because every later request would fail too.
+ * @param {Error & {response?: {status?: number}}} error - Failure of the request.
+ * @returns {boolean} Whether to leave the content out.
+ */
+function mayBlameContent(error) {
+  return error instanceof ModelEmptyResponseError || CONTENT_STATUSES.includes(error.response?.status);
+}
+
 /**
  * Orchestrates the processing of a single turn, including input handling,
  * tool execution loops, and repetition detection.
@@ -18,7 +50,7 @@ class TurnProcessor {
   /** @type {string|null} Message of the user, until the model answers it. */
   #unanswered = null;
 
-  /** @type {{results: Array, pending: Array}|null} Last batch of calls, until the model receives its results. */
+  /** @type {{results: Array, pending: Array, rejected?: boolean}|null} Last batch of calls, until the model receives its results. */
   #unread = null;
 
   /**
@@ -82,7 +114,7 @@ class TurnProcessor {
       this.assistant.beginContextTurn?.();
       await this.#processTurn(userInput);
     } catch (error) {
-      if (error instanceof UserInterruptException) this.#keepInterrupted();
+      this.#keepUnsent(error);
       if (error instanceof TurnLimitError) this.ui.displayError(error.message);
       throw error;
     } finally {
@@ -92,18 +124,21 @@ class TurnProcessor {
   }
 
   /**
-   * Leaves in the history what the cancelled request carried: the message of the user, which the next one may
-   * continue or correct, or what the last batch did, so that the model does not repeat or assume it.
+   * Leaves in the history what the last request carried: the message of the user, if it was interrupted and the
+   * next one may continue or correct it, or what the last batch did, so that the model does not repeat or
+   * assume it. After a failure, the user sends the message again.
    * The reset tool also stops the turn, but it clears the history: then no call is waiting for an answer.
+   * @param {Error} error - What stopped the turn.
    */
-  #keepInterrupted() {
+  #keepUnsent(error) {
     if (this.#unanswered) {
-      this.assistant.injectMessage("user", this.#unanswered);
+      if (error instanceof UserInterruptException) this.assistant.injectMessage("user", this.#unanswered);
       return;
     }
     const last = this.assistant.getHistory?.()?.at(-1);
     if (!this.#unread || !["assistant", "model"].includes(last?.role)) return;
-    this.assistant.injectMessage("user", interruptedBatchNote(this.#unread.results, this.#unread.pending));
+    const rejected = this.#unread.rejected || mayBlameContent(error);
+    this.assistant.injectMessage("user", unsentBatchNote(reasonFor(error, rejected), this.#unread, rejected));
   }
 
   /** Cancels the pending request or the running tool, and prevents the next action. */
@@ -133,6 +168,8 @@ class TurnProcessor {
         currentResponse = ThoughtExtractor.extract(currentResponse, this.ui);
         const toolCalls = this.parser.extractToolCalls(currentResponse);
         if (toolCalls.length === 0) break;
+        // If the batch fails halfway, nobody knows which calls ran, and saying that none did would be worse.
+        this.#unread = null;
         const batch = await ToolExecutor.execute(
           toolCalls,
           this.engine,
@@ -237,8 +274,8 @@ class TurnProcessor {
       if (e instanceof ModelSafetyError) {
         this.ui.displayError(`Model Error during tool execution: ${e.message}`);
         // The results may have caused the block: keeping them would block every later message.
-        this.#unread = null;
-        return this.#send("Model Error during tool execution. Please rephrase.", { role: "user" });
+        this.#unread = { ...this.#unread, rejected: true };
+        return this.#send(unsentBatchNote(REJECTED, this.#unread, true), { role: "user" });
       }
       throw e;
     }

@@ -5,6 +5,7 @@ import SystemCommands from "../src/core/commandHandlers/system.js";
 import SmartToolParser from "../src/core/smartParser.js";
 import RepetitionDetector from "../src/core/repetitionDetector.js";
 import GeminiAdapter from "../src/infrastructure/gemini/adapter.js";
+import { normalizeToolResult } from "../src/core/toolResult.js";
 import { ModelSafetyError, ModelEmptyResponseError, UserInterruptException } from "../src/shared/exceptions.js";
 
 const TOOL_CALL = 'Əread("fixture.txt")';
@@ -48,7 +49,7 @@ function harness(t, post) {
     toolTracker: { reset() {} },
     async executeToolCall(name, args) {
       calls.push({ name, args });
-      return { response: "Tool result", result: null };
+      return { response: "Tool result", result: null, outcome: normalizeToolResult("Tool result") };
     },
   };
   const processor = new TurnProcessor(adapter, {}, new SmartToolParser(), engine, ui, new RepetitionDetector());
@@ -112,7 +113,10 @@ const invalidResponses = [
         expectedPrefix.map(({ role, parts }) => ({ role, parts })),
       );
       assert.equal(history.length, expectedPrefix.length + 2);
-      if (ErrorType === ModelSafetyError) {
+      if (ErrorType === ModelSafetyError && afterTools) {
+        // What the tools returned may have caused the block, but the model has to know that they ran.
+        assert.match(history.at(-2).parts[0].text, /^\[Model Error: [^\]]+\]\n\n\[read\] ✓ OK$/);
+      } else if (ErrorType === ModelSafetyError) {
         assert.match(history.at(-2).parts[0].text, /Model Error.*[Pp]lease rephrase/);
       } else {
         // An empty response says nothing about the message, so the same one is sent again.
@@ -139,9 +143,14 @@ const invalidResponses = [
       return afterTools && step === 1 ? reply(TOOL_CALL) : reply(" ");
     });
 
+    const { length } = h.adapter.getHistory();
+
     await assert.rejects(h.processor.process("Current question"), ModelEmptyResponseError);
 
     assert.equal(h.transport.mock.callCount(), afterTools ? 4 : 3);
+    const added = h.adapter.getHistory().slice(length);
+    assert.equal(added.length, afterTools ? 3 : 0);
+    if (afterTools) assert.match(added[2].parts[0].text, /Only their status follows[^\]]*\]\n\n\[read\] ✓ OK$/);
     assert.equal(h.errors.length, 2);
     assert.deepEqual(h.messages, []);
   });
@@ -165,8 +174,14 @@ const invalidResponses = [
 
     const history = h.adapter.getHistory();
     assert.deepEqual(history.slice(0, before.length), before);
-    assert.equal(history.length, before.length + (afterTools ? 2 : 0));
-    if (afterTools) assert.equal(history.at(-1).parts[0].text, TOOL_CALL);
+    // The user sends the message again, but only the history can say that the tools already ran.
+    assert.equal(history.length, before.length + (afterTools ? 3 : 0));
+    if (afterTools) {
+      assert.equal(
+        history.at(-1).parts[0].text,
+        "[The request with these results failed, so you have not seen them]\n\n[read] ✓ OK\n\nTool result",
+      );
+    }
     assert.equal(h.transport.mock.callCount(), afterTools ? 3 : 2);
     assert.equal(h.errors.filter((message) => message.startsWith("Model Error")).length, 0);
     assert.deepEqual(h.messages, []);
@@ -192,7 +207,7 @@ const invalidResponses = [
     assert.equal(history.length, before.length + (afterTools ? 3 : 1));
     assert.equal(
       history.at(-1).parts[0].text,
-      afterTools ? "[The user interrupted the turn]\n\nTool result" : "Current question",
+      afterTools ? "[The user interrupted the turn]\n\n[read] ✓ OK\n\nTool result" : "Current question",
     );
     assert.equal(h.transport.mock.callCount(), afterTools ? 2 : 1);
     assert.deepEqual(h.errors, []);
@@ -215,7 +230,8 @@ const invalidResponses = [
       await assert.rejects(h.processor.process("Current question"), ModelSafetyError);
 
       assert.deepEqual(h.adapter.getHistory().slice(0, before.length), before);
-      assert.equal(h.adapter.getHistory().length, before.length + (afterTools ? 2 : 0));
+      assert.equal(h.adapter.getHistory().length, before.length + (afterTools ? 3 : 0));
+      if (afterTools) assert.match(h.adapter.getHistory().at(-1).parts[0].text, /\]\n\n\[read\] ✓ OK$/);
       assert.equal(h.transport.mock.callCount(), afterTools ? 3 : 2);
       assert.equal(h.errors.length, 1);
       assert.deepEqual(h.messages, []);
@@ -271,7 +287,42 @@ test("results behind a safety block are not kept when its recovery is interrupte
   ];
   const h = harness(t, async () => steps.shift()());
   await assert.rejects(h.processor.process("Current question"), UserInterruptException);
-  assert.equal(h.adapter.getHistory().at(-1).parts[0].text, TOOL_CALL);
+  assert.equal(h.adapter.getHistory().at(-1).parts[0].text, "[The user interrupted the turn]\n\n[read] ✓ OK");
+});
+
+[400, 403, 413, 422, 401, 402, 404, 429, 500].forEach((status) => {
+  const isRejected = [400, 403, 413, 422].includes(status);
+  test(`HTTP ${status} after tools keeps ${isRejected ? "only their status" : "their results"}`, async (t) => {
+    const answers = [
+      async () => reply('Əwrite("a.txt", "1") Əread("secret.txt")'),
+      async () => {
+        throw Object.assign(new Error("Request failed"), { response: { status, data: {} } });
+      },
+      async () => reply("Going on"),
+    ];
+    const h = harness(t, async () => answers.shift()());
+    h.adapter.retryHandler.maxRetries = 1;
+    t.mock.method(h.processor.engine, "executeToolCall", async (name) => ({
+      response: "",
+      result: null,
+      outcome: normalizeToolResult(name === "write" ? "Written" : "ENOENT: secret.txt", name === "write"),
+    }));
+    await assert.rejects(h.processor.process("Question"), { name: "APIError" });
+    await h.processor.process("Go on");
+    const sent = h.transport.mock.calls
+      .at(-1)
+      .arguments[1].contents.slice(-2)
+      .map(({ parts }) => parts[0].text);
+    assert.equal(sent[1], "Go on");
+    const [reason, ...rest] = sent[0].split("\n\n");
+    assert.match(reason, isRejected ? /did not accept .* Do not repeat/ : /have not seen them/);
+    assert.deepEqual(
+      rest,
+      isRejected
+        ? ["[write] ✓ OK", "[read] ✗ ERROR"]
+        : ["[write] ✓ OK", "Written", "[read] ✗ ERROR", "ENOENT: secret.txt"],
+    );
+  });
 });
 
 test("a message behind a safety block is not kept when its recovery is interrupted", async (t) => {
@@ -298,6 +349,26 @@ test("a message interrupted before its request is sent stays for the next one", 
     h.transport.mock.calls[0].arguments[1].contents.slice(-2).map(({ parts }) => parts[0].text),
     ["First question", "Second question"],
   );
+});
+
+test("a turn stopped by a limit also tells the model what it had done", async (t) => {
+  const h = harness(t, async () => reply('Əread("a.txt") Əread("b.txt")'));
+  h.processor.limits = { maxActions: 1 };
+  await assert.rejects(h.processor.process("Question"), { name: "TurnLimitError" });
+  assert.match(
+    h.adapter.getHistory().at(-1).parts[0].text,
+    /^\[The turn reached a limit[^\]]*\]\n\n\[read\] ✓ OK\n\nTool result\n\nNot executed: read\.$/,
+  );
+});
+
+test("an unexpected failure in a batch does not claim that its calls did not run", async (t) => {
+  const h = harness(t, async () => reply('Əwrite("a.txt", "1") Əread("b.txt")'));
+  t.mock.method(h.processor.engine, "executeToolCall", async (name) => {
+    if (name === "read") throw new Error("Defect");
+    return { response: "", result: null, outcome: normalizeToolResult("") };
+  });
+  await assert.rejects(h.processor.process("Question"), /Defect/);
+  assert.equal(h.adapter.getHistory().at(-1).role, "model");
 });
 
 test("the reset tool leaves an empty history, although it also stops the turn", async (t) => {

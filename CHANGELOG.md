@@ -61,6 +61,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - `Ctrl+Z` followed by `fg` no longer ends the session.
 - What you were typing when a response arrives is shown again next to the prompt.
 - Interrupting a turn no longer loses the results of the tools that already ran: the model receives them with the next message, along with the calls that did not run.
+- If a request fails after the agent used tools, the model still learns what they did, so it does not repeat a change or a published comment. The same happens after a safety block. `/rewrite` can replace that turn.
 - `replace`, `sed` and `update` refuse files that are not UTF-8 instead of damaging their accented letters. `read` shows them with a warning.
 - Consecutive messages of one role, such as the output of `!` and the question about it, are joined in the request, because some models reject them.
 - `restore` keeps the file when Git cannot read the contents to restore. Git deletes it before finding out.

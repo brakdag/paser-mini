@@ -8,7 +8,7 @@ import ExecutionEngine from "../src/core/executionEngine.js";
 import limitResult, { MAX_RESULT_CHARS } from "../src/core/resultLimit.js";
 import { SavedResults } from "../src/core/savedResults.js";
 import SmartToolParser from "../src/core/smartParser.js";
-import { interruptedBatchNote, normalizeToolResult } from "../src/core/toolResult.js";
+import { normalizeToolResult, unsentBatchNote } from "../src/core/toolResult.js";
 import TOOL_DEFINITIONS from "../src/infrastructure/toolDefinitions.js";
 import { startChat } from "./terminalHarness.js";
 
@@ -119,9 +119,9 @@ test("a result that cannot be saved is cut all the same", () => {
   assert.match(text, /^\[Too long: 90,000 characters\. .* The rest could not be saved\.\]\nx+\n\[\.\.\. 60000/);
 });
 
-test("the note of an interrupted batch still says where the complete text is", () => {
+test("the note of a batch that was not sent still says where the complete text is", () => {
   const outcome = limitResult(normalizeToolResult("x".repeat(90_000)), memory());
-  const note = interruptedBatchNote([{ name: "url", outcome }], []);
+  const note = unsentBatchNote("Reason", { results: [{ name: "url", outcome }], pending: [] });
   assert.ok(note.length < 21_000);
   assert.match(note, /saved-1\.txt/);
 });
