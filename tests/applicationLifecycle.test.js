@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn as spawnProcess, spawnSync } from "node:child_process";
 import { once } from "node:events";
+import { setTimeout as delay } from "node:timers/promises";
 import ApplicationLifecycle, { runProcess } from "../src/core/applicationLifecycle.js";
 import { TerminalInput } from "../src/core/terminalInput.js";
 
@@ -26,6 +27,23 @@ async function fixture(t) {
   // The default provider needs a credential to start a turn; requests are intercepted below.
   const env = { PATH: process.env.PATH, HOME: cwd, PASER_MINI_LOG_LEVEL: "off", GEMINI_API_KEY: "test-credential" };
   return { cwd, env, encoding: "utf8", timeout: HUNG_MS };
+}
+
+/**
+ * Checks that a process ended. The system still lists it for a moment after killing it.
+ * @param {number} pid - Process.
+ */
+async function waitForEnd(pid) {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    try {
+      process.kill(pid, 0);
+    } catch (error) {
+      assert.equal(error.code, "ESRCH");
+      return;
+    }
+    await delay(20);
+  }
+  assert.fail(`Process ${pid} is still running`);
 }
 
 test("close is idempotent, runs all cleanups after failure and flushes last", async () => {
@@ -272,8 +290,7 @@ test("real CLI closes a local MCP server and flushes the session on EOF", async 
   const result = spawnSync(process.execPath, [mainUrl.pathname, "--trust-project"], { ...options, input: "" });
   assert.ifError(result.error);
   assert.equal(result.status, 0, result.stderr);
-  const pid = Number(await fs.readFile(path.join(options.cwd, "server.pid"), "utf8"));
-  assert.throws(() => process.kill(pid, 0), { code: "ESRCH" });
+  await waitForEnd(Number(await fs.readFile(path.join(options.cwd, "server.pid"), "utf8")));
   assert.match(await fs.readFile(path.join(options.cwd, ".paser-mini/log/session.log"), "utf8"), /Session Started/);
 });
 
@@ -440,8 +457,7 @@ cliStops.forEach((mode) => {
     assert.equal(exiting, true);
     assert.doesNotMatch(stderr, /shutdown error|deadline exceeded/);
     if (command === ":q") {
-      const pid = Number(await fs.readFile(path.join(options.cwd, "server.pid"), "utf8"));
-      assert.throws(() => process.kill(pid, 0), { code: "ESRCH" });
+      await waitForEnd(Number(await fs.readFile(path.join(options.cwd, "server.pid"), "utf8")));
       const log = await fs.readFile(path.join(options.cwd, ".paser-mini/log/session.log"), "utf8");
       assert.match(log, /Session Started/);
     }
