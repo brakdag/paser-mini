@@ -82,6 +82,10 @@ completion the view is erased and the whole response is rendered once through th
 normal renderer. Previews are displayed only when stderr is a TTY. Logs and history retain
 one complete reply. Failed attempts clear the preview before retrying.
 
+Only the replies of the model are formatted as Markdown. Code, in blocks or inside a line, is shown
+exactly as it was written, because it is there to be copied. The output of `!` and `/tool`, and what
+the user types, are not formatted at all. Without colours, code inside a line keeps its backticks.
+
 Set `"streaming_enabled": false` in configuration if the server needs full JSON
 responses. Adapters with a different transport continue to use complete replies.
 Streaming providers are those extending `OpenAICompatibleAdapter`, except Z.AI: COMPATIBLE, Cerebras,

@@ -160,9 +160,10 @@ class TerminalUI {
     const plainText = terminalText(text).trim();
     const ts = timestamp || IRCFormatter.getTimestamp();
 
-    // 1. Colored format for the terminal (with timestamp)
-    const line = IRCFormatter.formatTerminalMessage(sender, plainText, this.model.nickname, ts);
-    process.stdout.write(`${renderer.formatMarkdown(line)}\n`);
+    // 1. Colored format for the terminal (with timestamp). Only the model writes Markdown.
+    const body = nickname === this.model.nickname ? renderer.formatMarkdown(plainText) : plainText;
+    const line = IRCFormatter.formatTerminalMessage(sender, body, this.model.nickname, ts);
+    process.stdout.write(`${line}\n`);
 
     // 2. Plain format for the log (with timestamp)
     const logText = this.activePlugin.formatMessage(sender, plainText, ts);
@@ -170,12 +171,12 @@ class TerminalUI {
   }
 
   /**
-   * Displays a plain message in the terminal, such as the output of a command with its colours.
+   * Displays a message exactly as it is, such as the output of a command with its colours.
    * @param {string} text The message to display.
    */
   displayMessage(text) {
     this.preview.clear();
-    process.stdout.write(`${renderer.formatMarkdown(terminalText(text, { keepStyles: true }))}\n`);
+    process.stdout.write(`${terminalText(text, { keepStyles: true })}\n`);
   }
 
   /**

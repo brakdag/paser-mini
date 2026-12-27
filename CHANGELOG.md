@@ -34,6 +34,8 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - Gemini: long responses are no longer cut. Thinking counts against the output limit, and the fixed 4096 tokens left almost no room for the answer. A cut response is now reported.
 - NVIDIA Nemotron 3.5 Super has room to think and answer: its output limit goes from 4096 to 32768 tokens.
 - Groq, Cerebras, HuggingFace, ZenMux, Cloudflare and custom endpoints no longer discard a streamed response that was cut at the output limit, or whose stream closes without `[DONE]`.
+- The terminal shows code and commands exactly as they were written. It used to remove asterisks and backticks, erase words such as `[file]` and draw a table from any lines that start with `|`. Only the replies of the model are formatted now, not the output of `!` and `/tool` or what you type.
+- Tables line up with emojis and wide characters, accept `\|` inside a cell and fit in the terminal.
 - The default models of Cerebras, Cloudflare, HuggingFace and OpenRouter had been retired. They are now `gpt-oss-120b`, `@cf/google/gemma-4-26b-a4b-it`, `google/gemma-4-31B-it` and `google/gemma-4-31b-it:free`. A model saved in the configuration does not change; use `/models` to choose another.
 - The models offered when a catalog is unavailable are current again. In OpenRouter all of them are free, like the rest of its list.
 - Interrupting a turn no longer loses the results of the tools that already ran: the model receives them with the next message, along with the calls that did not run.

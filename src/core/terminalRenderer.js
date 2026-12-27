@@ -1,375 +1,170 @@
 import chalk from "chalk";
+import stringWidth from "string-width";
+import { formatLine, readTable, splitCodeBlocks } from "./markdown.js";
+
+const MAX_TABLE_WIDTH = 115;
+const MIN_COLUMN_WIDTH = 5;
+
+/** Style sequences that the interface adds, and the one that ends each of them: bold, italic and code. */
+// eslint-disable-next-line no-control-regex -- Escape sequences are what must not be split.
+const STYLE = /(\u{1b}\[\d+m)/u;
+const ENDS = { "\u{1b}[1m": "\u{1b}[22m", "\u{1b}[3m": "\u{1b}[23m", "\u{1b}[36m": "\u{1b}[39m" };
+
+const graphemes = new Intl.Segmenter();
+
+/**
+ * Pads a text with spaces on its right.
+ * @param {string} text - Text, with or without styles.
+ * @param {number} width - Columns to fill.
+ * @returns {string} Padded text.
+ */
+function pad(text, width) {
+  return text + " ".repeat(Math.max(0, width - stringWidth(text)));
+}
+
+/**
+ * Splits a word that is wider than its column, without breaking a character or a style sequence.
+ * @param {string} word - Text without spaces.
+ * @param {number} width - Columns available.
+ * @returns {string[]} Pieces that fit.
+ */
+function splitWord(word, width) {
+  const units = word
+    .split(STYLE)
+    .flatMap((part, index) => (index % 2 ? [part] : Array.from(graphemes.segment(part), ({ segment }) => segment)));
+  return units.reduce(
+    (pieces, unit) => {
+      if (stringWidth(pieces.at(-1) + unit) > width) pieces.push(unit);
+      else pieces.push(pieces.pop() + unit);
+      return pieces;
+    },
+    [""],
+  );
+}
+
+/**
+ * Closes the styles that are open at the end of each row and opens them in the next one, so that the
+ * colour of a cell does not reach the borders.
+ * @param {string[]} rows - Rows of a cell.
+ * @returns {string[]} Rows with complete styles.
+ */
+function closeStyles(rows) {
+  let open = [];
+  return rows.map((row) => {
+    const start = open.join("");
+    row
+      .split(STYLE)
+      .filter((_, index) => index % 2)
+      .forEach((code) => {
+        open = code in ENDS ? [...open, code] : open.filter((style) => ENDS[style] !== code);
+      });
+    return start + row + open.map((style) => ENDS[style]).join("");
+  });
+}
+
+/**
+ * Breaks the text of a cell into rows.
+ * @param {string} text - Text, with or without styles.
+ * @param {number} width - Columns available.
+ * @returns {string[]} Rows that fit.
+ */
+function wrap(text, width) {
+  const rows = [];
+  // The spaces are kept, because they may be part of the code.
+  text.split(" ").forEach((word) => {
+    const joined = rows.length ? `${rows.at(-1)} ${word}` : word;
+    if (stringWidth(joined) > width) rows.push(...splitWord(word, width));
+    else rows.splice(-1, 1, joined);
+  });
+  return closeStyles(rows);
+}
+
+/**
+ * Shares the width of a table. Narrow columns get what they need, and the wide ones share the rest.
+ * @param {string[][]} rows - Cells with their format.
+ * @param {number} available - Columns for text in the whole table.
+ * @returns {number[]} Width of each column.
+ */
+function columnWidths(rows, available) {
+  const needed = rows[0].map((_, column) => Math.max(...rows.map((row) => stringWidth(row[column]))));
+  const widths = [];
+  let rest = available;
+  needed
+    .map((width, column) => ({ width, column }))
+    .sort((left, right) => left.width - right.width)
+    .forEach(({ width, column }, index) => {
+      widths[column] = Math.max(MIN_COLUMN_WIDTH, Math.min(width, Math.floor(rest / (needed.length - index))));
+      rest -= widths[column];
+    });
+  return widths;
+}
 
 /**
  * Handles the rendering of text, tables, and panels to the terminal with specific formatting.
  */
 class TerminalRenderer {
   /**
-   * Symbol translation map: LaTeX notation and common tokens to Unicode/Nerd Font glyphs.
-   * @private
-   * @type {Record<string, string>}
+   * Draws a table with its header.
+   * @param {string[][]} cells - Markdown contents of each row, all with the same columns.
+   * @returns {string} The table, one line for each row of the terminal.
    */
-  _symbolMap = {
-    // Arrows
-    "$\\rightarrow$": "→",
-    "$\\leftarrow$": "←",
-    "$\\Rightarrow$": "⇒",
-    "$\\Leftarrow$": "⇐",
-    "$\\leftrightarrow$": "↔",
-    "$\\Leftrightarrow$": "⇔",
-    "$\\mapsto$": "↦",
-    "$\\uparrow$": "↑",
-    "$\\downarrow$": "↓",
-    "$\\Uparrow$": "⇑",
-    "$\\Downarrow$": "⇓",
-    "$\\updownarrow$": "↕",
-    "$\\Updownarrow$": "⇕",
-    // Set theory
-    "$\\in$": "∈",
-    "$\\notin$": "∉",
-    "$\\subset$": "⊂",
-    "$\\supset$": "⊃",
-    "$\\subseteq$": "⊆",
-    "$\\supseteq$": "⊇",
-    "$\\cup$": "∪",
-    "$\\cap$": "∩",
-    "$\\emptyset$": "∅",
-    "$\\varnothing$": "∅",
-    // Logic
-    "$\\forall$": "∀",
-    "$\\exists$": "∃",
-    "$\\nexists$": "∄",
-    "$\\neg$": "¬",
-    "$\\land$": "∧",
-    "$\\lor$": "∨",
-    "$\\oplus$": "⊕",
-    "$\\otimes$": "⊗",
-    // Relations
-    "$\\leq$": "≤",
-    "$\\geq$": "≥",
-    "$\\neq$": "≠",
-    "$\\approx$": "≈",
-    "$\\equiv$": "≡",
-    "$\\sim$": "∼",
-    "$\\cong$": "≅",
-    "$\\propto$": "∝",
-    // Calculus / Algebra
-    "$\\infty$": "∞",
-    "$\\partial$": "∂",
-    "$\\nabla$": "∇",
-    "$\\sum$": "Σ",
-    "$\\prod$": "Π",
-    "$\\int$": "∫",
-    "$\\oint$": "∮",
-    "$\\pm$": "±",
-    "$\\mp$": "∓",
-    "$\\times$": "×",
-    "$\\div$": "÷",
-    "$\\cdot$": "·",
-    // Ellipsis
-    "$\\cdots$": "⋯",
-    "$\\ldots$": "…",
-    "$\\vdots$": "⋮",
-    "$\\ddots$": "⋱",
-    // Greek lowercase
-    "$\\alpha$": "α",
-    "$\\beta$": "β",
-    "$\\gamma$": "γ",
-    "$\\delta$": "δ",
-    "$\\epsilon$": "ε",
-    "$\\varepsilon$": "ϵ",
-    "$\\zeta$": "ζ",
-    "$\\eta$": "η",
-    "$\\theta$": "θ",
-    "$\\vartheta$": "ϑ",
-    "$\\iota$": "ι",
-    "$\\kappa$": "κ",
-    "$\\lambda$": "λ",
-    "$\\mu$": "μ",
-    "$\\nu$": "ν",
-    "$\\xi$": "ξ",
-    "$\\pi$": "π",
-    "$\\varpi$": "ϖ",
-    "$\\rho$": "ρ",
-    "$\\varrho$": "ϱ",
-    "$\\sigma$": "σ",
-    "$\\varsigma$": "ς",
-    "$\\tau$": "τ",
-    "$\\upsilon$": "υ",
-    "$\\phi$": "φ",
-    "$\\varphi$": "ϕ",
-    "$\\chi$": "χ",
-    "$\\psi$": "ψ",
-    "$\\omega$": "ω",
-    // Greek uppercase
-    "$\\Gamma$": "Γ",
-    "$\\Delta$": "Δ",
-    "$\\Theta$": "Θ",
-    "$\\Lambda$": "Λ",
-    "$\\Xi$": "Ξ",
-    "$\\Pi$": "Π",
-    "$\\Sigma$": "Σ",
-    "$\\Upsilon$": "Υ",
-    "$\\Phi$": "Φ",
-    "$\\Psi$": "Ψ",
-    "$\\Omega$": "Ω",
-    // Special
-    "$\\hbar$": "ℏ",
-    "$\\ell$": "ℓ",
-    "$\\Re$": "ℜ",
-    "$\\Im$": "ℑ",
-    "$\\aleph$": "ℵ",
-    // Nerd Font glyphs
-    "[calendar]": "D",
-    "[clock]": "",
-    "[folder]": "",
-    "[file]": "",
-    "[code]": "",
-    "[terminal]": "",
-    "[check]": "",
-    "[cross]": "",
-    "[warning]": "",
-    "[info]": "",
-    "[gear]": "",
-    "[bolt]": "",
-    "[book]": "",
-    "[pen]": "",
-    "[bug]": "",
-    "[star]": "",
-    "[heart]": "",
-    "[fire]": "",
-    "[rocket]": "",
-  };
+  renderTable(cells) {
+    const rows = cells.map((row) => row.map(formatLine));
+    const borders = 3 * rows[0].length + 1;
+    const widths = columnWidths(rows, Math.min(MAX_TABLE_WIDTH, process.stdout.columns || MAX_TABLE_WIDTH) - borders);
+    /**
+     * @param {string} left - Left corner.
+     * @param {string} middle - Crossing with a column.
+     * @param {string} right - Right corner.
+     * @returns {string} Horizontal border.
+     */
+    const border = (left, middle, right) => left + widths.map((width) => "─".repeat(width + 2)).join(middle) + right;
 
-  /**
-   * Checks if a numeric code point falls within any of the provided ranges.
-   * @private
-   * @param {number} code - The Unicode code point.
-   * @param {number[][]} ranges - An array of [start, end] ranges.
-   * @returns {boolean} True if the code is within any range.
-   */
-  _isInRanges(code, ranges) {
-    return ranges.some(([start, end]) => code >= start && code <= end);
-  }
-
-  /**
-   * Calculates the visual display width of a string, accounting for
-   * wide characters (CJK, fullwidth) and zero-width characters
-   * (combining marks, variation selectors, ZWJ).
-   * @param {string} text - The text to measure.
-   * @returns {number} The visual width in terminal columns.
-   */
-  _visualWidth(text) {
-    const ZERO_WIDTH_RANGES = [
-      [0x0300, 0x036f], // Combining marks
-      [0x200d, 0x200d], // Zero Width Joiner
-      [0xfe00, 0xfe0f], // Variation selectors
-      [0x00ad, 0x00ad], // Soft hyphen
-    ];
-    const WIDE_CHAR_RANGES = [
-      [0x1100, 0x115f], // Hangul Jamo
-      [0x2e80, 0x303e], // CJK Radicals
-      [0x3041, 0x33ff], // Hiragana, Katakana, CJK Symbols
-      [0x3400, 0x4dbf], // CJK Unified Ideographs Extension A
-      [0x4e00, 0x9fff], // CJK Unified Ideographs
-      [0xa000, 0xa4cf], // Yi Syllables
-      [0xac00, 0xd7a3], // Hangul Syllables
-      [0xf900, 0xfaff], // CJK Compatibility Ideographs
-      [0xfe30, 0xfe4f], // CJK Compatibility Forms
-      [0xff00, 0xff60], // Fullwidth Forms
-      [0xffe0, 0xffe6], // Fullwidth Signs
-      [0x20000, 0x2fffd], // CJK Unified Ideographs Extension B-F
-      [0x30000, 0x3fffd], // CJK Unified Ideographs Extension G+
-    ];
-
-    // eslint-disable-next-line no-control-regex
-    const cleanText = text.replace(/\u001B\[[0-9;]*m/g, "");
-    const chars = Array.from(cleanText);
-    return chars.reduce((width, char) => {
-      const code = char.codePointAt(0);
-      if (this._isInRanges(code, ZERO_WIDTH_RANGES)) return width;
-      if (this._isInRanges(code, WIDE_CHAR_RANGES)) return width + 2;
-      return width + 1;
-    }, 0);
-  }
-
-  /**
-   * Translates LaTeX notation and bracket tokens to Unicode/Nerd Font glyphs.
-   * @private
-   * @param {string} text - The text to translate.
-   * @returns {string} The text with symbols replaced.
-   */
-  _translateSymbols(text) {
-    let result = text;
-    // Replace $\sqrt{...}$ → √...
-    result = result.replace(/\$\\sqrt\{([^}]+)\}\$/g, "√$1");
-    // Replace all mapped symbols
-    Object.entries(this._symbolMap).forEach(([latex, unicode]) => {
-      const escapedKey = latex.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      result = result.replace(new RegExp(escapedKey, "g"), unicode);
+    const body = rows.map((row) => {
+      const columns = row.map((cell, column) => wrap(cell, widths[column]));
+      const height = Math.max(...columns.map((lines) => lines.length));
+      return Array.from(
+        { length: height },
+        (_, line) => `│${columns.map((lines, column) => ` ${pad(lines[line] ?? "", widths[column])} `).join("│")}│`,
+      ).join("\n");
     });
-    return result;
+    const [header, ...rest] = body;
+    return [border("┌", "┬", "┐"), header, border("├", "┼", "┤"), ...rest, border("└", "┴", "┘")].join("\n");
   }
 
   /**
-   * Pads a string to a specified visual width with trailing spaces.
-   * Unlike String.prototype.padEnd, this accounts for wide characters.
-   * @param {string} text - The text to pad.
-   * @param {number} width - The target visual width.
-   * @returns {string} The padded string.
-   */
-  _padToWidth(text, width) {
-    const current = this._visualWidth(text);
-    if (current >= width) return text;
-    return text + " ".repeat(width - current);
-  }
-
-  /**
-   * Wraps a single string of text to fit within a specified visual width.
-   * @param {string} text - The text to wrap.
-   * @param {number} width - The maximum visual width in terminal columns.
-   * @returns {string[]} An array of wrapped lines.
-   */
-  _wrapCellText(text, width) {
-    if (this._visualWidth(text) <= width) return [text];
-    const words = text.split(/\s+/);
-    const lines = [];
-    let currentLine = "";
-    words.forEach((word) => {
-      if (this._visualWidth(word) > width) {
-        if (currentLine) lines.push(currentLine);
-        // Hard-break long words by visual width, char by char
-        let chunk = "";
-        const wordChars = Array.from(word);
-        for (let i = 0; i < wordChars.length; i += 1) {
-          const ch = wordChars[i];
-          if (this._visualWidth(chunk + ch) > width) {
-            lines.push(chunk);
-            chunk = ch;
-          } else {
-            chunk += ch;
-          }
-        }
-        if (chunk) lines.push(chunk);
-        currentLine = "";
-      } else if (this._visualWidth(currentLine + (currentLine ? " " : "") + word) <= width) {
-        currentLine += (currentLine ? " " : "") + word;
-      } else {
-        lines.push(currentLine);
-        currentLine = word;
-      }
-    });
-    if (currentLine) lines.push(currentLine);
-    return lines;
-  }
-
-  /**
-   * Renders a markdown-style table into a formatted terminal table.
-   * Uses Unicode box-drawing characters and enforces a maximum width of 120 chars.
-   * @param {string} tableText - The raw table text to render.
-   * @returns {string} The formatted table string.
-   */
-  renderTable(tableText) {
-    const lines = tableText.trim().split("\n");
-    if (lines.length < 2) return tableText;
-
-    const rows = lines
-      .filter((line) => line.includes("|"))
-      .map((line) =>
-        line
-          .split("|")
-          .filter((cell, index, array) => {
-            if (index === 0 && cell.trim() === "") return false;
-            if (index === array.length - 1 && cell.trim() === "") return false;
-            return true;
-          })
-          .map((cell) => cell.trim()),
-      );
-
-    const dataRows = rows.filter((row) => !row.every((cell) => /^[:\s-]*$/.test(cell)));
-
-    if (dataRows.length === 0) return tableText;
-
-    const numCols = dataRows[0].length;
-    const MAX_TOTAL_WIDTH = 115;
-    const MIN_COL_WIDTH = 5;
-    const padding = 1;
-    const borderOverhead = numCols + 1;
-    const availableWidth = MAX_TOTAL_WIDTH - borderOverhead - numCols * padding * 2;
-
-    // Calculate natural widths based on content
-    const naturalWidths = new Array(numCols).fill(MIN_COL_WIDTH);
-    dataRows.forEach((row) => {
-      row.forEach((cell, i) => {
-        naturalWidths[i] = Math.max(naturalWidths[i] || 0, this._visualWidth(cell));
-      });
-    });
-
-    // If natural widths fit within max, use them
-    const totalNatural = naturalWidths.reduce((a, b) => a + b, 0);
-    let colWidths;
-    if (totalNatural <= availableWidth) {
-      colWidths = naturalWidths;
-    } else {
-      // Distribute width proportionally, prioritizing columns with more content
-      const totalUnits = naturalWidths.reduce((a, b) => a + b, 0);
-      colWidths = naturalWidths.map((w) => Math.max(MIN_COL_WIDTH, Math.floor((w / totalUnits) * availableWidth)));
-      // Distribute any remaining space left by rounding
-      let remaining = availableWidth - colWidths.reduce((a, b) => a + b, 0);
-      let i = 0;
-      while (remaining > 0) {
-        colWidths[i % numCols] += 1;
-        remaining -= 1;
-        i += 1;
-      }
-    }
-
-    // Pre-wrap all cells
-    const wrappedRows = dataRows.map((row) => row.map((cell, i) => this._wrapCellText(cell, colWidths[i])));
-
-    // Determine row heights (max lines per row)
-    const rowHeights = wrappedRows.map((row) => Math.max(...row.map((cells) => cells.length)));
-
-    const topBorder = `┌${colWidths.map((w) => "─".repeat(w + padding * 2)).join("┬")}┐`;
-    const midBorder = `├${colWidths.map((w) => "─".repeat(w + padding * 2)).join("┼")}┤`;
-    const bottomBorder = `└${colWidths.map((w) => "─".repeat(w + padding * 2)).join("┴")}┘`;
-
-    let output = `${topBorder}\n`;
-
-    wrappedRows.forEach((row, rowIndex) => {
-      for (let lineIdx = 0; lineIdx < rowHeights[rowIndex]; lineIdx += 1) {
-        const cells = row.map((cellLines, colIdx) => {
-          const line = cellLines[lineIdx] || "";
-          return ` ${this._padToWidth(line, colWidths[colIdx])} `;
-        });
-        output += `│${cells.join("│")}│\n`;
-      }
-      if (rowIndex === 0) output += `${midBorder}\n`;
-    });
-
-    output += bottomBorder;
-    return `\n${output}\n`;
-  }
-
-  /**
-   * Formats markdown text, including tables and code blocks, for terminal display.
-   * Translates LaTeX notation and bracket tokens to Unicode/Nerd Font glyphs.
+   * Formats a Markdown reply: code blocks, code, bold, italics, tables and LaTeX symbols. What is inside
+   * the code is shown exactly as it was written, because it is there to be copied.
    * @param {string} text - The markdown text to format.
    * @returns {string} The formatted text with ANSI colors.
    */
   formatMarkdown(text) {
-    if (!text) return "";
-    let formatted = this._translateSymbols(text);
+    return splitCodeBlocks(text || "")
+      .map(({ code, lines }) => (code ? chalk.blueBright(lines.join("\n")) : this.#formatLines(lines)))
+      .join("\n");
+  }
 
-    // Apply block and inline formatting BEFORE tables so tables can correctly calculate visual widths
-    formatted = formatted.replace(/```([\s\S]*?)```/g, (_, code) => `\n${chalk.blueBright(code.trim())}\n`);
-    formatted = formatted.replace(/`([^`]+)`/g, (_, code) => chalk.cyan(` ${code} `));
-    formatted = formatted.replace(/\*\*(.*?)\*\*/g, (_, content) => chalk.bold(content));
-    formatted = formatted.replace(/\*(.*?)\*/g, (_, content) => chalk.italic(content));
-
-    const tableRegex = /((?:^\s*\|.*\n?)+)/gm;
-    formatted = formatted.replace(tableRegex, (match) => this.renderTable(match));
-    return formatted;
+  /**
+   * Formats the lines between two code blocks.
+   * @param {string[]} lines - Markdown lines.
+   * @returns {string} Text with terminal styles.
+   */
+  #formatLines(lines) {
+    const output = [];
+    let index = 0;
+    while (index < lines.length) {
+      const table = readTable(lines, index);
+      if (table) {
+        // The sender goes before the first line and would push its border.
+        if (!output.length) output.push("");
+        output.push(this.renderTable(table.rows));
+        index = table.end;
+      } else {
+        output.push(formatLine(lines[index]));
+        index += 1;
+      }
+    }
+    return output.join("\n");
   }
 
   /**
@@ -380,13 +175,11 @@ class TerminalRenderer {
    * @returns {string} The rendered panel string.
    */
   _renderBoxPanel(title, rows) {
-    const contentWidth = Math.max(this._visualWidth(title), ...rows.map((row) => this._visualWidth(row)));
+    const contentWidth = Math.max(stringWidth(title), ...rows.map((row) => stringWidth(row)));
     const totalWidth = contentWidth + 2;
 
-    const paddedRows = rows.map(
-      (row) => `${chalk.blue("│")} ${this._padToWidth(row, contentWidth)} ${chalk.blue("│")}`,
-    );
-    const paddedTitle = `${chalk.blue("│")} ${this._padToWidth(chalk.bold(title), contentWidth)} ${chalk.blue("│")}`;
+    const paddedRows = rows.map((row) => `${chalk.blue("│")} ${pad(row, contentWidth)} ${chalk.blue("│")}`);
+    const paddedTitle = `${chalk.blue("│")} ${pad(chalk.bold(title), contentWidth)} ${chalk.blue("│")}`;
 
     let output = `\n${chalk.blue(`┌${"─".repeat(totalWidth)}┐`)}\n`;
     output += `${paddedTitle}\n`;
@@ -403,8 +196,8 @@ class TerminalRenderer {
    * @returns {string} The rendered panel string.
    */
   renderInfoPanel(title, data) {
-    const maxKeyLength = Math.max(...data.map(([key]) => this._visualWidth(key)));
-    const rows = data.map(([key, value]) => `${this._padToWidth(key, maxKeyLength)}   ${value}`);
+    const maxKeyLength = Math.max(...data.map(([key]) => stringWidth(key)));
+    const rows = data.map(([key, value]) => `${pad(key, maxKeyLength)}   ${value}`);
     return this._renderBoxPanel(title, rows);
   }
 
