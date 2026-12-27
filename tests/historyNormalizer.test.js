@@ -10,6 +10,23 @@ test("history roles map identities and preserve API roles", () => {
   assert.equal(normalizeRole("system", "Ana", "Bot"), "system");
 });
 
+test("a nickname that is also a role does not change who wrote a message", () => {
+  const roles = ["user", "assistant", "model", "server", "system"];
+  const expected = ["user", "assistant", "assistant", "user", "system"];
+  [
+    ["assistant", "Bot"],
+    ["system", "Bot"],
+    ["Ana", "user"],
+    ["assistant", "user"],
+  ].forEach(([user, agent]) =>
+    assert.deepEqual(
+      roles.map((role) => normalizeRole(role, user, agent)),
+      expected,
+      `${user} and ${agent}`,
+    ),
+  );
+});
+
 test("thought filtering removes assistant thoughts while preserving user source", () => {
   const source = "<thought>private reasoning</thought> Answer <THOUGHT>second</THOUGHT>";
   assert.equal(normalizeContent(source, "assistant"), "Answer");
