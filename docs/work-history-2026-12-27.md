@@ -257,4 +257,5 @@
 - **`Ctrl+C`:** el aviso del cierre se escribía pegado al final de la respuesta. Ahora la borra antes.
 - **La salida de un `!`, los menús y los paneles** también se mezclaban con lo que se estaba escribiendo. Ahora empiezan en su propio renglón.
 - **Pruebas:** en una terminal real, con un emulador que da lo que se ve en cada paso. Se rompieron a propósito 25 protecciones. Cuatro no se notaban: dos sobraban y se quitaron, y a las otras les faltaba una prueba.
-- **Sin cubrir:** mientras corre una herramienta no hay vista previa, y lo escrito se borra de la pantalla cuando ella termina. Vuelve a verse con la respuesta siguiente o con el prompt, y el mensaje no se pierde. Tampoco se probó suspender con `Ctrl+Z` durante una respuesta.
+- **Sin cubrir:** mientras corre una herramienta no hay vista previa, y lo escrito se borra de la pantalla cuando ella termina. Vuelve a verse con la respuesta siguiente o con el prompt, y el mensaje no se pierde.
+- **`Ctrl+Z`, que había quedado sin probar:** al volver con `fg`, la respuesta seguía por la mitad y al terminar borraba renglones de la shell. Pasaba también antes. Ahora lo que había llegado queda en la pantalla, y la respuesta se escribe otra vez, completa, debajo. Se probó en una sesión real de `bash`.
