@@ -196,9 +196,10 @@ Select one with `/models <index>`, or switch directly with
 fetching the model list. The conversation history remains available, including the message of
 a cancelled request: ask the new model to go on, or send another message.
 
-Gemini restores the history from before a failed send. Safety and empty responses
-show an error in the UI and trigger one rephrase request. A failed rephrase is
-propagated without further recovery. Transport errors retain their original
+Gemini restores the history from before a failed send. If it blocks a message or a response for its content,
+the error gives its reason, such as `PROHIBITED_CONTENT` or `RECITATION`, and the model is asked once to
+rephrase. An empty response for any other reason sends the same message again, up to two times. A failed
+rephrase is propagated without further recovery. Transport errors retain their original
 cause, HTTP response and error code; interruptions propagate without rephrasing.
 
 ## Request retries and deadlines
@@ -217,7 +218,9 @@ Retryable failures are HTTP 429/500/502/503/504, recognized connection errors an
 provider-specific degraded/empty-response policies. Other HTTP statuses and
 cancellation are terminal, even when their text matches a recoverable error.
 Backoff starts at two seconds and doubles to a five-minute cap. `Retry-After`
-accepts seconds or an HTTP date and is a minimum delay, even beyond that cap.
+accepts seconds or an HTTP date and is a minimum delay, even beyond that cap. So is the wait that Gemini gives in
+the body of the error. If its daily quota is used up, the request fails at once and says when the quota
+resets, because Gemini suggests waiting a few seconds even then.
 If the required delay cannot fit in the remaining budget, the request fails
 with `TimeoutError` immediately, without retrying early or waiting uselessly.
 No retry is announced or delayed after the final attempt.

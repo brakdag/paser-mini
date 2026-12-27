@@ -8,6 +8,7 @@ import { thinkingLevel } from "../../shared/thinkingLevels.js";
 import BaseAdapter from "../baseAdapter.js";
 import IRCFormatter from "../../utils/ircFormatter.js";
 import RetryHandler from "../../utils/retryHandler.js";
+import quotaDetails from "./quota.js";
 import recoverRejectedCalls from "./rejectedCalls.js";
 import thinkingSettings from "./thinking.js";
 import {
@@ -18,6 +19,39 @@ import {
 } from "../../shared/exceptions.js";
 
 const BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
+
+/** Reasons to stop that are about the content, besides SAFETY. */
+const CONTENT_REASONS = new Set(["RECITATION", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "LANGUAGE", "ESCALATION"]);
+
+/**
+ * Finds the response in the data, unless Gemini says that it blocked it.
+ * @param {object} data - Raw data of the API.
+ * @returns {object} First candidate.
+ * @throws {ModelSafetyError|ModelEmptyResponseError} If there is no response to read.
+ */
+function answeredCandidate(data) {
+  const { promptFeedback, candidates } = data;
+  const blockReason = promptFeedback?.blockReason;
+  if (blockReason) throw new ModelSafetyError(`Gemini blocked the message (${blockReason})`);
+  if (!candidates?.length) throw new ModelEmptyResponseError("Gemini returned no response.");
+  if (candidates[0].finishReason === "SAFETY") {
+    throw new ModelSafetyError("Response blocked by safety filters (SAFETY)");
+  }
+  return candidates[0];
+}
+
+/**
+ * Explains a response without text. If the reason is its content, the same request would be blocked again.
+ * Otherwise it may be a passing failure.
+ * @param {string} [finishReason] - Why the model stopped.
+ * @returns {ModelSafetyError|ModelEmptyResponseError} Error that decides whether to send the message again.
+ */
+function emptyResponse(finishReason) {
+  const explanation = `Gemini returned an empty response (${finishReason ?? "without a reason"})`;
+  return CONTENT_REASONS.has(finishReason)
+    ? new ModelSafetyError(explanation)
+    : new ModelEmptyResponseError(`${explanation}.`);
+}
 
 /**
  * Adapter for the Google Gemini API, handling communication, rate limiting, and history.
@@ -247,6 +281,17 @@ class GeminiAdapter extends BaseAdapter {
   }
 
   /**
+   * @param {object} candidate - Response of the model.
+   * @returns {string} Its visible text, with the tool calls that Gemini rejected.
+   */
+  #textOf(candidate) {
+    const generated = (candidate.content?.parts ?? []).map((p) => p.text).join("");
+    const recovered = recoverRejectedCalls(candidate);
+    const complete = recovered ? `${generated.trimEnd()}\n${recovered}` : generated;
+    return this.normalizeResponseText(this._filterThoughts(complete));
+  }
+
+  /**
    * Processes the raw API response and extracts the text content.
    * @private
    * @param {object} data - The raw response data from the API.
@@ -254,33 +299,16 @@ class GeminiAdapter extends BaseAdapter {
    * @throws {ModelEmptyResponseError|ModelSafetyError} If the response is invalid or blocked.
    */
   _processApiResponse(data) {
-    const { candidates } = data;
-    if (!candidates || candidates.length === 0) {
-      throw new ModelEmptyResponseError("No response candidates returned (possible safety block).");
+    const candidate = answeredCandidate(data);
+    const { finishReason } = candidate;
+    if (finishReason === "MAX_TOKENS") this._reportCut(data.usageMetadata);
+    const textContent = this.#textOf(candidate);
+    if (!textContent) throw emptyResponse(finishReason);
+    if (CONTENT_REASONS.has(finishReason)) {
+      this.ui?.displayError?.(`Gemini stopped in the middle of the response (${finishReason}).`);
     }
-
-    const candidate = candidates[0];
-    if (candidate.finishReason === "SAFETY") {
-      throw new ModelSafetyError("Response blocked by safety filters.");
-    }
-
-    if (candidate.finishReason === "MAX_TOKENS") this._reportCut(data.usageMetadata);
-    const parts = candidate.content?.parts ?? [];
-    const recovered = recoverRejectedCalls(candidate);
-    if (parts.length === 0 && !recovered) {
-      throw new ModelEmptyResponseError("No content parts returned.");
-    }
-
-    const generated = parts.map((p) => p.text).join("");
-    let textContent = recovered ? `${generated.trimEnd()}\n${recovered}` : generated;
-    textContent = this.normalizeResponseText(this._filterThoughts(textContent));
-
-    if (textContent) {
-      this._recordMessage("model", textContent);
-      return textContent;
-    }
-
-    throw new ModelEmptyResponseError("Empty response.");
+    this._recordMessage("model", textContent);
+    return textContent;
   }
 
   /**
@@ -299,8 +327,14 @@ class GeminiAdapter extends BaseAdapter {
     ) {
       return error;
     }
-    const errorMsg = error.response?.data?.error?.message || error.message;
-    return new ApiError(errorMsg, { cause: error, response: error.response, code: error.code });
+    const { message, ...retry } = quotaDetails(error);
+    const { response, code } = error;
+    return new ApiError(message || response?.data?.error?.message || error.message, {
+      cause: error,
+      response,
+      code,
+      ...retry,
+    });
   }
 
   /**

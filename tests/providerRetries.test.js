@@ -225,3 +225,63 @@ providers.forEach((provider) => {
     assert.deepEqual(h.adapter.getHistory(), h.before);
   });
 });
+
+/**
+ * Answers a request to Gemini with a 429, as in its documentation and forum.
+ * @param {object} config - Request.
+ * @param {unknown} details - Additional information of the error.
+ * @returns {AxiosError} Transport failure.
+ */
+function quotaFailure(config, details) {
+  const error = failure(config, 429);
+  error.response.data = { error: { code: 429, message: "You exceeded your current quota", details } };
+  return error;
+}
+
+const RETRY_INFO = { "@type": "type.googleapis.com/google.rpc.RetryInfo", retryDelay: "41.2s" };
+
+test("Gemini waits what it asks for in the body when the limit is per minute", async () => {
+  const violations = [{ quotaId: "GenerateRequestsPerMinutePerProjectPerModel-FreeTier", quotaValue: "10" }];
+  const details = [{ "@type": "type.googleapis.com/google.rpc.QuotaFailure", violations }, RETRY_INFO];
+  const h = await fixture("gemini", async (config, count) => {
+    if (count === 1) throw quotaFailure(config, details);
+    return data;
+  });
+  assert.equal(await h.api.send("Question"), "Answer");
+  assert.deepEqual(h.waits, [41200]);
+});
+
+test("Gemini does not wait when the quota of the day is over, even if it asks to", async () => {
+  const quotaDimensions = { model: "gemini-2.5-flash", location: "global" };
+  const violations = [
+    { quotaId: "GenerateRequestsPerDayPerProjectPerModel-FreeTier", quotaDimensions, quotaValue: "250" },
+  ];
+  const details = [{ "@type": "type.googleapis.com/google.rpc.QuotaFailure", violations }, RETRY_INFO];
+  const h = await fixture("gemini", async (config) => {
+    throw quotaFailure(config, details);
+  });
+  await assert.rejects(h.api.send("Question"), {
+    name: "APIError",
+    message:
+      "The daily quota of gemini-2.5-flash is used up (250). It resets at midnight Pacific time. Use /models to choose another model",
+    canRetry: false,
+  });
+  assert.equal(h.dispatches.length, 1);
+  assert.deepEqual(h.waits, []);
+});
+
+[
+  null,
+  "text",
+  [null, "text", {}],
+  [{ "@type": "x/google.rpc.QuotaFailure" }, { "@type": "x/google.rpc.RetryInfo" }],
+].forEach((details) => {
+  test(`Gemini retries as usual with unexpected details: ${JSON.stringify(details)}`, async () => {
+    const h = await fixture("gemini", async (config, count) => {
+      if (count === 1) throw quotaFailure(config, details);
+      return data;
+    });
+    assert.equal(await h.api.send("Question"), "Answer");
+    assert.equal(h.waits.length, 1);
+  });
+});

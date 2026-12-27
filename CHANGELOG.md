@@ -64,6 +64,8 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - `Ctrl+Z` followed by `fg` no longer ends the session.
 - What you were typing when a response arrives is shown again next to the prompt.
 - Interrupting a turn no longer loses the results of the tools that already ran: the model receives them with the next message, along with the calls that did not run.
+- Gemini: a request waits what the provider asks for when the limit is per minute. If the daily quota is used up, it fails at once and says when it resets, instead of trying five times.
+- Gemini: a message or a response blocked for its content gives the reason, such as `PROHIBITED_CONTENT`, and is not sent again unchanged.
 - If a request fails after the agent used tools, the model still learns what they did, so it does not repeat a change or a published comment. The same happens after a safety block. `/rewrite` can replace that turn.
 - `replace`, `sed` and `update` refuse files that are not UTF-8 instead of damaging their accented letters. `read` shows them with a warning.
 - Consecutive messages of one role, such as the output of `!` and the question about it, are joined in the request, because some models reject them.
