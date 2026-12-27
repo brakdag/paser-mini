@@ -3,6 +3,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import fsp from "fs/promises";
 import path from "path";
+import { currentSignal } from "../shared/cancellation.js";
 import { environmentVariable } from "../shared/environment.js";
 import logger from "../shared/logger.js";
 
@@ -382,8 +383,7 @@ class McpManager {
       if (this.clients.get(serverName) !== client) {
         throw new Error(`MCP server '${serverName}' is disconnected`);
       }
-      const result = await client.callTool({ name: remoteName, arguments: args });
-      return result;
+      return client.callTool({ name: remoteName, arguments: args }, undefined, { signal: currentSignal() });
     };
   }
 

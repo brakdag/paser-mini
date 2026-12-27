@@ -112,9 +112,10 @@ chat mode, and the agent's tool catalog. It does not enable shell access for the
 agent. The command runs in the project directory using `$SHELL -lc` (a login
 shell, falling back to `/bin/sh` when `$SHELL` is unset). It inherits the process
 environment and loads the shell's login profile, including configured `PATH`
-entries. On Windows it uses the default command shell. Commands retain
-the existing 60-second timeout; it is intended for commands that finish without
-interactive input. Each invocation starts a new shell, so `cd` and environment
+entries. On Windows it uses the default command shell. It is intended for commands
+that finish by themselves: after 60 seconds they [are stopped](runtime.md#stopping-commands-and-tools).
+Their standard input is empty, although programs such as `sudo` can ask for a password
+in the terminal. Each invocation starts a new shell, so `cd` and environment
 changes do not persist across invocations. Quotes, pipes and shell expressions
 are passed directly to the shell. Both stdout and stderr are displayed and saved
 with the command in conversation history, including failures. The AI then

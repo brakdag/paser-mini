@@ -106,9 +106,9 @@ class TurnProcessor {
     this.assistant.injectMessage("user", interruptedBatchNote(this.#unread.results, this.#unread.pending));
   }
 
-  /** Cancels pending requests and prevents the next action, including during tool execution. */
+  /** Cancels the pending request or the running tool, and prevents the next action. */
   cancelPendingTurn() {
-    if (this.control) this.control.cancelled = true;
+    this.control?.cancel();
     this.api.cancelPendingRequest();
   }
 

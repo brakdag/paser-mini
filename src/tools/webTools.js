@@ -1,11 +1,11 @@
-import { execFile } from "child_process";
-import { promisify } from "util";
 import axios from "axios";
 import fs from "fs/promises";
 import path from "path";
 import os from "os";
 import { randomUUID } from "crypto";
+import { currentSignal } from "../shared/cancellation.js";
 import ConfigManager from "../shared/configManager.js";
+import runCommand from "../utils/runCommand.js";
 
 const CHUNK_SIZE = 10000;
 const SEARCH_TIMEOUT_MS = 20000;
@@ -260,7 +260,7 @@ export default class WebTools {
    */
   constructor(options = {}) {
     this.#httpClient = options.httpClient || axios;
-    this.#execFilePromise = options.executor || promisify(execFile);
+    this.#execFilePromise = options.executor || runCommand;
     this.#configManager = options.configManager;
     this.#tempDir = options.tempDir || os.tmpdir();
     this.#fetchTimeoutMs = options.fetchTimeoutMs ?? FETCH_TIMEOUT_MS;
@@ -412,6 +412,7 @@ export default class WebTools {
     try {
       response = await this.#httpClient.get(normalizedUrl, {
         ...headerOptions,
+        signal: currentSignal(),
         timeout: this.#fetchTimeoutMs,
         responseType: "arraybuffer",
         maxContentLength: this.#maxDownloadBytes,
@@ -554,6 +555,7 @@ export default class WebTools {
   async #downloadText(normalizedUrl, headerOptions) {
     const response = await this.#httpClient.get(normalizedUrl, {
       ...headerOptions,
+      signal: currentSignal(),
       timeout: this.#fetchTimeoutMs,
       responseType: "text",
       maxContentLength: this.#maxDownloadBytes,

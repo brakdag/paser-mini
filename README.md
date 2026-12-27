@@ -42,8 +42,8 @@ paser-mini --message "Explain this project"
 paser-mini --no-system-instruction  # Pure chat
 ```
 
-You can write while the agent works: the new message interrupts it, and the model receives both.
-Several pasted lines are one message, sent when you press Enter.
+You can write while the agent works: the new message interrupts it, stops its command, and the model
+receives both messages. Several pasted lines are one message, sent when you press Enter.
 See [writing while the agent works](docs/runtime.md#writing-while-the-agent-works).
 
 If a project brings its own MCP servers, endpoint, shell access, role or `.env` credentials,

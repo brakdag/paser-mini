@@ -2,11 +2,11 @@
 
 ## Tareas pendientes
 
-Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, D33, D36, D37, D54, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md), igual que [D32 y D34](docs/work-history-2026-12-27.md).
+Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, D33, D36, D37, D54, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md), igual que [D32, D34 y D35](docs/work-history-2026-12-27.md).
 
-**Estado al 2026-12-27:** 1.331 pruebas aprobadas y 95,81 % de líneas cubiertas. En seguridad solo queda D57, de prioridad baja.
+**Estado al 2026-12-27:** 1.348 pruebas aprobadas y 95,98 % de líneas cubiertas. En seguridad solo queda D57, de prioridad baja.
 
-**Para retomar:** quedan dos de prioridad alta, y conviene hacerlas en este orden: D35 y D40. Después, D59 y D55, que son chicas. Los modelos predeterminados que eligió D54 todavía no se probaron con un pedido real, porque para eso hay que usar las claves de la persona.
+**Para retomar:** queda una de prioridad alta, D40. Después, D59 y D55, que son chicas. Los modelos predeterminados que eligió D54 todavía no se probaron con un pedido real, porque para eso hay que usar las claves de la persona.
 
 **Al terminar una tarea:** sale de este archivo y pasa al historial del día, `docs/work-history-AAAA-MM-DD.md`, y el cambio se anota en `CHANGELOG.md`. Cómo correr las pruebas y los controles está en `docs/development.md`.
 
@@ -24,11 +24,6 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
   - **Propuesta:** aceptar un índice de afuera solo si reconoce al proyecto, como ocurre en los worktrees enlazados y en los submódulos. Probarlo con contenedores, donde cambian las rutas absolutas.
 
 ### Fallas comprobadas
-
-- [ ] **D35 · Alta · M · Salir o interrumpir no detiene el comando en marcha.**
-  - **Problema:** las herramientas no reciben la cancelación. Con un comando corriendo, `/exit` seguía sin cerrar a los 12 s, y `Ctrl+C` tardó 6 s, salió con código 1 y mostró un stack. Cuando un comando supera los 60 s se mata la shell, pero sus procesos hijos siguen vivos.
-  - **Dónde:** `src/core/executionEngine.js`, `src/core/toolExecutor.js` y `src/tools/systemTools.js`.
-  - **Propuesta:** pasar un `AbortSignal` del turno a cada herramienta y correr los comandos en su propio grupo de procesos, como ya hace `inspectTools.js`, para terminarlos completos.
 
 - [ ] **D38 · Media · S · Gemini: respetar la espera que pide y decir por qué no respondió.**
   - **Problema:** ante un 429, Gemini puede indicar la espera en el cuerpo (`RetryInfo.retryDelay`, [ejemplos en su foro](https://discuss.ai.google.dev/t/429-errors-despite-waiting-after-retrydelay/96899)), pero solo se lee la cabecera `Retry-After`. Con 41 s pedidos, los reintentos esperaron 2, 4, 8 y 16 s y el turno falló. Además, `PROHIBITED_CONTENT` y `RECITATION` se informan como respuesta vacía, sin el motivo, y el mismo mensaje se reenvía dos veces.
@@ -106,7 +101,7 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
   - **Propuesta:** quitar `ArrowFunctionExpression` de la regla, hacer que los comandos no devuelvan nada y borrar los comentarios que repiten el nombre. Permitir `for...of`: por prohibirlo hay bucles con índice evitables y tres excepciones a la regla.
 
 - [ ] **D51 · Media · S · Poner al día la documentación.**
-  - **Datos viejos:** los proveedores son once, no doce (`operations.md`, `runtime.md` y `tool-results.md`). El cierre tiene un plazo de 7,5 s, no de 5, y las señales salen con 130, no con 0 (`operations.md`). `runtime.md` describe las respuestas vacías como eran antes de D25. En `operations.md` falta `xclip`, que usa `/paste`, y el sonido ya no se busca en el proyecto.
+  - **Datos viejos:** los proveedores son once, no doce (`operations.md`, `runtime.md` y `tool-results.md`). `runtime.md` describe las respuestas vacías como eran antes de D25. En `operations.md` falta `xclip`, que usa `/paste`, y el sonido ya no se busca en el proyecto.
   - **Mapa para agentes:** `robots.txt` y `sitemap.xml` citan 12 rutas que no existen, y `ARCHITECTURE.md` manda a leerlos. Reemplazarlos por un `AGENTS.md` breve con comandos, convenciones y reglas.
   - **Licencia:** `docs/cleanCode.md` es una copia de [clean-code-javascript](https://github.com/ryanmcdermott/clean-code-javascript), con licencia MIT, sin su aviso. Dejar un enlace o agregar el aviso.
   - **Idioma:** `documentation_policy.md` exige planes en inglés y en `docs/plans/`, que no existe, mientras que el TODO, el diagnóstico y el historial están en español. Ajustar la política a lo que se hace.
@@ -138,8 +133,7 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
 Son funciones nuevas, no fallas. Falta elegir cuáles valen la pena.
 
 - **`/execute ask`:** mostrar cada comando y pedir confirmación, como punto medio entre `on` y `off`. Puede usar la misma pregunta que D27.
-- **`/help`, `/tools` y otros comandos que solo muestran algo** podrían no interrumpir el turno, como ya pasa con `/config`.
-- **`Ctrl+C` cancela el turno** y, si se repite, cierra. Hoy cierra la aplicación.
+- **`Ctrl+C` cancela el turno** y, si se repite, cierra. Hoy cierra la aplicación. Desde D35 es fácil de hacer, y serviría para cortar un `!` propio sin salir.
 - **Mostrar que está trabajando:** mientras espera al modelo no se ve nada, y Gemini, el proveedor inicial, no muestra la respuesta a medida que llega.
 - **Contexto lleno:** detectar el rechazo por tamaño y ofrecer recortar o resumir. Hoy `/trunc` empieza desactivado y, si el historial ya no entra, cada mensaje nuevo falla.
 - **Leer el `AGENTS.md` del proyecto,** el formato que ya comparten varios agentes. Tendría que pasar por la aprobación de D27.
@@ -151,7 +145,7 @@ Son funciones nuevas, no fallas. Falta elegir cuáles valen la pena.
 
 Los trabajos completados y sus verificaciones se conservan en:
 
-- [D32 y D34, búsquedas con `grep` y `glob`, pegado de texto y mensajes durante una respuesta — 2026-12-27](docs/work-history-2026-12-27.md).
+- [D32, D34 y D35, búsquedas con `grep` y `glob`, pegado de texto, mensajes durante una respuesta y comandos que no se detenían — 2026-12-27](docs/work-history-2026-12-27.md).
 - [D27 a D31, D33, D36, D37, D54, D56 y D58, confianza por proyecto, credenciales, repositorios git, cabeceras web, modelos predeterminados, terminal, formato de las respuestas, `/execute`, codificación, interrupciones y respuestas cortadas — 2026-12-26](docs/work-history-2026-12-26.md).
 - [D25 y D26, respuestas vacías, llamadas rechazadas y límite de salida — 2026-12-25](docs/work-history-2026-12-25.md).
 - [Correcciones, diagnóstico D01–D24 y versión 4.0.0 — 2026-12-23](docs/work-history-2026-12-23.md).

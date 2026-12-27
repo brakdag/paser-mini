@@ -1,3 +1,4 @@
+import { runCancellable } from "../shared/cancellation.js";
 import logger from "../shared/logger.js";
 
 /** Interactive terminal loop: reads input, dispatches commands and reports failed turns. */
@@ -14,11 +15,25 @@ export default class ChatLoop {
   }
 
   /**
-   * Runs until the user exits or the input closes.
+   * Runs until the user exits or the input closes. Exiting also stops the command in progress.
    * @param {string|null} [initialInput] - Optional initial message to process.
    * @returns {Promise<void>} Loop completion.
    */
   async run(initialInput = null) {
+    try {
+      await runCancellable(() => this.#loop(initialInput), this.#session.exitSignal);
+    } catch (error) {
+      // Whatever did not stop in time ends with the application.
+      if (!this.#session.stopRequested) throw error;
+    }
+  }
+
+  /**
+   * Handles the initial message and every line of input.
+   * @param {string|null} initialInput - Optional initial message to process.
+   * @returns {Promise<void>} Loop completion.
+   */
+  async #loop(initialInput) {
     const session = this.#session;
     logger.info("Starting the interactive chat loop");
     session.ui.initInput?.();
@@ -87,7 +102,7 @@ export default class ChatLoop {
       ui.displayError(error.message);
     } else if (error.name === "UserInterruptException") {
       logger.info("Turn interrupted by user input");
-      ui.displayInfo("Agent interrupted. Processing new request...");
+      if (!this.#session.stopRequested) ui.displayInfo("Agent interrupted. Processing new request...");
     } else if (error.name === "APIError") {
       const status = error.response?.status || error.code || error.name;
       ui.displayError(

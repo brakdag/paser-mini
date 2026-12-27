@@ -346,9 +346,17 @@ test("help: /help shows the exact rows of the help panel", async (t) => {
 
 test("interrupts: every input stops the turn and only a model change goes first", async (t) => {
   const h = session(t);
-  assert.equal(h.handler.isNonBlocking("  /CONFIG "), true);
-  assert.equal(h.handler.isNonBlocking("/config x"), false);
-  assert.equal(h.handler.isNonBlocking("/help"), false);
+  // These only show or save something, so they do not have to interrupt the agent.
+  const immediate = ["  /CONFIG ", "/help", "/sp", "/tools", "/clear", "/think low", "/rpm 30"];
+  const others = ["/config x", "/models", "/reset", "/execute on", "! ls", "hola", "[Pasted #1: 2 lines]"];
+  assert.deepEqual(
+    immediate.filter((input) => !h.handler.isNonBlocking(input)),
+    [],
+  );
+  assert.deepEqual(
+    others.filter((input) => h.handler.isNonBlocking(input)),
+    [],
+  );
 
   assert.equal(h.handler.interruptForExit("  /Quit "), true);
   assert.equal(h.handler.interruptForExit(":q"), true);
@@ -360,6 +368,15 @@ test("interrupts: every input stops the turn and only a model change goes first"
   assert.equal(h.handler.interruptTurn("/modelsx"), false);
   assert.equal(h.handler.interruptTurn("hola"), false);
   assert.equal(h.chat.turnProcessor.cancelPendingTurn.mock.callCount(), 4);
+});
+
+test("a command that runs while the agent works reports its failure instead of ending the application", async (t) => {
+  const h = session(t);
+  t.mock.method(SystemCommands, "handleThink", async () => {
+    throw new Error("disk full");
+  });
+  await h.handler.runNonBlocking("/think low");
+  assert.deepEqual(h.errors, ["disk full"]);
 });
 
 /**

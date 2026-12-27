@@ -44,10 +44,9 @@ class ToolExecutor {
     try {
       for (let i = 0; i < toolCalls.length; i += 1) {
         control?.beforeAction();
-        if (ui.inputQueue?.length) throw new UserInterruptException();
         const call = toolCalls[i];
         if (call.data) {
-          const execution = await engine.executeToolCall(call.data.name, call.data.args);
+          const execution = await engine.executeToolCall(call.data.name, call.data.args, control?.signal);
           const action = localAction(execution);
           const isScene = action.type === FOUNTAIN_INJECTION_TYPE;
           if (!isScene) batch.results.push(ToolExecutor.#collect(call.data.name, execution, action, { ui, parser }));

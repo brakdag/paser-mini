@@ -1,17 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs/promises";
-import http from "node:http";
-import os from "node:os";
-import path from "node:path";
 import readline from "node:readline";
-import { json } from "node:stream/consumers";
 import { PassThrough } from "node:stream";
-import { fileURLToPath } from "node:url";
-import { spawn as spawnPty } from "node-pty";
 import { TerminalInput } from "../src/core/terminalInput.js";
+import { startChat, Terminal } from "./terminalHarness.js";
 
-const MAIN = fileURLToPath(new URL("../src/main.js", import.meta.url));
 const MODULE = new URL("../src/core/terminalInput.js", import.meta.url).href;
 const ENTER = "\r";
 const UP_ARROW = "\x1b[A";
@@ -23,52 +16,6 @@ const END_OF_INPUT = "\x04";
  * @returns {string} Keys that a terminal sends when the application asked it to mark pasted text.
  */
 const paste = (text) => `\x1b[200~${text}\x1b[201~`;
-
-/** A program that runs in a real terminal, with everything it wrote. */
-class Terminal {
-  output = "";
-
-  #changed = Promise.withResolvers();
-
-  /**
-   * @param {object} t - Test context.
-   * @param {string[]} args - Node arguments.
-   * @param {object} [options] - Terminal options, such as its size or environment.
-   */
-  constructor(t, args, options = {}) {
-    this.process = spawnPty(process.execPath, args, { name: "xterm", env: { ...process.env }, ...options });
-    this.process.onData((data) => {
-      this.output += data;
-      this.#changed.resolve();
-      this.#changed = Promise.withResolvers();
-    });
-    /** @type {Promise<{exitCode: number}>} */
-    this.exit = new Promise((resolve) => {
-      this.process.onExit(resolve);
-    });
-    t.after(() => {
-      try {
-        this.process.kill("SIGKILL");
-      } catch {
-        /* Already exited. */
-      }
-    });
-  }
-
-  /**
-   * Waits for some output. The deadline belongs to each test.
-   * @param {RegExp} pattern - Expected output.
-   * @returns {Promise<RegExpExecArray>} The match.
-   */
-  async until(pattern) {
-    let exited = false;
-    while (!pattern.test(this.output)) {
-      if (exited) throw new Error(`Exited without ${pattern}: ${JSON.stringify(this.output)}`);
-      exited = await Promise.race([this.#changed.promise.then(() => false), this.exit.then(() => true)]);
-    }
-    return pattern.exec(this.output);
-  }
-}
 
 /**
  * Runs code with a TerminalInput called `input`, already started.
@@ -193,12 +140,13 @@ test("a line submitted while the agent works interrupts it and waits; a model ch
   t.after(() => input.close());
   input.init();
   const interruptions = [];
+  const ran = [];
   input.commandHandler = {
     isNonBlocking(line) {
       return line === "/config";
     },
-    async handle() {
-      return true;
+    async runNonBlocking(line) {
+      ran.push(line);
     },
     interruptTurn(line) {
       interruptions.push(line);
@@ -208,65 +156,29 @@ test("a line submitted while the agent works interrupts it and waits; a model ch
   ["one", "", "/config", " two ", "/models 1"].forEach((line) => input.rl.emit("line", line));
   assert.deepEqual(interruptions, ["one", "two", "/models 1"]);
   assert.deepEqual(input.inputQueue, ["/models 1", "one", "two"]);
+  assert.deepEqual(ran, ["/config"]);
+  // Without a turn, the chat runs the same command and then shows its prompt again.
+  input.inputQueue.length = 0;
+  const next = input.requestInput("");
+  input.rl.emit("line", "/config");
+  assert.equal(await next, "/config");
+  assert.deepEqual(ran, ["/config"]);
 });
 
 test("a message sent during a response cancels it, and the model receives both", { timeout: 40000 }, async (t) => {
-  const requests = [];
-  const cancelled = Promise.withResolvers();
-  const server = http.createServer(async (request, response) => {
-    const { messages: sent } = /** @type {{messages: Array<{role: string, content: string}>}} */ (await json(request));
-    requests.push(sent.filter(({ role }) => role === "user").map(({ content }) => content));
-    response.writeHead(200, { "content-type": "text/event-stream" });
-    /**
-     * @param {object} choice - Part of the reply.
-     * @returns {boolean} Whether more can be written.
-     */
-    const send = (choice) => response.write(`data: ${JSON.stringify({ choices: [choice] })}\n\n`);
-    if (requests.length > 1) {
-      send({ delta: { content: "Final reply" }, finish_reason: "stop" });
-      response.end();
-      return;
-    }
-    // This reply never ends: only a cancellation closes it.
-    response.on("close", cancelled.resolve);
-    send({ delta: { content: "Endless reply " } });
-  });
-  await new Promise((resolve) => {
-    server.listen(0, "127.0.0.1", () => resolve(undefined));
-  });
-  const home = await fs.mkdtemp(path.join(os.tmpdir(), "paser-typing-"));
-  t.after(async () => {
-    server.closeAllConnections();
-    server.close();
-    await fs.rm(home, { recursive: true, force: true });
-  });
-  const { port } = /** @type {import("node:net").AddressInfo} */ (server.address());
-  await fs.mkdir(path.join(home, ".paser-mini"));
-  await fs.mkdir(path.join(home, "project"));
-  await fs.writeFile(
-    path.join(home, ".paser-mini", "config.json"),
-    JSON.stringify({
-      provider: "COMPATIBLE",
-      compatible_base_url: `http://127.0.0.1:${port}/v1`,
-      model_name: "fixture",
-      rpm_limit: 60000,
-    }),
-  );
-  const env = { PATH: process.env.PATH, HOME: home, TERM: "xterm", LANG: "C.UTF-8", PASER_MINI_LOG_LEVEL: "off" };
-  const h = new Terminal(t, [MAIN, "--no-system-instruction"], { cwd: path.join(home, "project"), env });
-
-  await h.until(/> /);
-  h.process.write(`First question${ENTER}`);
+  // The first reply never ends: only a cancellation closes it.
+  const h = await startChat(t, [null, "Final reply"], { args: ["--no-system-instruction"] });
+  h.type("First question");
   await h.until(/Endless reply/);
   h.process.write(`${paste("/exit\rsecond question\r")}${ENTER}`);
-  await cancelled.promise;
+  await h.cancelled;
   await h.until(/<assistant> Final reply/);
   // The pasted text is a message, although it starts with the name of a command.
-  assert.deepEqual(requests, [["First question"], ["First question\n\n/exit\nsecond question"]]);
+  assert.deepEqual(h.requests, ["First question", "First question\n\n/exit\nsecond question"]);
   // Clearing the screen resets the terminal, so the marks have to be requested again.
-  h.process.write(`/clear${ENTER}`);
+  h.type("/clear");
   await h.until(/\x1bc\x1b\[\?2004h/); // eslint-disable-line no-control-regex
-  h.process.write(`/exit${ENTER}`);
+  h.type("/exit");
   assert.equal((await h.exit).exitCode, 0);
   assert.ok(h.output.lastIndexOf("\x1b[?2004l") > h.output.lastIndexOf("\x1b[?2004h"));
 });

@@ -2,6 +2,23 @@ import { normalizeToolResult, toolResultText } from "./toolResult.js";
 import ToolAttemptTracker from "./toolTracker.js";
 import getToolDetail from "./toolDetailExtractor.js";
 import TOOL_DEFINITIONS from "../infrastructure/toolDefinitions.js";
+import { runCancellable } from "../shared/cancellation.js";
+
+/**
+ * Explains to the model why a tool gave no result.
+ * @param {Error & {code?: string}} error - Error thrown by the tool.
+ * @param {AbortSignal} [signal] - Cancellation of the turn.
+ * @returns {string} Reason.
+ * @throws {Error} The same error if it is a cancellation that did not come from the turn.
+ */
+function failureReason(error, signal) {
+  if (signal?.aborted) {
+    const late = error.name === "TimeoutError";
+    return `Interrupted by the user.${late ? " It did not stop in time, so it may still finish." : ""}`;
+  }
+  if (["UserInterruptException", "AbortError"].includes(error.name) || error.code === "ERR_CANCELED") throw error;
+  return error.message;
+}
 
 /**
  * ExecutionEngine is responsible for the orchestration of tool calls.
@@ -49,9 +66,10 @@ class ExecutionEngine {
    * Executes a specific tool call after performing security and validity checks.
    * @param {string} name - The name of the tool to be executed.
    * @param {object} args - The arguments passed to the tool.
+   * @param {AbortSignal} [signal] - Cancellation of the turn.
    * @returns {Promise<{response: string, result: unknown, outcome: object, success: boolean, terminate: boolean}>} An object containing the formatted response, the raw result, and the success status.
    */
-  async executeToolCall(name, args) {
+  async executeToolCall(name, args, signal) {
     let result;
     let success = false;
     let outcome;
@@ -73,15 +91,13 @@ class ExecutionEngine {
         this.ui.startToolMonitoring(name, detail);
 
         const toolFunc = this.tools[name];
-        result = this.toolParser.isPositional(name)
-          ? await toolFunc(...this.toolParser.buildPositionalArgs(name, args))
-          : await toolFunc(args);
+        const toolArgs = this.toolParser.isPositional(name) ? this.toolParser.buildPositionalArgs(name, args) : [args];
+        result = await runCancellable(() => toolFunc(...toolArgs), signal);
         outcome = normalizeToolResult(result);
         success = !outcome.isError;
       }
     } catch (e) {
-      if (e.name === "UserInterruptException" || e.name === "AbortError" || e.code === "ERR_CANCELED") throw e;
-      result = e.message;
+      result = failureReason(e, signal);
       success = false;
     } finally {
       if (monitoringStarted) {

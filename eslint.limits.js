@@ -29,7 +29,7 @@ const DEBT = {
   "src/core/sessionFactory.js": { lines: 51 },
   "src/core/sshSession.js": { lines: 51 },
   "src/core/toolDetailExtractor.js": { complexity: 18 },
-  "src/core/toolExecutor.js": { complexity: 16, params: 6 },
+  "src/core/toolExecutor.js": { complexity: 15, params: 6 },
   "src/core/toolResult.js": { complexity: 16 },
   "src/core/turnProcessor.js": { params: 7 },
   "src/infrastructure/baseAdapter.js": { complexity: 15 },

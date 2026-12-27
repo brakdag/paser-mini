@@ -252,7 +252,7 @@ interruptedReplies.forEach(([label, text, expected]) => {
   test(`an interruption right after a reply ${label}`, async (t) => {
     const h = harness(t, async () => {
       // The cancellation arrives when the answer is already complete.
-      h.processor.control.cancelled = true;
+      h.processor.control.cancel();
       return reply(text);
     });
     await assert.rejects(h.processor.process("Current question"), UserInterruptException);

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
+import { currentSignal } from "../shared/cancellation.js";
 import PathValidator, { PROTECTED_NAMES, secretFiles } from "../utils/pathValidator.js";
 
 const source = fileURLToPath(new URL("../../", import.meta.url));
@@ -170,6 +171,10 @@ export default class EvalTools {
         if (!failure) failure = error;
         child.kill("SIGKILL");
       };
+      const signal = currentSignal();
+      /** @returns {void} Stops the code because the user interrupted the turn. */
+      const onAbort = () => stop(new Error("RUN_INTERRUPTED: the user interrupted the execution"));
+      signal?.addEventListener("abort", onAbort, { once: true });
       const timer = setTimeout(
         () => stop(new Error(`ASYNC_TIMEOUT: run terminated after ${this.#timeoutMs}ms (script execution timed out)`)),
         this.#timeoutMs,
@@ -192,14 +197,15 @@ export default class EvalTools {
         if (bytes > MAX_BYTES) stop(new Error("RUN_OUTPUT: output exceeded 1 MiB; execution terminated"));
         else stderr += chunk.toString();
       });
-      child.once("close", (exitCode, signal) => {
+      child.once("close", (exitCode, exitSignal) => {
         clearTimeout(timer);
+        signal?.removeEventListener("abort", onAbort);
         if (failure) {
           reject(failure);
           return;
         }
         if (exitCode !== 0) {
-          reject(new Error(`RUN_FAILED: sandbox exited (${signal || exitCode}): ${stderr.trim()}`));
+          reject(new Error(`RUN_FAILED: sandbox exited (${exitSignal || exitCode}): ${stderr.trim()}`));
           return;
         }
         try {

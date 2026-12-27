@@ -23,6 +23,7 @@ import AICommands from "./commandHandlers/ai.js";
  * @property {"none"|"optional"|"required"} args Whether arguments are forbidden, optional or mandatory.
  * @property {Array<[string, string]>} [help] Rows shown by /help, in display order.
  * @property {boolean} [exit] Whether the names request the application to exit.
+ * @property {boolean} [immediate] Whether it runs at once while the agent works, without interrupting it. The command must not touch the conversation.
  * @property {(context: CommandContext) => Promise<boolean|void>|boolean|void} run Executes the command.
  */
 
@@ -34,6 +35,7 @@ export const COMMANDS = [
   {
     names: ["/help"],
     args: "none",
+    immediate: true,
     help: [["/help", "Show this help menu"]],
     /**
      * Shows the help panel built from every entry.
@@ -49,6 +51,7 @@ export const COMMANDS = [
   {
     names: ["/config"],
     args: "none",
+    immediate: true,
     help: [["/config", "Show current system configuration"]],
     /**
      * Shows the current configuration.
@@ -198,6 +201,7 @@ export const COMMANDS = [
   {
     names: ["/sp"],
     args: "none",
+    immediate: true,
     help: [["/sp", "Show current system prompt"]],
     /**
      * Shows the current system prompt.
@@ -231,6 +235,7 @@ export const COMMANDS = [
   {
     names: ["/rpm"],
     args: "required",
+    immediate: true,
     help: [["/rpm <n>", "Set RPM (Requests Per Minute) limit"]],
     /**
      * Sets the requests-per-minute limit.
@@ -242,6 +247,7 @@ export const COMMANDS = [
   {
     names: ["/think"],
     args: "optional",
+    immediate: true,
     help: [["/think [level]", "Model thinking: minimal, low, medium or high"]],
     /**
      * Shows or sets the thinking level.
@@ -253,6 +259,7 @@ export const COMMANDS = [
   {
     names: ["/clear"],
     args: "none",
+    immediate: true,
     help: [["/clear", "Clear terminal"]],
     /**
      * Clears the terminal.
@@ -264,6 +271,7 @@ export const COMMANDS = [
   {
     names: ["/tools"],
     args: "none",
+    immediate: true,
     help: [["/tools", "List all available tools (Native + MCP)"]],
     /**
      * Lists the available tools.

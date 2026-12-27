@@ -4,6 +4,8 @@ import { UserInterruptException } from "../shared/exceptions.js";
 
 /** Owns cancellation and optional scheduling limits for one turn. */
 export default class TurnControl {
+  #controller = new AbortController();
+
   /**
    * Turns are unlimited by default. Explicit programmatic budgets can restrict scheduling.
    * @param {object} ui - Input queue owner.
@@ -40,12 +42,23 @@ export default class TurnControl {
     this.actions = 0;
     this.requests = 0;
     this.errors = 0;
-    this.cancelled = false;
+  }
+
+  /**
+   * @returns {AbortSignal} Cancellation of the turn, for the tool that is running.
+   */
+  get signal() {
+    return this.#controller.signal;
+  }
+
+  /** Cancels the turn, including the tool that is running. */
+  cancel() {
+    this.#controller.abort(new UserInterruptException());
   }
 
   /** Prevents subsequent work after cancellation, queued input or deadline. */
   check() {
-    if (this.cancelled || this.ui.inputQueue?.length) throw new UserInterruptException();
+    if (this.signal.aborted || this.ui.inputQueue?.length) throw new UserInterruptException();
     if (this.now() >= this.deadline) throw new TurnLimitError("Turn time limit reached.");
   }
 
