@@ -49,6 +49,7 @@ const SLOW_FILES = {
   "cancellation.test.js": 8,
   "runCommand.test.js": 6,
   "terminalInput.test.js": 5,
+  "resultLimit.test.js": 5,
   "auditBacklog.test.js": 3,
 };
 

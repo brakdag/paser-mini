@@ -196,8 +196,23 @@ describe("run OS isolation", () => {
     results.forEach((result, index) => {
       const output = JSON.parse(result);
       assert.equal(output.result, index === 0 ? "first" : "second");
-      assert.equal(output.trace.length, 2);
+      // The result is not repeated in the trace.
+      assert.equal(output.trace.length, 1);
+      assert.match(output.trace[0], index === 0 ? /AI_LOG\] first$/ : /AI_LOG\] second$/);
     });
+  });
+
+  it("writes as text the results that JSON would lose", async (t) => {
+    const { tools } = await fixture(t);
+    const outputs = await Promise.all(
+      ["0 / 0", "-1 / 0", "2n ** 64n", "(x) => x + 1", "undefined", "null"].map((code) => tools.executeJS(code)),
+    );
+    assert.deepEqual(
+      outputs.map((output) => JSON.parse(output)),
+      ["NaN", "-Infinity", "18446744073709551616", "(x) => x + 1", undefined, null].map((result) =>
+        result === undefined ? { trace: [] } : { result, trace: [] },
+      ),
+    );
   });
 
   it("caps output and rejects impossible input before executing it", async (t) => {

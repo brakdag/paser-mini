@@ -38,7 +38,7 @@ symlink entries; explicitly indexed directory aliases and symlinked project root
 remain supported within the project path policy.
 
 An index includes at most 1,000 files, visits at most 10,000 directory entries,
-descends at most 64 levels below the project root, and returns at most 512 KiB of
+descends at most 64 levels below the project root, and returns at most 128 KiB of
 JSON. It preserves `total` and `files` and adds `truncated`, `diagnostics` and
 `omittedDiagnostics`. At most 50 diagnostics fit within the same byte budget.
 When truncated, index a narrower directory or use an extension filter. A failed
@@ -46,7 +46,7 @@ index invalidates the previous cached IDs; each successful index replaces them.
 
 `load("0,1,2")` accepts at most 50 comma-separated nonnegative integer IDs and
 deduplicates repeated IDs. Each source file is limited to 100 KiB; total output
-is limited to 512 KiB, including decoded UTF-8, MIME headers, diagnostics and the
+is limited to 128 KiB, including decoded UTF-8, MIME headers, diagnostics and the
 closing boundary. Whole files are omitted once the byte budget is reached, with
 a `Batch truncated` part asking for a smaller batch. No file content is cut in half.
 
@@ -118,7 +118,8 @@ Their standard input is empty, although programs such as `sudo` can ask for a pa
 in the terminal. Each invocation starts a new shell, so `cd` and environment
 changes do not persist across invocations. Quotes, pipes and shell expressions
 are passed directly to the shell. Both stdout and stderr are displayed and saved
-with the command in conversation history, including failures. The AI then
+with the command in conversation history, including failures; of a very long output, the AI
+receives [the beginning and the end](tool-results.md#size-limit). The AI then
 receives a request to explain the result and suggest the next command for you to
 type. Keep `/execute off` if you want to reserve shell execution for yourself.
 
@@ -155,7 +156,8 @@ is sent to the remote terminal and **`Ctrl+]` disconnects and returns to chat**.
 The connection handshake has a two-minute deadline. Exiting the app also closes
 SSH. A lost connection is reported and requires an explicit reconnect; commands
 are never retried automatically. Up to one million characters of each command's
-output are retained for AI context while terminal output streams live.
+output are retained while terminal output streams live, and the AI receives them within the
+[common limit](tool-results.md#size-limit).
 Interactive prompts work directly; full-screen applications are best used from
 a standalone terminal because this chat does not emulate a screen.
 

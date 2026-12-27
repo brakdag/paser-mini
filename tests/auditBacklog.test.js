@@ -235,10 +235,14 @@ test("A03 literal replacement preserves all dollar forms, Unicode and newlines a
       const result = await h.manager.engine.executeToolCall("execute", { command: "fixture" });
       assert.equal(result.success, false);
       assert.equal(result.outcome.isError, true);
-      assert.equal(result.outcome.metadata.exitCode, state.code);
-      assert.equal(result.outcome.metadata.signal, state.signal ?? null);
-      assert.equal(result.outcome.metadata.timedOut, state.killed === true);
-      assert.equal(result.outcome.metadata.stdout, stdout);
+      // Each output goes once, in the text.
+      assert.deepEqual(result.outcome.metadata, {
+        exitCode: state.code,
+        signal: state.signal ?? null,
+        timedOut: state.killed === true,
+      });
+      const text = ["Bash error: failed", stdout, "diagnostic"].filter(Boolean).join("\n");
+      assert.deepEqual(result.outcome.content, [{ type: "text", text }]);
       assert.equal(h.manager.engine.toolTracker.outcomes.size, 0);
     });
   });
@@ -246,11 +250,11 @@ test("A03 literal replacement preserves all dollar forms, Unicode and newlines a
 
 test("A04 real shell nonzero stdout fails and exit zero with stderr succeeds", async () => {
   const system = new SystemTools();
-  const result = await system.execute("printf partial; exit 7");
+  const result = await system.execute("printf partial; printf reason >&2; exit 7");
   if (typeof result === "string") throw new Error("Expected failure metadata");
   assert.equal(result.isError, true);
   assert.equal(result.exitCode, 7);
-  assert.equal(result.stdout, "partial");
+  assert.deepEqual(result.content, [{ type: "text", text: "Bash error: Exit code 7\npartial\nreason" }]);
   assert.equal(await system.execute("printf diagnostic >&2"), "diagnostic");
 });
 

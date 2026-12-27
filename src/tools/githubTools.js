@@ -113,6 +113,29 @@ export default class GithubTools {
   }
 
   /**
+   * Lists the open issues with what the model needs to understand them. The API adds about 4 KB of addresses
+   * and identifiers to each one.
+   * @param {string} [repo] The repository identifier.
+   * @returns {Promise<Array<object>>} A summary of each issue, with its complete text.
+   */
+  async summarizeIssues(repo) {
+    const issues = await this.listIssues(repo);
+    return issues.map((issue) => ({
+      number: issue.number,
+      title: issue.title,
+      // GitHub lists pull requests as issues.
+      pull_request: issue.pull_request ? true : undefined,
+      author: issue.user?.login,
+      labels: issue.labels?.map((label) => label.name ?? label),
+      assignees: issue.assignees?.map(({ login }) => login),
+      comments: issue.comments,
+      created: issue.created_at,
+      updated: issue.updated_at,
+      body: issue.body ?? undefined,
+    }));
+  }
+
+  /**
    * Collects paginated list results, refusing unbounded or malformed responses.
    * @param {string} url - The fixed API resource path.
    * @param {object} headers - Authentication headers.

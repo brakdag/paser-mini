@@ -119,8 +119,8 @@ class Command {
     this.#child.stdout?.destroy();
     this.#child.stderr?.destroy();
     if (!this.#failure) return this.#output;
-    const { reason, ...details } = this.#failure;
-    throw Object.assign(new Error(`${reason}\n${this.#output.stderr}`.trim()), details, this.#output);
+    const message = `${this.#failure.reason}\n${this.#output.stderr}`.trim();
+    throw Object.assign(new Error(message), this.#failure, this.#output);
   }
 }
 
@@ -131,7 +131,7 @@ class Command {
  * @param {string[]} args - Arguments.
  * @param {import("node:child_process").SpawnOptions & {timeout?: number, maxBuffer?: number}} [options] - Process options and limits.
  * @returns {Promise<{stdout: string, stderr: string}>} Output of a command that ended well.
- * @throws {Error & {code?: number|string|null, signal?: string|null, killed?: boolean, stdout: string, stderr: string}} The same properties as in execFile; `killed` means that its time ran out.
+ * @throws {Error & {reason: string, code?: number|string|null, signal?: string|null, killed?: boolean, stdout: string, stderr: string}} The same properties as in execFile, and `reason`, which is the message without stderr; `killed` means that its time ran out.
  */
 export default async function runCommand(file, args, { timeout = TIMEOUT_MS, ...options } = {}) {
   const signal = currentSignal();

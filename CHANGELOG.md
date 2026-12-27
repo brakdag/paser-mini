@@ -17,6 +17,8 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - `diff` no longer reports uncommitted changes inside submodules.
 - Tools no longer open `.env` files, `.git/config` or `.paser-mini/config/`. Templates such as `.env.example` are still available. To share one of these files on purpose, type `! cat .env`.
 - `fetch_headers` groups the headers by site, such as `{"https://example.com": {"Authorization": "..."}}`, with `*` for every site. Headers without a site are no longer sent, and the web tools explain how to correct them.
+- The model receives up to 30,000 characters of each result: the beginning, the end and the path of the complete text, which it can search. It applies to every tool, to `!` and to `/ssh run`. A web page of 5 MB used to arrive whole and could make the turn fail. The terminal still shows the whole output of `!`.
+- `index` and `load` return up to 128 KiB instead of 512.
 - `/help`, `/tools`, `/sp`, `/clear`, `/think` and `/rpm` no longer interrupt the agent, like `/config`.
 - The standard input of commands is empty. The ones that read it used to wait until their time ran out.
 - Pasted text waits until you press Enter. Several lines are shown as `[Pasted #1: 12 lines]` and never run as commands.
@@ -49,6 +51,9 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - A message sent while the model answers cancels that request at once. It used to wait for the complete response, which was never shown.
 - `/exit`, `Ctrl+C` and a new message stop the command in progress, with every process that it started. `/exit` used to wait for it up to a minute, and `Ctrl+C` took six seconds and ended with an error.
 - A command that exceeds 60 seconds no longer leaves processes running.
+- Results are not repeated to the model. The output of a failed command was sent two or three times, and the result of `run` and of many MCP tools, twice.
+- `issues` sends what matters of each issue, a quarter of the text. Each one used to arrive after a notice that said that it could not be shown.
+- `run` no longer fails when the result is a `BigInt`.
 - Downloads, MCP tools and the code of `run` also stop when you interrupt the agent.
 - An interrupted message stays in the history, also after changing the model, and `/rewrite` can replace it.
 - `Ctrl+Z` followed by `fg` no longer ends the session.

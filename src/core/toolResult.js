@@ -1,8 +1,40 @@
+import { isDeepStrictEqual } from "node:util";
 import { contentBlocks, describeBlock } from "../infrastructure/contentBlocks.js";
 
 /** Approximate size of an interrupted batch in the history: a larger one could make every later request fail. */
 const MAX_NOTE_CHARS = 20_000;
 const MIN_BLOCK_CHARS = 200;
+
+/**
+ * @param {string} text - Text of a block.
+ * @returns {unknown} Its value if it is JSON, or the same text.
+ */
+function valueOf(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+/**
+ * Removes the structured result of an MCP server if its text says the same. The protocol asks servers to
+ * send both, for older clients, and its Python SDK wraps simple values and lists as {"result": value}.
+ * @param {Record<string, unknown>} metadata - Fields next to the content.
+ * @param {Array<object>} blocks - Normalized content.
+ * @returns {Record<string, unknown>} Metadata that adds something to the content.
+ */
+function withoutCopy(metadata, blocks) {
+  const { structuredContent, ...others } = metadata;
+  const texts = blocks.filter(({ type }) => type === "text").map(({ text }) => text);
+  if (!structuredContent || !texts.length) return metadata;
+  const values = texts.map(valueOf);
+  const shown = [texts, values, ...texts, ...values];
+  const keys = Object.keys(structuredContent);
+  const candidates = [structuredContent, ...(keys.join() === "result" ? Object.values(structuredContent) : [])];
+  const repeated = candidates.some((value) => shown.some((other) => isDeepStrictEqual(value, other)));
+  return repeated ? others : metadata;
+}
 
 /**
  * Normalizes tool returns while keeping remote metadata and local control actions separate.
@@ -32,11 +64,12 @@ export function normalizeToolResult(value, success = true) {
   }
   if (Array.isArray(content)) payload = content;
   if (action) payload = action.content;
+  const blocks = contentBlocks(payload);
   return {
     kind: "tool-result",
     isError: !success || isError === true,
-    content: contentBlocks(payload),
-    metadata: Array.isArray(content) ? structuredClone(metadata) : {},
+    content: blocks,
+    metadata: Array.isArray(content) ? structuredClone(withoutCopy(metadata, blocks)) : {},
     action,
   };
 }
@@ -51,28 +84,35 @@ export function toolResultText(outcome) {
 }
 
 /**
+ * Writes the metadata of a result for the model.
+ * @param {object} outcome - Normalized result.
+ * @returns {string} Text, empty if there is none.
+ */
+export function metadataText(outcome) {
+  return Object.keys(outcome.metadata).length ? `[Tool metadata] ${JSON.stringify(outcome.metadata)}` : "";
+}
+
+/**
  * Lists the blocks of every result, each tool preceded by its status.
  * @param {Array} results - Executed results or parser errors.
- * @returns {Array<object>} Ordered, lossless blocks.
+ * @returns {Array<object>} Ordered blocks.
  */
 function resultBlocks(results) {
   return results.flatMap((entry) => {
     if (typeof entry === "string") return contentBlocks(entry);
     if (!entry.outcome) return contentBlocks(entry.result?.mime_type ? entry.result : entry.response);
     const { outcome } = entry;
-    const metadata = Object.keys(outcome.metadata).length
-      ? [{ type: "text", text: `[Tool metadata] ${JSON.stringify(outcome.metadata)}` }]
-      : [];
+    const metadata = metadataText(outcome);
     return [
       { type: "text", text: `[${entry.name || "tool"}] ${outcome.isError ? "✗ ERROR" : "✓ OK"}` },
       ...outcome.content,
-      ...metadata,
+      ...(metadata ? [{ type: "text", text: metadata }] : []),
     ];
   });
 }
 
 /**
- * Builds ordered model input with explicit status and lossless blocks per tool.
+ * Builds ordered model input with explicit status and every block of each tool.
  * @param {Array} results - Executed results or parser errors.
  * @returns {string|Array<object>} Model input.
  */
@@ -82,15 +122,24 @@ export function toolResultsContent(results) {
 }
 
 /**
- * Replaces the middle of a long text, keeping both ends.
+ * Replaces the middle of a long text, keeping both ends. Half a line could pass for a complete one, so it
+ * cuts between lines unless they are very long.
  * @param {string} text - Complete text.
  * @param {number} limit - Approximate length to keep.
  * @returns {string} Text within the limit.
  */
-function shorten(text, limit) {
+export function shorten(text, limit) {
   if (text.length <= limit) return text;
   const half = Math.floor(limit / 2);
-  return `${text.slice(0, half)}\n[... ${text.length - half * 2} characters omitted ...]\n${text.slice(-half)}`;
+  const start = text.slice(0, half);
+  const end = text.slice(-half);
+  const lastBreak = start.lastIndexOf("\n");
+  const firstBreak = end.indexOf("\n");
+  const head = lastBreak > half / 2 ? start.slice(0, lastBreak) : start;
+  const tail = firstBreak >= 0 && firstBreak < half / 2 ? end.slice(firstBreak + 1) : end;
+  const omitted = text.length - head.length - tail.length;
+  // A cut can also split an emoji, and half of one is not valid text.
+  return `${head}\n[... ${omitted} characters omitted ...]\n${tail}`.toWellFormed();
 }
 
 /**

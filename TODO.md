@@ -2,11 +2,11 @@
 
 ## Tareas pendientes
 
-Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, D33, D36, D37, D54, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md), igual que [D32, D34 y D35](docs/work-history-2026-12-27.md).
+Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, D33, D36, D37, D54, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md), igual que [D32, D34, D35 y D40](docs/work-history-2026-12-27.md).
 
-**Estado al 2026-12-27:** 1.348 pruebas aprobadas y 95,98 % de líneas cubiertas. En seguridad solo queda D57, de prioridad baja.
+**Estado al 2026-12-27:** 1.364 pruebas aprobadas y 96,00 % de líneas cubiertas. En seguridad solo queda D57, de prioridad baja.
 
-**Para retomar:** queda una de prioridad alta, D40. Después, D59 y D55, que son chicas. Los modelos predeterminados que eligió D54 todavía no se probaron con un pedido real, porque para eso hay que usar las claves de la persona.
+**Para retomar:** no quedan tareas de prioridad alta. Conviene seguir con D59, D55 y D60, que son chicas, y después D42, que completa a D40. Los modelos predeterminados que eligió D54 todavía no se probaron con un pedido real, porque para eso hay que usar las claves de la persona.
 
 **Al terminar una tarea:** sale de este archivo y pasa al historial del día, `docs/work-history-AAAA-MM-DD.md`, y el cambio se anota en `CHANGELOG.md`. Cómo correr las pruebas y los controles está en `docs/development.md`.
 
@@ -40,12 +40,12 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
   - **Dónde:** `process` en `src/core/turnProcessor.js`.
   - **Propuesta:** usar la misma nota que D36, salvo cuando el proveedor rechazó el contenido: conservarlo haría fallar todos los pedidos siguientes.
 
-### Menos tokens
+- [ ] **D60 · Media · S · `url` puede agotar la memoria con una página grande.**
+  - **Problema:** `elinks` usa unas 200 veces el tamaño de la página: 143 MB con 0,5 MB, 489 MB con 2 MB y 890 MB con 5 MB. Se aceptan descargas de hasta 10 MB. En un equipo de 1,8 GB, dos páginas de 5 MB a la vez lo dejaron sin memoria durante casi dos minutos.
+  - **Dónde:** `#renderHtml` en `src/tools/webTools.js`.
+  - **Propuesta:** pasarle a `elinks` solo el primer MB, con un aviso, o limitar su memoria con `prlimit`, como en `run`. Con el tope de D40, el modelo recibe 30.000 caracteres de todos modos.
 
-- [ ] **D40 · Alta · M · Un tope común para los resultados de las herramientas.**
-  - **Problema:** cada herramienta decide su límite y algunas no tienen: `url` devolvió 5 millones de caracteres y `execute`, 1 millón. Un solo resultado así puede superar el contexto y hacer fallar el turno. También hay copias: si un comando falla, stdout viaja dos veces y stderr, tres; el resultado de `run`, dos.
-  - **Dónde:** `src/core/toolResult.js`, `src/tools/systemTools.js` y `src/tools/evalWorker.js`. Por lectura: `diff`, MCP e `issues`, que envía el objeto completo de la API por cada issue.
-  - **Propuesta:** un límite único en `ExecutionEngine`, por ejemplo 30 KB con el principio, el final y un aviso. Dejar el texto completo en un archivo temporal que el agente pueda consultar con `tail` o `grep`. Quitar las copias y enviar de cada issue solo lo útil.
+### Menos tokens
 
 - [ ] **D41 · Media · M · Un catálogo más corto y más claro.**
   - **Problema:** el prompt ofrece 53 herramientas, pero en el registro de este repositorio (103 sesiones, 860 llamadas) se usaron 10: `read`, `grep`, `replace`, `execute`, `list`, `glob`, `write`, `eslint`, `tail` y `remove`. `reloadTools` hasta rompe otras: deja `token`, `reset` y `nickname` fallando hasta reiniciar. Las firmas no indican qué es opcional ni qué valores se aceptan, así que el modelo lo descubre fallando. El texto dice que las herramientas devuelven `undefined`, pero recibe `[write] ✓ OK`.
@@ -55,7 +55,7 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
 - [ ] **D42 · Media · S · Leer solo las líneas necesarias.**
   - **Problema:** `read` envía el archivo entero para ver 20 líneas y rechaza los de más de 100 KB con `File too large`, sin decir qué hacer. De esos, solo se puede leer el final con `tail`.
   - **Dónde:** `src/tools/fileTools.js` y `src/shared/schemas.js`.
-  - **Propuesta:** `read(path, from?, to?)`, con el total de líneas en la respuesta y un error que sugiera el rango. Devolver `grep` como `archivo:línea: texto` en vez de JSON: con 10 resultados ocupó un 27 % menos.
+  - **Propuesta:** `read(path, from?, to?)`, con el total de líneas en la respuesta y un error que sugiera el rango. Con eso, `read` puede pasar al tope común de D40 y leer por partes los resultados guardados. Devolver `grep` como `archivo:línea: texto` en vez de JSON: con 10 resultados ocupó un 27 % menos.
 
 - [ ] **D43 · Media · M · Medir los tokens reales.**
   - **Problema:** el lema es «Cada token cuenta», pero no se cuentan: se descarta el `usage` que informan los proveedores y se muestra una estimación por caracteres.
@@ -125,6 +125,7 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
   - [ ] Lo que se escribe mientras llega una respuesta se mezcla con ella en la pantalla y, al interrumpirla, queda un renglón de más.
   - [ ] `session.log` se crea legible para otros usuarios del equipo y crece sin límite. Usar permisos `0600` y rotarlo.
   - [ ] `/connect .` se conecta al primer proveedor de la lista.
+  - [ ] `/trunc` puede cortar un emoji por la mitad y dejar un texto inválido. Usar `toWellFormed()`, como en D40.
   - [ ] Por lectura: `/models` puede esperar 10 minutos si el catálogo no responde, y en Cloudflare no hay límite.
   - [ ] Por lectura: sin `mcp.json`, `/mcp` muestra un error en lugar de «no hay servidores».
 
@@ -145,7 +146,7 @@ Son funciones nuevas, no fallas. Falta elegir cuáles valen la pena.
 
 Los trabajos completados y sus verificaciones se conservan en:
 
-- [D32, D34 y D35, búsquedas con `grep` y `glob`, pegado de texto, mensajes durante una respuesta y comandos que no se detenían — 2026-12-27](docs/work-history-2026-12-27.md).
+- [D32, D34, D35 y D40, búsquedas con `grep` y `glob`, pegado de texto, mensajes durante una respuesta, comandos que no se detenían y tope para los resultados — 2026-12-27](docs/work-history-2026-12-27.md).
 - [D27 a D31, D33, D36, D37, D54, D56 y D58, confianza por proyecto, credenciales, repositorios git, cabeceras web, modelos predeterminados, terminal, formato de las respuestas, `/execute`, codificación, interrupciones y respuestas cortadas — 2026-12-26](docs/work-history-2026-12-26.md).
 - [D25 y D26, respuestas vacías, llamadas rechazadas y límite de salida — 2026-12-25](docs/work-history-2026-12-25.md).
 - [Correcciones, diagnóstico D01–D24 y versión 4.0.0 — 2026-12-23](docs/work-history-2026-12-23.md).

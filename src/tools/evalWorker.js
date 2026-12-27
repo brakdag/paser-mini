@@ -4,6 +4,16 @@ import { readFileSync } from "node:fs";
 import PathValidator from "../utils/pathValidator.js";
 
 /**
+ * Keeps a result that JSON would lose or reject, by writing it as text.
+ * @param {unknown} value - Result of the code.
+ * @returns {unknown} Value for JSON.
+ */
+function serializable(value) {
+  const lost = ["bigint", "function", "symbol"].includes(typeof value);
+  return lost || (typeof value === "number" && !Number.isFinite(value)) ? String(value) : value;
+}
+
+/**
  * Evaluates one call inside the operating-system sandbox created by EvalTools.
  * VM scope separation is for convenience; Bubblewrap supplies the boundary.
  */
@@ -176,11 +186,6 @@ class EvalTools {
 
       // The parent terminates the entire PID namespace at the deadline.
       if (result && typeof result.then === "function") result = await result;
-
-      if (result !== undefined) {
-        const safeResult = typeof result === "object" ? this.#safeStringify(result) : result;
-        this.#log("RETURN", [safeResult]);
-      }
     } catch (err) {
       this.#log("CRASH", [err.message]);
       throw err; // Propagate the error to the engine
@@ -195,7 +200,7 @@ class EvalTools {
    */
   async executeJS(code) {
     const output = await this.#execute(code);
-    return JSON.stringify({ result: output.result, trace: output.trace }, null, 2);
+    return JSON.stringify({ result: serializable(output.result), trace: output.trace }, null, 2);
   }
 }
 

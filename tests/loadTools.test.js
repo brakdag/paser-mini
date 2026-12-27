@@ -345,6 +345,30 @@ describe("loadTools", () => {
     assert.strictEqual(duplicate.split(`Content-ID: ${id}`).length - 1, 1);
   });
 
+  it("keeps the index and a batch below 128 KiB, where one file of the maximum size still fits", async (t) => {
+    const { tools, write } = await fixture(t);
+    await write("a.txt", "a".repeat(100 * 1024));
+    await write("b.txt", "b".repeat(60 * 1024));
+    await write("c.txt", "c".repeat(60 * 1024));
+    const { files } = JSON.parse(await tools.index());
+    const [a, b, c] = ["a.txt", "b.txt", "c.txt"].map((name) => files.find((file) => file.path === name).id);
+    assert.match(await tools.load(String(a)), /a{102400}\n---çç--\n$/);
+    const two = await tools.load(`${b},${c}`);
+    assert.doesNotMatch(two, /Batch truncated/);
+    const three = await tools.load(`${b},${a},${c}`);
+    assert.match(three, /b{61440}/);
+    assert.match(three, /Batch byte limit of 131072 reached/);
+    assert.ok(Buffer.byteLength(three) <= 128 * 1024);
+    // Long names make a long index.
+    const folder = "d".repeat(200);
+    await Promise.all(
+      Array.from({ length: 700 }, (_, index) => write(path.join(folder, `${index}${"n".repeat(200)}`), "")),
+    );
+    const listing = await tools.index();
+    assert.ok(Buffer.byteLength(listing) <= 128 * 1024);
+    assert.strictEqual(JSON.parse(listing).truncated, true);
+  });
+
   it("bounds ignore-file size and skips subtrees with unreadable rules", async (t) => {
     const { tools, write } = await fixture(t);
     await write("sub/.gitignore", "x".repeat(64 * 1024 + 1));
