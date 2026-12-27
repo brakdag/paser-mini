@@ -187,3 +187,12 @@
 - **Sin inventar:** una respuesta interrumpida o sin datos figura como `without data`. Las bloqueadas, vacías o cortadas sí se cuentan, porque también gastan.
 - **Pruebas:** con los formatos que documenta cada uno de los once proveedores. Se rompieron a propósito 17 protecciones, y las pruebas las detectaron todas.
 - **Sin cubrir:** `--pipeline` no muestra la cuenta, porque una corrida exitosa no debe escribir nada en stderr. No se comparó con pedidos reales, porque hacen falta las claves. `/config`, `/trunc` y la herramienta `token` siguen usando la estimación por caracteres.
+
+**D62 · Comprobar que los modelos predeterminados responden.** Lista la herramienta; falta correrla con las claves de la persona, y eso sigue en el TODO.
+
+- **`npm run check:models -- --live`:** le hace una pregunta corta al modelo predeterminado de cada proveedor que tenga clave, a todos a la vez, y muestra si responde, en cuánto tiempo, los tokens o el error. Se puede elegir a cuáles: `-- --live groq gemini`.
+- **Igual que una sesión:** usa los mismos adaptadores, con streaming, nivel de pensamiento y límites. El sondeo que ya existía pedía un solo token y no los probaba.
+- **Un intento,** para ver el primer error y no el último. Una respuesta cortada por el límite cuenta como problema.
+- **Claves:** salen del entorno o del `.env` de este repositorio. Si el proveedor repite la clave en el error, se muestra su nombre. Si no hay ninguna, el comando falla en vez de decir que está todo bien.
+- **El control semanal de GitHub sigue sin instalar nada:** una prueba lo corre en una carpeta sin dependencias.
+- **Pruebas:** con proveedores simulados. Se rompieron a propósito 9 protecciones. Dos no se notaban: a una le faltaba una prueba, y la otra sobraba y se quitó.

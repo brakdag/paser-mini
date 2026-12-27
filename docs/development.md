@@ -46,7 +46,17 @@ GitHub runs it every Monday, and in the pull requests that change those names
 60 days without activity in the repository, GitHub disables the schedule and it has to be enabled again.
 
 A model that passes exists, but it may not answer: providers cut their free plans without notice, and only a
-real request can tell.
+real request can tell. `npm run check:models -- --live` sends one short question to the default model of each
+provider, in the same way as a session, and shows how long it takes, its tokens or the error:
+
+```text
+✓ GROQ openai/gpt-oss-20b: 0.8 s, 1 request · 81 input · 25 output (15 thinking)
+✗ OPENROUTER google/gemma-4-31b-it:free: 0.5 s, [HTTP 429] Rate limit exceeded
+- COHERE was not asked: COHERE_API_KEY not defined
+```
+
+It uses your keys, from the environment or from the `.env` of this repository, and only asks the providers that have
+one. Add their names to ask only some: `npm run check:models -- --live groq gemini`. CI never runs it.
 
 ## Maintenance
 
