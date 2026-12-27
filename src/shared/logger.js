@@ -18,6 +18,7 @@ const circularReplacer = () => {
   };
 };
 
+/** @type {Record<string, number>} */
 const LEVELS = { off: 0, error: 1, warn: 2, info: 3, debug: 4 };
 const MAX_LOG_BYTES = 1024 * 1024;
 const MAX_ENTRY_BYTES = 16 * 1024;
@@ -39,7 +40,9 @@ class Logger {
     this.technicalFailed = false;
     this.closed = false;
 
+    /** @type {fs.WriteStream|null} */
     this.sessionStream = null;
+    /** @type {Promise<void>|null} */
     this.shutdownPromise = null;
   }
 
@@ -226,7 +229,7 @@ class Logger {
     const nick = this.agentNickname || "agent";
     // The log is read in a terminal, where control sequences would act.
     const logEntry = `[${time}] <${terminalText(nick)}> * thought: ${terminalText(msg)}\n`;
-    this.sessionStream.write(logEntry);
+    this.sessionStream?.write(logEntry);
   }
 
   /**
@@ -238,7 +241,7 @@ class Logger {
   writeRawToSession(text) {
     if (this.closed) return;
     this.start();
-    this.sessionStream.write(`${text}\n`);
+    this.sessionStream?.write(`${text}\n`);
   }
 
   /**

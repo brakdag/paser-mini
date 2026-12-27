@@ -71,12 +71,13 @@ function excerpt(line, index) {
  * @param {string[]} request.files - Paths relative to it, in the order of the results.
  * @param {string} request.source - Regular expression.
  * @param {number} request.limit - Matches to return. The others are only counted.
- * @returns {Promise<{matches: object[], counts: Array<[string, number]>, large: string[]}>} First matches,
+ * @returns {Promise<{matches: Array<{file: string, line: number, content: string}>, counts: Array<[string, number]>, large: string[]}>} First matches,
  *   matches in each file, and files that were too large to read.
  */
 export async function searchFiles({ root, files, source, limit }) {
   const expression = new RegExp(source, "i");
   const anywhere = new RegExp(source, "im");
+  /** @type {Awaited<ReturnType<typeof searchFiles>>} */
   const result = { matches: [], counts: [], large: [] };
   /**
    * @param {string} file - Relative path.

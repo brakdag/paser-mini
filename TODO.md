@@ -45,9 +45,10 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
 
 - [ ] **D48 · Baja · S · Decidir qué hacer con `github_instruction`.** Está en `systemInstruction.json` y nunca llega al modelo: pide un plan de trabajo antes de los cambios y avances en los comentarios. Conectarla al modo GitHub o borrarla.
 
-- [ ] **D49 · Media · L · Describir los contratos principales.**
-  - **Problema:** 337 parámetros y propiedades están documentados como `object`, así que el control de tipos casi no protege a `ui`, `assistant` ni a la sesión. Con `--strict` hay 1.111 errores en `src/`, y 685 son propiedades desconocidas.
-  - **Propuesta:** definir `Ui`, `Assistant`, `Session` y `ConfigStore` con `@typedef`, y hacer que `TerminalUI`, `PipelineUI` y `GitHubUI` cumplan el primero. Después, activar `strict` por carpeta, empezando por `utils` (21 errores) y `shared` (42).
+- [ ] **D49 · Media · M · Extender el modo estricto de los tipos.**
+  - **Hecho:** los contratos están en `src/shared/contracts.js`, y `formats`, `shared` y `utils` se controlan en modo estricto, sin excepciones.
+  - **Falta:** 786 avisos estrictos: 328 en `core`, 259 en `infrastructure`, 178 en `tools` y 21 en `app.js`. La mayoría son parámetros documentados como `object`.
+  - **Propuesta:** seguir por `tools`, que solo depende de lo que ya está, después `infrastructure` y al final `core`. Al terminar una carpeta, sumarla a `STRICT_FOLDERS` en `scripts/typecheck.js`.
 
 - [ ] **D50 · Baja · M · Menos comentarios y más útiles.**
   - **Problema:** un tercio de `src/` son comentarios, porque ESLint exige JSDoc hasta en las funciones flecha. Hay 71 líneas que dicen «Always true» o «True if the operation succeeded» en comandos que devuelven `true` incluso cuando fallan.

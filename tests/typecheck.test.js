@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { collectDiagnostics, compareBaseline } from "../scripts/typecheck.js";
+import { collectDiagnostics, collectStrictErrors, compareBaseline } from "../scripts/typecheck.js";
 
 test("type control detects real regressions, multiplicity, changed expressions and resolved debt", (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "paser-types-"));
@@ -49,4 +49,24 @@ test("type control never baselines syntax, configuration or missing module error
   assert.throws(() => collectDiagnostics(root), /TS2307/);
   fs.writeFileSync(config, "{invalid");
   assert.throws(() => collectDiagnostics(root));
+});
+
+test("the strict control only reports its folders, also what the normal one accepts", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "paser-types-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const compilerOptions = { checkJs: true, noEmit: true, skipLibCheck: true, types: [], lib: ["esnext"] };
+  fs.writeFileSync(path.join(root, "jsconfig.json"), JSON.stringify({ compilerOptions, include: ["**/*.js"] }));
+  fs.mkdirSync(path.join(root, "strict"));
+  fs.mkdirSync(path.join(root, "other"));
+  const code =
+    "/** @param {string|null} text - Text. @returns {number} Length. */\nexport const size = (text) => text.length;";
+  fs.writeFileSync(path.join(root, "strict", "code.js"), code);
+  fs.writeFileSync(path.join(root, "other", "code.js"), code);
+  assert.deepEqual(collectDiagnostics(root), []);
+  const errors = collectStrictErrors(root, ["strict"]);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /^strict\/code\.js\(2,31\): error TS18047: 'text' is possibly 'null'/);
+  // A caught error can be anything, but checking it every time would only add noise.
+  fs.writeFileSync(path.join(root, "strict", "code.js"), "try { JSON.parse(''); } catch (error) { error.message; }");
+  assert.deepEqual(collectStrictErrors(root, ["strict"]), []);
 });

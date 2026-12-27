@@ -1,4 +1,5 @@
 /** Characters of the LaTeX commands that models write in plain text, such as `$\rightarrow$`. */
+/** @type {Record<string, string>} */
 const SYMBOLS = {
   // Arrows
   rightarrow: "→",

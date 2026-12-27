@@ -17,6 +17,7 @@ class SchemaValidator {
    * Initializes the SchemaValidator with an empty registry of schemas.
    */
   constructor() {
+    /** @type {Map<string, import("zod").ZodType>} */
     this.schemas = new Map();
     this.aliases = new Map();
   }
@@ -57,7 +58,7 @@ class SchemaValidator {
 
     let normalized;
     try {
-      normalized = normalizeArgumentNames(args, this.aliases.get(toolName));
+      normalized = normalizeArgumentNames(/** @type {Record<string, unknown>} */ (args), this.aliases.get(toolName));
     } catch (error) {
       return new ValidationResult(false, [error.message]);
     }

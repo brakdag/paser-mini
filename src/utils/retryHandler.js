@@ -1,6 +1,8 @@
 import { setTimeout as delay } from "node:timers/promises";
 import RequestBudget from "./requestBudget.js";
 
+/** @import {TransportError} from "../shared/exceptions/apiError.js" */
+
 /**
  * Handles exponential backoff retries with a maximum cap.
  */
@@ -55,7 +57,7 @@ class RetryHandler {
 
   /**
    * Checks if an error is recoverable based on its message or type.
-   * @param {import("../shared/exceptions/apiError.js").TransportError} error - The error to check.
+   * @param {TransportError} error - The error to check.
    * @param {Array<string>} recoverableMessages - List of error messages that trigger a retry.
    * @returns {boolean} True if the error is recoverable.
    * @private
@@ -91,7 +93,7 @@ class RetryHandler {
   }
 
   /**
-   * @param {object} error - Provider error.
+   * @param {TransportError} error - Provider error.
    * @returns {number} Wait in milliseconds that the provider asks for, in a header or in its own format.
    */
   _serverDelay(error) {
@@ -100,12 +102,12 @@ class RetryHandler {
 
   /**
    * Reads Retry-After as delta seconds or an HTTP date, without shortening it.
-   * @param {object} error - Provider error retaining its response headers.
+   * @param {TransportError} error - Provider error retaining its response headers.
    * @returns {number} Server delay in milliseconds; zero for an invalid header.
    */
   _headerDelay(error) {
-    const headers = error.response?.headers;
-    const value = headers?.get?.("retry-after") ?? headers?.["retry-after"] ?? headers?.["Retry-After"];
+    const headers = Object(error.response?.headers);
+    const value = headers.get?.("retry-after") ?? headers["retry-after"] ?? headers["Retry-After"];
     if (typeof value !== "string" && typeof value !== "number") return 0;
     const text = String(value).trim();
     if (/^\d+$/u.test(text)) return Number(text) * 1000;
@@ -120,7 +122,7 @@ class RetryHandler {
    * @param {(signal: AbortSignal) => Promise<T>} fn - One transport attempt.
    * @param {object} [options] - Request policy and cancellation.
    * @param {Array<string>} [options.recoverableErrors] - Provider domain failures to retry.
-   * @param {(attempt: number, error: Error, formattedDelay: string) => void} [options.onRetry] - Retry notification.
+   * @param {((attempt: number, error: Error, formattedDelay: string) => void)|null} [options.onRetry] - Retry notification.
    * @param {AbortSignal} [options.signal] - Caller cancellation.
    * @param {RequestBudget} [options.budget] - Deadline including prior rate-limit waits.
    * @returns {Promise<T>} Successful response.
