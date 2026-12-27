@@ -4,7 +4,7 @@ import { currentSignal } from "../shared/cancellation.js";
 import { environmentVariable } from "../shared/environment.js";
 import logger from "../shared/logger.js";
 
-/** @import {JsonSchema, ServerConfig, Tools} from "../shared/contracts.js" */
+/** @import {JsonSchema, ServerConfig, Tools, Ui} from "../shared/contracts.js" */
 /** @import {Client} from "@modelcontextprotocol/sdk/client/index.js" */
 
 /** @typedef {import("@modelcontextprotocol/sdk/shared/transport.js").Transport & {stderr?: import("node:stream").Stream|null}} Transport */
@@ -54,8 +54,10 @@ class McpManager {
     this.clients = new Map();
     /** @type {Map<string, {names: string[], safeName: string, config: string}>} */
     this.registrations = new Map();
-    /** @type {Map<string, string>} */
+    /** @type {Map<string, string>} Why a server that should be connected is not. */
     this.errors = new Map();
+    /** @type {Pick<Ui, "showActivity"|"displayError">|null} Where it says what it is doing; embedded callers may omit it. */
+    this.ui = null;
     this.pending = Promise.resolve();
     this.connecting = new Set();
     this.stopping = false;
@@ -80,7 +82,8 @@ class McpManager {
   }
 
   /**
-   * Initializes the manager by reading mcp.json and connecting to all configured servers.
+   * Initializes the manager by reading mcp.json and connecting to all configured servers. It tells the user
+   * which ones cannot be used.
    * @returns {Promise<void>}
    */
   initialize() {
@@ -95,6 +98,7 @@ class McpManager {
       } catch (err) {
         if (err.code !== "ENOENT") {
           logger.error(`[McpManager] Failed to read MCP configuration: ${err.message}`);
+          this.ui?.displayError(`The MCP servers did not change, because mcp.json cannot be read: ${err.message}`);
           return;
         }
         servers = {};
@@ -112,10 +116,15 @@ class McpManager {
           }
         }),
       );
+      this.errors.clear();
       // Stable configuration order also makes collision diagnostics deterministic.
       for (const [name, config] of Object.entries(servers)) {
         if (config && config.enabled !== false) await this._connectServer(name, config);
       }
+      if (this.stopping) return;
+      this.errors.forEach((reason, name) =>
+        this.ui?.displayError(`MCP server '${name}' is not connected: ${reason}. /reload tries again.`),
+      );
     });
   }
 
@@ -221,13 +230,12 @@ class McpManager {
   _canConnect(serverName, serverConfig) {
     if (this.stopping || this.clients.has(serverName) || serverConfig.enabled === false) return false;
     if (this.isApproved(serverName, serverConfig)) return true;
-    this.errors.set(serverName, "not approved for this project");
     logger.warn(`[McpManager] ${serverName} was not started: it is not approved for this project`);
     return false;
   }
 
   /**
-   * Publishes a connection only after complete discovery and collision validation.
+   * Connects a server, says so meanwhile, and keeps the reason if it cannot.
    * @param {string} serverName - Logical server name.
    * @param {ServerConfig} serverConfig - Transport configuration.
    * @returns {Promise<void>} Completion of connection attempt.
@@ -235,6 +243,31 @@ class McpManager {
    */
   async _connectServer(serverName, serverConfig) {
     if (!this._canConnect(serverName, serverConfig)) return;
+    const signal = currentSignal();
+    // Before the conversation starts, nobody can go on without the server.
+    this.ui?.showActivity?.(`Connecting to the MCP server ${serverName}`, signal ? undefined : "Ctrl+C exits.");
+    try {
+      signal?.throwIfAborted();
+      await this._publishServer(serverName, serverConfig, signal);
+      this.errors.delete(serverName);
+    } catch (err) {
+      this.errors.set(serverName, signal?.aborted ? "interrupted" : err.message.replace(/^MCP error -?\d+: /, ""));
+      logger.error(`[McpManager] Failed to connect to ${serverName}: ${err.message}`);
+    } finally {
+      this.ui?.showActivity?.("");
+    }
+  }
+
+  /**
+   * Publishes a connection only after complete discovery and collision validation.
+   * @param {string} serverName - Logical server name.
+   * @param {ServerConfig} serverConfig - Transport configuration.
+   * @param {AbortSignal} [signal] - Cancellation.
+   * @returns {Promise<void>} The tools are available.
+   * @throws {Error} If the server cannot be used. It is closed.
+   * @private
+   */
+  async _publishServer(serverName, serverConfig, signal) {
     /** @type {Client|undefined} */
     let client;
     /** @type {Transport|undefined} */
@@ -255,16 +288,17 @@ class McpManager {
       /** Removes the catalog when the SDK reports a closed connection. */
       client.onclose = () => {
         closed = true;
-        if (this.clients.get(serverName) === client) this._removeRegistration(serverName);
+        if (this.clients.get(serverName) !== client) return;
+        this._removeRegistration(serverName);
+        this.errors.set(serverName, "it closed the connection");
       };
       this.connecting.add(client);
-      await client.connect(transport);
+      await client.connect(transport, { signal });
       if (this.stopping) throw new Error("MCP manager is shutting down");
       const discovered = await this._discoverTools(client, () => closed || this.stopping);
       const { tools, schemas } = this._buildRegistrations(serverName, safeServerName, client, discovered);
       if (closed || this.stopping) throw new Error("MCP connection closed during discovery");
       this.clients.set(serverName, client);
-      this.errors.delete(serverName);
       this.registrations.set(serverName, {
         names: Object.keys(tools),
         safeName: safeServerName,
@@ -273,14 +307,12 @@ class McpManager {
       Object.assign(this.tools, tools);
       Object.assign(this.schemas, schemas);
     } catch (err) {
-      this.errors.set(serverName, err.message);
-      logger.error(`[McpManager] Failed to connect to ${serverName}: ${err.message}`);
       try {
-        if (client) await client.close();
-        else if (transport) await transport.close();
+        await (client ?? transport)?.close();
       } catch (closeError) {
         logger.warn(`[McpManager] Failed to clean up ${serverName}: ${closeError.message}`);
       }
+      throw err;
     } finally {
       this.connecting.delete(client);
     }
@@ -353,7 +385,8 @@ class McpManager {
     for (let page = 0; ; page += 1) {
       if (isInterrupted()) throw new Error("MCP connection closed during discovery");
       if (page >= 100) throw new Error("MCP tool discovery page limit reached");
-      const response = await client.listTools(cursor === undefined ? undefined : { cursor });
+      const params = cursor === undefined ? undefined : { cursor };
+      const response = await client.listTools(params, { signal: currentSignal() });
       if (!Array.isArray(response?.tools)) throw new Error("Invalid MCP tool discovery response");
       discovered.push(...response.tools);
       cursor = response.nextCursor;

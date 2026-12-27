@@ -7,6 +7,7 @@ import { PassThrough } from "node:stream";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import mcpManager, { McpManager } from "../src/infrastructure/mcpManager.js";
 import { SystemPromptManager } from "../src/core/systemPromptManager.js";
+import { runCancellable } from "../src/shared/cancellation.js";
 import logger from "../src/shared/logger.js";
 
 test("stdio MCP receives resolved environment overrides without changing the parent environment", async (t) => {
@@ -445,4 +446,122 @@ test("stderr from local servers is forwarded as warnings, and cleanup failures a
   });
   assert.ok(warnings.some((message) => message === "[MCP:logged] boot line"));
   await second.shutdown();
+});
+
+/**
+ * Creates a manager that reads its servers from a temporary file and records what the user sees.
+ * @param {object} t - Test context.
+ * @param {object} mcpServers - Servers. Their command says how they behave.
+ * @returns {Promise<{manager: McpManager, started: string[], errors: string[], activities: string[][], save: (text: string) => Promise<void>}>} The manager and what it did.
+ */
+async function reportingManager(t, mcpServers) {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "paser-mcp-report-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const started = [];
+  const errors = [];
+  const activities = [];
+  const configPath = path.join(dir, "mcp.json");
+  const manager = new McpManager({
+    configPath,
+    createStdioTransport({ command }) {
+      started.push(command);
+      return { stderr: new PassThrough(), command };
+    },
+  });
+  manager.ui = {
+    displayError(text) {
+      errors.push(text);
+    },
+    showActivity(...args) {
+      activities.push(args);
+    },
+  };
+  const save = (text) => fs.writeFile(configPath, text);
+  await save(JSON.stringify({ mcpServers }));
+  return { manager, started, errors, activities, save };
+}
+
+test("the user learns which server is being connected, and why one cannot be used", async (t) => {
+  mockServer(t);
+  t.mock.method(Client.prototype, "connect", async ({ command }) => {
+    if (command === "silent") throw new Error("MCP error -32001: Request timed out");
+  });
+  const servers = {
+    works: { command: "works" },
+    fails: { command: "silent" },
+    off: { command: "silent", enabled: false },
+    declined: { command: "silent" },
+  };
+  const { manager, errors, activities, save } = await reportingManager(t, servers);
+  manager.trust = {
+    allowsServer(name) {
+      return name !== "declined";
+    },
+    approveServer() {},
+  };
+  await manager.initialize();
+  assert.deepEqual(activities, [
+    ["Connecting to the MCP server works", "Ctrl+C exits."],
+    [""],
+    ["Connecting to the MCP server fails", "Ctrl+C exits."],
+    [""],
+  ]);
+  assert.deepEqual(errors, ["MCP server 'fails' is not connected: Request timed out. /reload tries again."]);
+
+  await save(JSON.stringify({ mcpServers: { works: servers.works } }));
+  await manager.initialize();
+  assert.equal(errors.length, 1, "a server that is not wanted any more is not a failure");
+  assert.equal(manager.errors.size, 0);
+  manager.clients.get("works").onclose();
+  assert.equal(manager.errors.get("works"), "it closed the connection");
+
+  await save("{ not json");
+  await manager.initialize();
+  assert.match(errors[1], /^The MCP servers did not change, because mcp\.json cannot be read: .*JSON/);
+});
+
+/** @type {Array<"connect"|"listTools">} */
+const phases = ["connect", "listTools"];
+phases.forEach((phase) => {
+  test(`an interruption during ${phase} goes on without the servers`, { timeout: 5000 }, async (t) => {
+    mockServer(t);
+    const waiting = Promise.withResolvers();
+    t.mock.method(
+      Client.prototype,
+      phase,
+      (_params, { signal }) =>
+        new Promise((_, reject) => {
+          signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+          waiting.resolve();
+        }),
+    );
+    const { manager, started, errors, activities } = await reportingManager(t, {
+      first: { command: "first" },
+      second: { command: "second" },
+    });
+    const controller = new AbortController();
+    const running = runCancellable(() => manager.initialize(), controller.signal);
+    await waiting.promise;
+    controller.abort();
+    await running;
+    assert.deepEqual(started, ["first"]);
+    assert.deepEqual(
+      errors,
+      ["first", "second"].map((name) => `MCP server '${name}' is not connected: interrupted. /reload tries again.`),
+    );
+    // During a command, the hint is the common one: Ctrl+C stops it.
+    assert.deepEqual(activities[0], ["Connecting to the MCP server first", undefined]);
+    assert.equal(manager.clients.size, 0);
+  });
+});
+
+test("nobody is told about the servers when the application closes", async (t) => {
+  mockServer(t);
+  const { manager, errors } = await reportingManager(t, { first: { command: "first" } });
+  t.mock.method(Client.prototype, "connect", async () => {
+    manager.shutdown();
+    throw new Error("Connection closed");
+  });
+  await manager.initialize();
+  assert.deepEqual(errors, []);
 });

@@ -106,7 +106,8 @@ export class TerminalInput {
     const { commandHandler } = this;
     if (commandHandler?.interrupt()) {
       // What was typed stays in the line, unless it answers the command that stops, as in the menu of /connect.
-      if (this.inputResolver) this.#edit(() => Object.assign(Object(this.rl), { line: "", cursor: 0 }));
+      if (this.inputResolver || this.confirmationResolver)
+        this.#edit(() => Object.assign(Object(this.rl), { line: "", cursor: 0 }));
       this.#resolvePending();
       return;
     }

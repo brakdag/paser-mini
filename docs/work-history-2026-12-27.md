@@ -313,3 +313,13 @@
 - **De paso,** lo que se está escribiendo sigue a la vista entre una herramienta y otra, que había quedado sin cubrir en D53.
 - **Pruebas:** en una terminal real, y con un emulador que da lo que se ve en cada paso. Se rompieron a propósito 19 protecciones, y las pruebas las detectaron todas.
 - **Sin cubrir:** Gemini, Cohere y Z.AI siguen mostrando la respuesta completa al final. La de Gemini quedó en las ideas del TODO, porque hay que probarla con una clave real. `/reload` y `/mcp` no dicen qué servidor están conectando.
+
+**D66 · Saber qué pasa con los servidores MCP.** Terminada. Apareció al revisar D64 y D65, y cubre lo que las dos habían dejado afuera.
+
+- **Reproducido en la aplicación real, con servidores simulados:** uno que no responde dejaba la pantalla vacía hasta un minuto al abrir. Uno que fallaba no se mencionaba, y `/mcp` lo mostraba como `[ON]`. `/mcp on 1` respondía que ya estaba activado y no volvía a intentar.
+- **Ahora** la terminal dice qué servidor está conectando y, si no puede usarlo, por qué. También avisa si `mcp.json` no se puede leer, que antes solo quedaba en el registro.
+- **`/mcp`** muestra `[NOT CONNECTED]` con el motivo, también si el servidor se cerró durante la sesión. `/mcp on` vuelve a intentar.
+- **`Ctrl+C`** durante `/reload` o `/mcp on` sigue sin los servidores que faltan. Al abrir, cierra.
+- **El teclado se lee desde antes de conectar:** lo que se escribe mientras tanto queda para la conversación, y no se mezcla con lo que hay en la pantalla.
+- **Pruebas:** con servidores simulados, y en la aplicación real. Se rompieron a propósito 21 protecciones, y las pruebas las detectaron todas.
+- **Sin cubrir:** los servidores se conectan de a uno, así que la espera de varios lentos se suma. Hacerlo a la vez gastaría más memoria y cambiaría cuál queda cuando dos nombres chocan.

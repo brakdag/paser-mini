@@ -132,9 +132,11 @@ export class Terminal {
  * @param {object} [options] - Session options.
  * @param {string[]} [options.args] - Command-line arguments.
  * @param {object} [options.config] - Settings of the user.
+ * @param {Record<string, string>} [options.files] - Contents of some files of the project.
+ * @param {RegExp} [options.ready] - What to wait for, by default the prompt.
  * @returns {Promise<Terminal & {requests: string[], project: string, cancelled: Promise<unknown>}>} Running chat, the last message of the user in each request, and the moment when an endless reply is cancelled.
  */
-export async function startChat(t, replies, { args = [], config = {} } = {}) {
+export async function startChat(t, replies, { args = [], config = {}, files = {}, ready = /> / } = {}) {
   const requests = [];
   const cancelled = Promise.withResolvers();
   const server = http.createServer(async (request, response) => {
@@ -161,7 +163,8 @@ export async function startChat(t, replies, { args = [], config = {} } = {}) {
   const { port } = /** @type {import("node:net").AddressInfo} */ (server.address());
   const project = path.join(home, "project");
   await fs.mkdir(path.join(home, ".paser-mini"));
-  await fs.mkdir(project);
+  await fs.mkdir(path.join(project, ".paser-mini", "config"), { recursive: true });
+  await Promise.all(Object.entries(files).map(([name, text]) => fs.writeFile(path.join(project, name), text)));
   const settings = {
     provider: "COMPATIBLE",
     compatible_base_url: `http://127.0.0.1:${port}/v1`,
@@ -179,6 +182,6 @@ export async function startChat(t, replies, { args = [], config = {} } = {}) {
     PASER_MINI_LOG_LEVEL: "off",
   };
   const terminal = new Terminal(t, [MAIN, ...args], { cwd: project, env });
-  await terminal.until(/> /);
+  await terminal.until(ready);
   return Object.assign(terminal, { requests, project, cancelled: cancelled.promise });
 }
