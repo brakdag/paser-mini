@@ -67,6 +67,48 @@ describe("systemTools", REAL_TOOL, () => {
     assert.strictEqual(result, "output\nwarning");
   });
 
+  it("keeps the credentials of Paser Mini out of every command that the agent starts", async (t) => {
+    setEnvironment(t, { GROQ_API_KEY: "groq-secret", GITHUB_TOKEN: "github-secret", CLOUDFLARE_ACCOUNT_ID: "account" });
+    const { file, root } = await fixture(t);
+    const environments = [];
+    /**
+     * Records the environment of a subprocess.
+     * @param {...unknown} args - Command and options; the options go last.
+     * @returns {Promise<{stdout: string, stderr: string}>} Empty output.
+     */
+    const runner = async (...args) => {
+      environments.push(/** @type {{env: object}} */ (args.at(-1)).env);
+      return { stdout: "", stderr: "" };
+    };
+    const tools = new SystemTools({ execRunner: runner, execFileRunner: runner });
+    await tools.execute("env");
+    await tools.lintCode(file);
+    await tools.analyzeCode(file);
+    await tools.generateDocs(file, path.join(root, "docs"));
+    assert.strictEqual(environments.length, 4);
+    environments.forEach((env) => {
+      assert.strictEqual(env.GROQ_API_KEY, undefined);
+      assert.strictEqual(env.GITHUB_TOKEN, undefined);
+      assert.strictEqual(env.CLOUDFLARE_ACCOUNT_ID, "account");
+      assert.strictEqual(env.PATH, process.env.PATH);
+    });
+    // What the user types keeps the whole environment.
+    await tools.execute("env", { loginShell: true });
+    assert.strictEqual(environments[4].GROQ_API_KEY, "groq-secret");
+  });
+
+  it("replaces the credentials that still appear in the output of a command", async (t) => {
+    // Under another name they reach the command, like the contents of a file would.
+    setEnvironment(t, { GROQ_API_KEY: "groq-secret-value", OTHER: "groq-secret-value", ZAI_API_KEY: "short" });
+    assert.strictEqual(await systemTools.execute('printf "key: $OTHER, short"'), "key: [GROQ_API_KEY], short");
+    const failure = await systemTools.execute('echo "$OTHER"; echo "$OTHER" >&2; exit 3');
+    assert.strictEqual(failure.exitCode, 3);
+    assert.strictEqual(failure.stdout, "[GROQ_API_KEY]\n");
+    assert.strictEqual(failure.stderr, "[GROQ_API_KEY]\n");
+    assert.doesNotMatch(JSON.stringify(failure), /groq-secret-value/);
+    assert.strictEqual(await systemTools.execute('printf "$OTHER"', { loginShell: true }), "[GROQ_API_KEY]");
+  });
+
   it("uses the user's login shell with inherited PATH and literal command text", async (t) => {
     setEnvironment(t, { SHELL: "/custom/bin/zsh", PATH: "/custom/bin:/usr/bin:/bin" });
     const calls = [];

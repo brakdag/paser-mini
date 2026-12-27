@@ -4,9 +4,9 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import FileTools from "../src/tools/fileTools.js";
-import PathValidator from "../src/utils/pathValidator.js";
+import PathValidator, { PROTECTED_NAMES } from "../src/utils/pathValidator.js";
 
-const METADATA = [".git", ".paser-mini", ".codex", ".agents", ".aws"];
+const METADATA = [...PROTECTED_NAMES];
 
 /**
  * Creates a fully disposable project, including its protected metadata.

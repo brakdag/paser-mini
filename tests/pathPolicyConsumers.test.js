@@ -8,10 +8,15 @@ import { promisify } from "node:util";
 import PathValidator from "../src/utils/pathValidator.js";
 import BinaryTools from "../src/tools/binaryTools.js";
 import JsonTools from "../src/tools/jsonTools.js";
-import PerfTools from "../src/tools/perfTools.js";
 import { SystemTools } from "../src/tools/systemTools.js";
 import EvalTools from "../src/tools/evalTools.js";
 import LoadTools from "../src/tools/loadTools.js";
+import FileTools from "../src/tools/fileTools.js";
+import SearchTools from "../src/tools/searchTools.js";
+import ZipTools from "../src/tools/zipTools.js";
+import { AstTools } from "../src/tools/astTools.js";
+import InspectTools from "../src/tools/inspectTools.js";
+import UtilTools from "../src/tools/utilTools.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -57,12 +62,6 @@ describe("all file output tools use the mutation policy", () => {
         return new JsonTools().updateJsonNode(input, "value", "changed");
       },
     },
-    {
-      name: "heap snapshot",
-      run(input) {
-        return new PerfTools().snapshot(input);
-      },
-    },
   ];
 
   outputs.forEach(({ name, run }) => {
@@ -82,6 +81,71 @@ describe("all file output tools use the mutation policy", () => {
     const tools = new SystemTools();
     await assert.rejects(tools.generateDocs("source.txt", ".git"), /protected metadata/);
     await assert.rejects(tools.generateDocs("source.txt", "metadata-alias"), /protected metadata/);
+  });
+});
+
+describe("no tool reads or changes a file with credentials", () => {
+  /**
+   * Every operation that opens the file named by one of its arguments, written as SECRET.
+   * @type {Array<[new (options: object) => object, string, ...unknown[]]>}
+   */
+  const operations = [
+    [FileTools, "read", "SECRET"],
+    [FileTools, "tail", "SECRET", 5],
+    [FileTools, "write", "SECRET", "changed"],
+    [FileTools, "replace", "SECRET", "token", "changed"],
+    [FileTools, "sed", "SECRET", "token", "changed"],
+    [FileTools, "remove", "SECRET"],
+    [FileTools, "mkdir", "SECRET"],
+    [FileTools, "rename", "SECRET", "copy.txt"],
+    [FileTools, "rename", "source.txt", "SECRET"],
+    [FileTools, "copy", "SECRET", "copy.txt"],
+    [FileTools, "copy", "source.txt", "SECRET"],
+    [FileTools, "concat", "source.txt", "SECRET"],
+    [FileTools, "concat", "SECRET", "source.txt"],
+    [SearchTools, "searchText", "token", "SECRET"],
+    [JsonTools, "getJsonStructure", "SECRET", "a"],
+    [JsonTools, "getJsonNode", "SECRET", "a"],
+    [JsonTools, "getJsonArrayInfo", "SECRET", "a"],
+    [JsonTools, "updateJsonNode", "SECRET", "a", 1],
+    [BinaryTools, "handleHexCommand", "inspect", "SECRET"],
+    [BinaryTools, "handleHexCommand", "search", "SECRET", 0, 9, 9, "LE", { pattern: "74" }],
+    [BinaryTools, "handleHexCommand", "extract", "SECRET", 0, 5, 5, "LE", { outputFile: "copy.txt" }],
+    [ZipTools, "listContents", "SECRET"],
+    [AstTools, "analyze", "SECRET", "Identifier"],
+    [UtilTools, "seeImage", "SECRET"],
+    [SystemTools, "analyzeCode", "SECRET"],
+    [SystemTools, "lintCode", "SECRET"],
+    [SystemTools, "generateDocs", "SECRET", "docs"],
+    [InspectTools, "inspect", "SECRET"],
+  ];
+  const secrets = [".env", "app/.env.local", "prod.env", ".git/config", ".paser-mini/config/mcp.json"];
+
+  operations.forEach(([Tool, method, ...args]) => {
+    it(`${Tool.name}.${method}(${args.join(", ")})`, async (t) => {
+      const { root, policy } = await fixture(t);
+      await Promise.all(
+        secrets.map(async (name) => {
+          await fs.mkdir(path.dirname(path.join(root, name)), { recursive: true });
+          await fs.writeFile(path.join(root, name), "token");
+        }),
+      );
+      await fs.symlink(".env", path.join(root, "ordinary.txt"));
+      const tool = new Tool({ pathValidator: policy });
+      await Promise.all(
+        [...secrets, "ordinary.txt", "app/../.env"].map((name) =>
+          assert.rejects(
+            tool[method](...args.map((arg) => (arg === "SECRET" ? name : arg))),
+            /may contain credentials|protected metadata/,
+            name,
+          ),
+        ),
+      );
+      const contents = await Promise.all(secrets.map((name) => fs.readFile(path.join(root, name), "utf8")));
+      assert.deepEqual(new Set(contents), new Set(["token"]));
+      assert.equal(await fs.readFile(path.join(root, "source.txt"), "utf8"), "source");
+      await assert.rejects(fs.access(path.join(root, "copy.txt")), { code: "ENOENT" });
+    });
   });
 });
 

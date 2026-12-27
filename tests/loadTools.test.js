@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import LoadTools from "../src/tools/loadTools.js";
-import PathValidator from "../src/utils/pathValidator.js";
+import PathValidator, { PROTECTED_NAMES } from "../src/utils/pathValidator.js";
 
 /**
  * Creates an independent project tree for indexing and filesystem fault tests.
@@ -119,8 +119,7 @@ describe("loadTools", () => {
   it("always excludes internal metadata, even with negation or direct indexing", async (t) => {
     const { root, tools, write } = await fixture(t);
     await write(".gitignore", "!**/.git/**\n!**/.paser-mini/**\n");
-    const directories = [".git", ".paser-mini", ".codex", ".agents", ".aws", "sub/.git"];
-    await Promise.all(directories.map((dir) => write(`${dir}/secret.txt`)));
+    await Promise.all([...PROTECTED_NAMES, "sub/.git"].map((dir) => write(`${dir}/secret.txt`)));
     await write("ordinary.txt", "public");
     await fs.symlink(path.join(root, ".git"), path.join(root, "alias"), "dir");
     assert.deepStrictEqual(
@@ -129,6 +128,14 @@ describe("loadTools", () => {
     );
     assert.strictEqual(JSON.parse(await tools.index("alias")).total, 0);
     assert.strictEqual(JSON.parse(await tools.index(".paser-mini")).total, 0);
+  });
+
+  it("leaves out files with credentials, without a diagnostic for each one", async (t) => {
+    const { tools, write } = await fixture(t);
+    await Promise.all([".env", "app/.env.local", "prod.env", ".env.example", "a.txt"].map((name) => write(name)));
+    const { files, diagnostics } = JSON.parse(await tools.index());
+    assert.deepStrictEqual(files.map((file) => file.path).sort(), [".env.example", "a.txt"]);
+    assert.deepStrictEqual(diagnostics, []);
   });
 
   it("refreshes ignore rules on every index and discards the previous index after a failed scan", async (t) => {

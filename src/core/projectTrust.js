@@ -173,7 +173,7 @@ function linkRequests(root) {
   const outside = (file) => {
     const relative = path.relative(root, file);
     try {
-      policy.getSafePath(relative);
+      policy.getProjectPath(relative);
       return [];
     } catch {
       const target = fs.readlinkSync(file);

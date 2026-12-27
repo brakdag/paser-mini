@@ -1,5 +1,6 @@
 import { spawn } from "child_process";
 import PathValidator from "../utils/pathValidator.js";
+import { commandEnvironment } from "../shared/environment.js";
 
 const PROMPT = "debug> ";
 const TIMEOUT_MS = 5000;
@@ -183,6 +184,7 @@ export default class InspectTools {
   #spawnInspector(safePath) {
     this.#inspectProcess = this.#spawnProcess("node", ["inspect", safePath], {
       detached: process.platform !== "win32",
+      env: commandEnvironment(),
     });
     const child = this.#inspectProcess;
 

@@ -68,7 +68,7 @@ Cohere `status` and `payload` fields were dropped because nothing read them. The
 inventory now contains **104 diagnostics** (0 in production, 104 in tests).
 
 Typing the simulated process and the assertion message in two tests (2026-12-23) leaves
-**97 diagnostics**, all in tests.
+**97 diagnostics**, all in tests. Removing the `snapshot` tool (2026-12-26) leaves **96**.
 
 ## Maintaining the inventory
 

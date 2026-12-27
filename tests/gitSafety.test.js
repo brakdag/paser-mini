@@ -340,6 +340,32 @@ describe("Git safety", () => {
     });
   });
 
+  it("does not show or restore files with credentials, even if they are tracked", async (t) => {
+    const { root, tools } = await project(t);
+    await write(root, { ".env": "KEY=committed\n", "folder/.env.local": "KEY=committed\n" });
+    await git(root, "add", "--force", ".env", "folder/.env.local");
+    await git(root, "commit", "-qm", "credentials");
+    await write(root, { ".env": "KEY=secret\n", "folder/.env.local": "KEY=secret\n", "a.txt": "changed\n" });
+
+    const diff = await tools.gitDiffAll(".");
+    assert.match(
+      diff,
+      /^Not shown, because they may contain credentials: \.env, folder\/\.env\.local\.\n\ndiff --git a\/a\.txt/,
+    );
+    assert.doesNotMatch(diff, /KEY=/);
+    assert.equal(
+      await tools.gitDiffAll("folder"),
+      "Not shown, because they may contain credentials: folder/.env.local.",
+    );
+    await assert.rejects(tools.gitDiffAll(".env"), /may contain credentials/);
+    await assert.rejects(tools.restoreFile(".env"), /may contain credentials/);
+    await assert.rejects(tools.restoreFile("folder"), /folder\/\.env\.local may contain credentials/);
+    const copy = "diff --git a/.env b/copy\nsimilarity index 100%\ncopy from .env\ncopy to copy\n";
+    await assert.rejects(tools.applyPatch(copy), /may contain credentials/);
+    assert.equal(await fs.readFile(path.join(root, "folder/.env.local"), "utf8"), "KEY=secret\n");
+    assert.equal(await exists(path.join(root, "copy")), false);
+  });
+
   describe("filters", () => {
     /**
      * Creates a repository whose *.up files are stored in capital letters.

@@ -1,8 +1,3 @@
-import v8 from "v8";
-import fs from "fs";
-import { pipeline } from "stream/promises";
-import PathValidator from "../utils/pathValidator.js";
-
 /**
  * Performance monitoring tools for system health and memory analysis.
  */
@@ -32,25 +27,5 @@ export default class PerfTools {
       null,
       2,
     );
-  }
-
-  /**
-   * Create a heap snapshot for memory leak analysis.
-   * @param {string} filePath - The output path for the snapshot file.
-   * @returns {Promise<string>} Confirmation message upon successful write.
-   * @throws {Error} If the filePath is missing or the snapshot process fails.
-   */
-  async snapshot(filePath) {
-    if (!filePath) {
-      throw new Error("The 'path' parameter is required for heap snapshots.");
-    }
-
-    const safePath = PathValidator.getSafeMutationPath(filePath);
-    const snapshotStream = v8.getHeapSnapshot();
-    const fileStream = fs.createWriteStream(safePath);
-
-    await pipeline(snapshotStream, fileStream);
-
-    return `Heap snapshot written to ${safePath}`;
   }
 }

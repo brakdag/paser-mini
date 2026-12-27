@@ -1,7 +1,7 @@
 import { spawn } from "child_process";
 import path from "path";
 import fs from "fs/promises";
-import PathValidator from "../utils/pathValidator.js";
+import PathValidator, { holdsSecrets } from "../utils/pathValidator.js";
 
 const MAX_STDOUT_SIZE = 50 * 1024; // 50KB limit to prevent context overflow
 const MAX_RESULTS = 10;
@@ -217,7 +217,8 @@ export default class SearchTools {
         const colon = line.indexOf(":", separator);
         if (separator === -1 || colon === -1) return null;
 
-        const filePath = line.slice(0, separator);
+        const file = path.relative(rootPath, line.slice(0, separator));
+        if (holdsSecrets(file)) return null;
         const lineNum = parseInt(line.slice(separator + 1, colon), 10);
         const content = line.slice(colon + 1);
 
@@ -231,7 +232,7 @@ export default class SearchTools {
             : content.trim();
 
         return {
-          file: path.relative(rootPath, filePath),
+          file,
           line: lineNum,
           content: truncatedContent,
         };

@@ -2,7 +2,7 @@
 
 ## Tareas pendientes
 
-Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27, D28, D30, D33, D36, D37 y D56 ya están [corregidas](docs/work-history-2026-12-26.md).
+Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D30, D33, D36, D37 y D56 ya están [corregidas](docs/work-history-2026-12-26.md).
 
 **Estado general al revisar:** `npm run check` pasa, con 1.118 pruebas aprobadas y 93,85 % de líneas cubiertas. La base es sólida. Los problemas están en los bordes, donde hay pocas pruebas: lo que se muestra en la terminal, lo que recibe el modelo y lo que se acepta de un proyecto ajeno.
 
@@ -14,12 +14,10 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27, D28, D
 
 ### Seguridad
 
-> El repositorio es público: conviene corregir D29 antes de subir este archivo.
-
-- [ ] **D29 · Alta · M · Alejar los secretos del agente.**
-  - **Problema:** el agente puede leer y escribir `.env`, volcar las API keys a un archivo con `snapshot` y, si `/execute` está activo, verlas con `execute("env")`. Como también tiene `fetch`, una instrucción escondida en una página podría bastar para sacarlas.
-  - **Dónde:** `src/utils/pathValidator.js`, `src/tools/systemTools.js` y `src/tools/evalTools.js`.
-  - **Propuesta:** rechazar `.env*`, salvo `.env.example`, en las herramientas de archivos, en `grep` y en `run`. Quitar las claves de los proveedores del entorno de los subprocesos. Sumar `.claude` a las carpetas protegidas, porque sus hooks ejecutan comandos, y dejar esa lista en un solo lugar: hoy está copiada en `pathValidator.js`, `evalTools.js` y `loadTools.js`.
+- [ ] **D58 · Media · S · Mandar las cabeceras web solo a los sitios elegidos.**
+  - **Problema:** lo que se configura en `fetch_headers` va a cualquier dirección que abra el agente. Si incluye una `Authorization`, una instrucción escondida en una página puede hacer que la reciba otro sitio.
+  - **Dónde:** `#getFetchHeaders` en `src/tools/webTools.js`.
+  - **Propuesta:** configurar las cabeceras por dominio y no reenviarlas si hay una redirección a otro.
 
 - [ ] **D57 · Baja · S · `diff` sigue un `.git` que apunta a otro repositorio.**
   - **Problema:** si el `.git` del proyecto es un archivo o tiene enlaces hacia otro repositorio del usuario, `diff` muestra los archivos de ese repositorio. Quien prepare el proyecto tiene que adivinar la ruta, y el contenido solo llega al modelo.
@@ -76,9 +74,9 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27, D28, D
   - **Propuesta:** un límite único en `ExecutionEngine`, por ejemplo 30 KB con el principio, el final y un aviso. Dejar el texto completo en un archivo temporal que el agente pueda consultar con `tail` o `grep`. Quitar las copias y enviar de cada issue solo lo útil.
 
 - [ ] **D41 · Media · M · Un catálogo más corto y más claro.**
-  - **Problema:** el prompt ofrece 54 herramientas, pero en el registro de este repositorio (103 sesiones, 860 llamadas) se usaron 10: `read`, `grep`, `replace`, `execute`, `list`, `glob`, `write`, `eslint`, `tail` y `remove`. `reloadTools` hasta rompe otras: deja `token`, `reset` y `nickname` fallando hasta reiniciar. Las firmas no indican qué es opcional ni qué valores se aceptan, así que el modelo lo descubre fallando. El texto dice que las herramientas devuelven `undefined`, pero recibe `[write] ✓ OK`.
+  - **Problema:** el prompt ofrece 53 herramientas, pero en el registro de este repositorio (103 sesiones, 860 llamadas) se usaron 10: `read`, `grep`, `replace`, `execute`, `list`, `glob`, `write`, `eslint`, `tail` y `remove`. `reloadTools` hasta rompe otras: deja `token`, `reset` y `nickname` fallando hasta reiniciar. Las firmas no indican qué es opcional ni qué valores se aceptan, así que el modelo lo descubre fallando. El texto dice que las herramientas devuelven `undefined`, pero recibe `[write] ✓ OK`.
   - **Dónde:** `src/infrastructure/toolDefinitions.js`, `registry.js` y `systemInstruction.json`.
-  - **Propuesta:** quitar `reloadTools`, `reloadSchemas`, `metrics` y `snapshot`, y revisar las de uso puntual (`scene`, `qr`, `notify`, `validate`). Generar las firmas desde Zod, por ejemplo `grep(query, path?)`, también para MCP. Hacer opcional `repo` en `post`, como en las demás. Corregir el texto y aclarar que la Ə se puede escribir como `\u018f`.
+  - **Propuesta:** quitar `reloadTools`, `reloadSchemas` y `metrics`, y revisar las de uso puntual (`scene`, `qr`, `notify`, `validate`). Generar las firmas desde Zod, por ejemplo `grep(query, path?)`, también para MCP. Hacer opcional `repo` en `post`, como en las demás. Corregir el texto y aclarar que la Ə se puede escribir como `\u018f`.
 
 - [ ] **D42 · Media · S · Leer solo las líneas necesarias.**
   - **Problema:** `read` envía el archivo entero para ver 20 líneas y rechaza los de más de 100 KB con `File too large`, sin decir qué hacer. De esos, solo se puede leer el final con `tail`.
@@ -167,7 +165,7 @@ Son funciones nuevas, no fallas. Falta elegir cuáles valen la pena.
 
 Los trabajos completados y sus verificaciones se conservan en:
 
-- [D27, D28, D30, D33, D36, D37 y D56, confianza por proyecto, repositorios git, terminal, `/execute`, codificación, interrupciones y respuestas cortadas — 2026-12-26](docs/work-history-2026-12-26.md).
+- [D27 a D30, D33, D36, D37 y D56, confianza por proyecto, credenciales, repositorios git, terminal, `/execute`, codificación, interrupciones y respuestas cortadas — 2026-12-26](docs/work-history-2026-12-26.md).
 - [D25 y D26, respuestas vacías, llamadas rechazadas y límite de salida — 2026-12-25](docs/work-history-2026-12-25.md).
 - [Correcciones, diagnóstico D01–D24 y versión 4.0.0 — 2026-12-23](docs/work-history-2026-12-23.md).
 - [Comando `/paste` y estabilización de pruebas — 2026-12-20](docs/work-history-2026-12-20.md).

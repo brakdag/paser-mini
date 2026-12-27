@@ -78,6 +78,43 @@ describe("run OS isolation", () => {
     assert.equal(await fs.readFile(path.join(root, ".git/sentinel"), "utf8"), "keep");
   });
 
+  it("hides files with credentials from code that opens any path", async (t) => {
+    const { root, tools } = await fixture(t);
+    const secrets = [".env", "app/.env.local", ".git/config", ".paser-mini/config/mcp.json"];
+    await Promise.all(
+      [...secrets, ".env.example", ".claude/settings.json"].map(async (name) => {
+        await fs.mkdir(path.dirname(path.join(root, name)), { recursive: true });
+        await fs.writeFile(path.join(root, name), "token");
+      }),
+    );
+    await fs.symlink(".env", path.join(root, "alias"));
+    const { result } = JSON.parse(
+      await tools.executeJS(`${escape}
+      const attempt = (call) => { try { return call(); } catch (error) { return error.code; } };
+      const read = (name) => attempt(() => fs.readFileSync(name, "utf8"));
+      await Promise.resolve();
+      return {
+        secrets: ${JSON.stringify([...secrets, "alias"])}.map(read),
+        ordinary: [".env.example", ".claude/settings.json", ".git/sentinel"].map(read),
+        moved: attempt(() => fs.renameSync(".env", "copy")),
+        linked: attempt(() => fs.linkSync(".env", "copy")),
+        removed: attempt(() => fs.unlinkSync(".env")),
+        settings: attempt(() => fs.writeFileSync(".claude/settings.json", "changed")),
+      };
+    `),
+    );
+    assert.deepEqual(result, {
+      secrets: Array(5).fill("EACCES"),
+      ordinary: ["token", "token", "keep"],
+      moved: "EBUSY",
+      linked: "EXDEV",
+      removed: "EBUSY",
+      settings: "EROFS",
+    });
+    const contents = await Promise.all(secrets.map((name) => fs.readFile(path.join(root, name), "utf8")));
+    assert.deepEqual(contents, Array(4).fill("token"));
+  });
+
   it("does not mount host directories reached through protected metadata symlinks", async (t) => {
     const { root, secret, tools } = await fixture(t);
     await fs.symlink(path.dirname(secret), path.join(root, ".aws"));

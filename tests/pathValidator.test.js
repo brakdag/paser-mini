@@ -3,7 +3,7 @@ import assert from "node:assert";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import PathValidator from "../src/utils/pathValidator.js";
+import PathValidator, { holdsSecrets, secretFiles } from "../src/utils/pathValidator.js";
 import FileTools from "../src/tools/fileTools.js";
 
 const fileTools = new FileTools();
@@ -236,5 +236,54 @@ describe("pathValidator", () => {
     assert.strictEqual(PathValidator.getRoot(), path.resolve(process.cwd()));
     assert.ok(PathValidator.isRoot(process.cwd()));
     assert.ok(!PathValidator.isRoot(fixtureDir));
+  });
+
+  it("recognizes the files that may hold credentials", () => {
+    const secret = [
+      ...[
+        ".env",
+        ".ENV",
+        ".envrc",
+        ".env.local",
+        ".env.production.local",
+        "prod.env",
+        "app/.env",
+        ".env.example.local",
+      ],
+      ...[".git/config", ".git/config.worktree", ".git/credentials", "lib/.git/config", ".git/modules/lib/config"],
+      ...[".paser-mini/config/mcp.json", ".paser-mini/config/config.json", ".paser-mini/config.json"],
+    ];
+    const ordinary = [
+      ...[".env.example", ".env.local.example", ".env.sample", ".env.template", ".env.dist", "example.env"],
+      ...["env", "environment.js", "vite-env.d.ts", "webpack.env.js", ".envoy/a.yaml", ".env/lib/site.py"],
+      ...[".git/HEAD", ".gitconfig.md", ".github/config", "config", "src/config.json", ".paser-mini/log/session.log"],
+    ];
+    assert.deepStrictEqual(
+      secret.filter((name) => !holdsSecrets(name)),
+      [],
+    );
+    assert.deepStrictEqual(ordinary.filter(holdsSecrets), []);
+  });
+
+  it("finds them at any depth, except in installed packages and Git objects", async (t) => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "paser-secrets-"));
+    t.after(() => fs.rm(root, { recursive: true, force: true }));
+    const found = [".env", ".git/config", ".git/modules/lib/config", "a/b/c/.env.local", "objects/.env"];
+    const skipped = [".git/objects/config", ".git/modules/lib/objects/config", "node_modules/x/.env", "a/x.txt"];
+    await Promise.all(
+      [...found, ...skipped].map(async (name) => {
+        await fs.mkdir(path.dirname(path.join(root, name)), { recursive: true });
+        await fs.writeFile(path.join(root, name), "");
+      }),
+    );
+    assert.deepStrictEqual(secretFiles(root).sort(), found);
+  });
+
+  it("lets the application resolve its own files", () => {
+    const policy = new PathValidator({ root: fixtureDir });
+    const settings = path.join(fixtureDir, ".paser-mini/config/mcp.json");
+    assert.strictEqual(policy.getProjectPath(".paser-mini/config/mcp.json"), settings);
+    assert.throws(() => policy.getSafePath(".paser-mini/config/mcp.json"), /may contain credentials/);
+    assert.throws(() => policy.getProjectPath("../x"), /outside of project root/);
   });
 });

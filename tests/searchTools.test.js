@@ -112,4 +112,13 @@ describe("searchTools", () => {
     assert.deepStrictEqual(warnings, [{ warning: GREP_LINE_LIMIT }]);
     assert.strictEqual(results.length, 11);
   });
+
+  it("grep skips files with credentials, but not their templates", async (t) => {
+    const files = [".env", ".env.local", ".envrc", "prod.env", ".env.example", "a.txt"];
+    const tools = await createProject(t, Object.fromEntries(files.map((name) => [name, "KEY=needle\n"])));
+
+    const found = JSON.parse(await tools.searchText("needle")).map((item) => item.file);
+    assert.deepStrictEqual(found.sort(), [".env.example", "a.txt"]);
+    await assert.rejects(tools.searchText("needle", ".env"), /may contain credentials/);
+  });
 });

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
-import PathValidator from "../utils/pathValidator.js";
+import PathValidator, { PROTECTED_NAMES, secretFiles } from "../utils/pathValidator.js";
 
 const source = fileURLToPath(new URL("../../", import.meta.url));
 const MAX_BYTES = 1024 * 1024;
@@ -25,6 +25,29 @@ export default class EvalTools {
     }
     this.#paths = pathValidator;
     this.#timeoutMs = timeoutMs;
+  }
+
+  /**
+   * Restricts the project, which is writable, with mounts enforced by the kernel. They complement the
+   * checks of BrowserFS, because the code can open any path.
+   * @param {string} root - Project root, as mounted in the sandbox.
+   * @param {string} realRoot - Project root without links.
+   * @returns {string[]} Bubblewrap arguments.
+   */
+  #projectMounts(root, realRoot) {
+    const protectedMounts = [...PROTECTED_NAMES]
+      .map((name) => path.join(root, name))
+      .filter((entry) => fs.existsSync(entry))
+      .flatMap((entry) => {
+        const relative = path.relative(realRoot, fs.realpathSync(entry));
+        if (relative === ".." || relative.startsWith("../") || path.isAbsolute(relative)) {
+          throw new Error("RUN_ROOT: protected metadata resolves outside the project");
+        }
+        return ["--ro-bind", entry, entry];
+      });
+    // These go last, because the previous mounts would uncover them. A device cannot be opened there.
+    const secretMounts = secretFiles(root).flatMap((name) => ["--ro-bind", "/dev/null", path.join(root, name)]);
+    return [...protectedMounts, ...secretMounts];
   }
 
   /**
@@ -97,18 +120,7 @@ export default class EvalTools {
       path.join(source, "src/utils/pathValidator.js"),
       "/runtime/utils/pathValidator.js",
     );
-    // Kernel-enforced read-only mounts complement BrowserFS mutation checks.
-    [".git", ".paser-mini", ".codex", ".agents", ".aws"].forEach((name) => {
-      const entry = path.join(root, name);
-      if (fs.existsSync(entry)) {
-        const target = fs.realpathSync(entry);
-        const relative = path.relative(realRoot, target);
-        if (relative === ".." || relative.startsWith("../") || path.isAbsolute(relative)) {
-          throw new Error("RUN_ROOT: protected metadata resolves outside the project");
-        }
-        args.push("--ro-bind", entry, entry);
-      }
-    });
+    args.push(...this.#projectMounts(root, realRoot));
     args.push(
       "/usr/bin/prlimit",
       "--as=1073741824:1073741824",

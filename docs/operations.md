@@ -32,7 +32,8 @@ subprocesses. A sandbox blocking `spawnSync` can produce `EPERM`; that failure
 alone does not indicate a filesystem mounted read-only or a damaged device.
 
 Credentials are read from the launch environment, and then from the project `.env` if you
-[approve it](#project-trust). Keep credentials out of version control.
+[approve it](#project-trust). The agent cannot open that file, and its commands
+[do not receive them](local-tools.md#files-with-credentials). Keep credentials out of version control.
 
 A provider whose required variables are missing still starts, but its requests fail locally with a `Missing credentials` error that names the variables, before any request is sent; `/connect` keeps the current provider in that case.
 
@@ -228,7 +229,7 @@ projections and explicit unsupported-content responses.
 | File, JSON, binary extraction, patch and Git restore tools | Modify project files; path policy applies, with protected metadata exclusions |
 | `run` | Requires Linux/Bubblewrap/prlimit; fresh isolated process per call, writable project, read-only top-level protected metadata/runtime, no host network/environment; terminates namespace processes within 5 seconds; completed file effects persist. See the [execution policy](local-tools.md#run-execution-policy) for limits and project inode caveats |
 | `execute`, inspector commands | Execute with user permissions; arbitrary code can access resources beyond convenience path helpers |
-| `doc`, `snapshot` | Write generated HTML or heap snapshots to the requested validated destination |
+| `doc` | Writes generated HTML to the requested validated destination |
 | `fetch`, `url`, `search` | Make network requests and may start renderers; results use the documented limits and cache policies |
 | GitHub create/edit/close/post | Publish changes to the selected remote repository |
 | `notify` | Starts asynchronous audio playback when its project sound and player are available |

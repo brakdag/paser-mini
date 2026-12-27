@@ -15,9 +15,79 @@ const ROOT = path.resolve(process.cwd());
  */
 const MAX_SYMLINK_DEPTH = 40;
 
-// Generic file tools may read these paths but must not mutate their contents.
-// Application-owned persistence and explicit code/shell execution are separate.
-const PROTECTED_NAMES = new Set([".git", ".paser-mini", ".codex", ".agents", ".aws"]);
+/**
+ * Directories that generic file tools may read but must not mutate: they configure Git, this application
+ * or another agent, and some name commands that those programs run.
+ * Application-owned persistence and explicit code/shell execution are separate.
+ */
+export const PROTECTED_NAMES = new Set([
+  ".git",
+  ".paser-mini",
+  ".codex",
+  ".agents",
+  ".aws",
+  ".claude",
+  ".cursor",
+  ".gemini",
+]);
+
+/** Files with variables: `.env`, `.env.local`, `prod.env` and the `.envrc` of direnv. */
+const VARIABLES = /^(\.envrc|\.env\..+|.*\.env)$/i;
+
+/** Copies without values, such as `.env.example`. */
+const TEMPLATE = /(^|\.)(example|sample|template|dist|defaults|schema)(\.env)?$/i;
+
+/** Settings that may hold a token: Git keeps it in the URL of a remote, and an MCP server in `env` or `headers`. */
+const SETTINGS =
+  /(^|[\\/])(\.git[\\/](.+[\\/])?(config(\.worktree)?|credentials)|\.paser-mini[\\/]config(\.json|[\\/].+))$/i;
+
+/**
+ * Reports whether a file may hold credentials. Tools neither read nor change these files, because
+ * what they return reaches the model, and a page or an issue could ask it to send them somewhere.
+ * @param {string} relative - Path relative to the project root.
+ * @returns {boolean} Whether to keep it away from the agent.
+ */
+export function holdsSecrets(relative) {
+  const name = path.basename(relative);
+  return (VARIABLES.test(name) && !TEMPLATE.test(name)) || SETTINGS.test(relative);
+}
+
+/**
+ * Refuses files that may hold credentials.
+ * @param {string[]} files - Paths relative to the project root.
+ * @throws {Error} If one of them is a file with credentials.
+ */
+export function refuseSecrets(files) {
+  const secret = files.find(holdsSecrets);
+  if (!secret) return;
+  throw new Error(
+    `Security Error: ${secret} may contain credentials, so tools cannot read or change it. Ask the user to do it.`,
+  );
+}
+
+/**
+ * Finds the files of a project that may hold credentials, to hide them from code that opens any path.
+ * @param {string} root - Project root.
+ * @param {string} [prefix] - Directory to search, relative to the root and with a final slash.
+ * @returns {string[]} Paths relative to the root.
+ */
+export function secretFiles(root, prefix = "") {
+  let entries;
+  try {
+    entries = fs.readdirSync(path.join(root, prefix), { withFileTypes: true });
+  } catch (error) {
+    // That code runs as the same user, so it cannot read this directory either.
+    if (["EACCES", "ENOENT"].includes(error.code)) return [];
+    throw error;
+  }
+  return entries.flatMap((entry) => {
+    const relative = `${prefix}${entry.name}`;
+    if (!entry.isDirectory()) return entry.isFile() && holdsSecrets(relative) ? [relative] : [];
+    // Installed packages and the object database of Git are large and hold no settings of the user.
+    const skipped = entry.name === "node_modules" || /(^|\/)\.git\/(.+\/)?objects$/.test(relative);
+    return skipped ? [] : secretFiles(root, `${relative}/`);
+  });
+}
 
 /**
  * Reports whether a resolved path is inside a base directory.
@@ -227,10 +297,11 @@ export default class PathValidator {
    * followed even when their targets do not exist, and ".." is applied to the
    * resolved prefix so an intermediate link cannot redirect it.
    * @param {string} inputPath - The path to resolve.
-   * @returns {string} Absolute path, preserving parent segments for OS traversal.
+   * @returns {{safePath: string, canonical: string}} Absolute path, preserving parent segments for OS
+   *   traversal, and the place that it reaches.
    * @throws {Error} If the path is invalid or outside of the project root.
    */
-  getSafePath(inputPath) {
+  #resolve(inputPath) {
     if (typeof inputPath !== "string" || inputPath.length === 0) {
       throw new Error("Security Error: path must be a non-empty string");
     }
@@ -252,7 +323,38 @@ export default class PathValidator {
 
     // Keep the final symlink intact for unlink/rename semantics. Preserve ".."
     // so the operation follows the same traversal that was validated.
-    return absolute.split(path.sep).includes("..") ? absolute : resolved;
+    return { safePath: absolute.split(path.sep).includes("..") ? absolute : resolved, canonical };
+  }
+
+  /**
+   * Names a path as the caller wrote it and as the operating system reaches it, both from the root.
+   * @param {{safePath: string, canonical: string}} location - Resolved path.
+   * @returns {string[]} The two relative paths.
+   */
+  #names({ safePath, canonical }) {
+    return [path.relative(this.#root, path.resolve(safePath)), path.relative(this.#realRoot, canonical)];
+  }
+
+  /**
+   * Resolves a path that belongs to the application itself, not to a request of the agent.
+   * @param {string} inputPath - Path to resolve.
+   * @returns {string} Absolute path inside the project.
+   * @throws {Error} If the path is invalid or outside of the project root.
+   */
+  getProjectPath(inputPath) {
+    return this.#resolve(inputPath).safePath;
+  }
+
+  /**
+   * Resolves a path requested by the agent.
+   * @param {string} inputPath - The path to resolve.
+   * @returns {string} Absolute path, preserving parent segments for OS traversal.
+   * @throws {Error} If the path is invalid, outside of the project root or may hold credentials.
+   */
+  getSafePath(inputPath) {
+    const location = this.#resolve(inputPath);
+    refuseSecrets(this.#names(location));
+    return location.safePath;
   }
 
   /**
@@ -266,16 +368,16 @@ export default class PathValidator {
    * @returns {string} Validated path with resolved parents and final symlinks preserved.
    */
   getSafeMutationPath(inputPath, { operation = "modify", recursive = false } = {}) {
-    const safePath = this.getSafePath(inputPath);
-    const canonical = canonicalize(safePath);
+    const location = this.#resolve(inputPath);
+    const { safePath, canonical } = location;
     if (canonical === this.#realRoot) {
       throw new Error(`Security Error: refusing to ${operation} the project root`);
     }
-    const namedParts = path.relative(this.#root, path.resolve(safePath)).split(path.sep);
-    const realParts = path.relative(this.#realRoot, canonical).split(path.sep);
-    if ([...namedParts, ...realParts].some((part) => PROTECTED_NAMES.has(part))) {
+    const names = this.#names(location);
+    if (names.some((name) => name.split(path.sep).some((part) => PROTECTED_NAMES.has(part)))) {
       throw new Error("Security Error: protected metadata");
     }
+    refuseSecrets(names);
     // Recursive mkdir on a raw "missing/../file" can create "missing" even
     // though the validated final target is elsewhere. Resolve parents before
     // handing mutations to fs, while keeping a final symlink as a link.
