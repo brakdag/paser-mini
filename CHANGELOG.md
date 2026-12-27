@@ -42,6 +42,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 
 ### Added
 
+- The model follows the `AGENTS.md` of the project, the file with instructions that many agents share. Paser Mini asks the first time and whenever it changes. The prompt has its first 10,000 characters, and the model can read the rest. `--pipeline` and `--github-mode` only use it if you have approved it, or with `--trust-project`.
 - `--continue`, or `-c`, goes on with the last conversation of the project, and `/continue` with one of the last ten. The model receives all of it again, with the results of its tools, also if the process died in the middle of a task. Conversations are saved in `~/.paser-mini/conversations/`, and only your user can read them. If one of your shortcuts is called `/continue`, give it another name.
 - `/think [minimal|low|medium|high]` shows or sets how much the model thinks in Gemini, OpenRouter, Z.AI, GPT-OSS on Groq and NVIDIA Nemotron 3.5 Super. In Gemini the output limit follows the level automatically.
 

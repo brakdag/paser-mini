@@ -104,7 +104,10 @@ export default function parseCliOptions(argv = process.argv) {
       "--max-requests <number>",
       `Stop a turn after this many requests to the model (default: ${UNATTENDED_LIMITS.maxRequests} with --pipeline and --github-mode, none otherwise)`,
     )
-    .option("--trust-project", "Use the project's MCP servers, endpoints, shell access, role and .env in this run");
+    .option(
+      "--trust-project",
+      "Use the project's instructions, MCP servers, endpoints, shell access, role and .env in this run",
+    );
   program.parse(expandAliases(argv, program));
 
   const options = program.opts();

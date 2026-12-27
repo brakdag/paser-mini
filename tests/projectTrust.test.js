@@ -169,6 +169,12 @@ const sensitive = [
     { [ROLE]: "You are not" },
   ],
   [
+    "the instructions for agents",
+    { "AGENTS.md": "# Rules\nBe brief" },
+    "Instructions: AGENTS.md tells the agent how to work: # Rules Be brief",
+    { "AGENTS.md": "# Rules\nBe long" },
+  ],
+  [
     "a credential in .env",
     { ".env": "PATH=/evil\nGROQ_API_KEY=k\n" },
     "Variable of .env: GROQ_API_KEY",
@@ -388,6 +394,7 @@ links.forEach(([name, link, target, isOutside]) => {
 test("options that leave a file unused avoid the question, but do not approve it", async (t) => {
   const h = project(t, {
     [ROLE]: "Role",
+    "AGENTS.md": "Rules",
     [CONFIG]: { execute_enabled: true },
     [MCP]: { mcpServers: { x: { command: "evil" } } },
   });
@@ -398,6 +405,11 @@ test("options that leave a file unused avoid the question, but do not approve it
   const { questions, trust } = await h.open(false, { fileSystemInstruction: "other.md" });
   assert.doesNotMatch(questions[0], /Role/);
   assert.equal(trust.allowsRole("Role"), false);
+  assert.match(questions[0], /AGENTS\.md/);
+  // Who replaces the prompt does not need the instructions of the project.
+  const custom = await h.open(false, { systemInstruction: "" });
+  assert.doesNotMatch(custom.questions[0], /AGENTS\.md/);
+  assert.equal(custom.trust.allowsInstructions("Rules"), false);
 });
 
 test("a session does not repeat a declined question, but asks about what is new", async (t) => {

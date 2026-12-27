@@ -50,8 +50,9 @@ See [writing while the agent works](docs/runtime.md#writing-while-the-agent-work
 [`Ctrl+C`](docs/runtime.md#stopping-with-ctrlc) stops the agent or a command, and the conversation goes on. With
 nothing in progress, press it twice to exit.
 
-If a project brings its own MCP servers, endpoint, shell access, role or `.env` credentials,
-Paser Mini asks before using them. See [project trust](docs/operations.md#project-trust).
+If a project brings its own [instructions for agents](docs/operations.md#project-instructions) in `AGENTS.md`, MCP
+servers, endpoint, shell access, role or `.env` credentials, Paser Mini asks before using them.
+See [project trust](docs/operations.md#project-trust).
 
 | Command | Purpose |
 | --- | --- |

@@ -119,6 +119,7 @@ lists what its files would activate and asks first:
 | `.paser-mini/config/mcp.json` | Each enabled server, because it runs a command or contacts an address |
 | `.paser-mini/config/config.json` | `execute_enabled`, `compatible_base_url`, `compatible_api_key_env`, `zai_base_url` and `fetch_headers` |
 | `.paser-mini/staff/default.log` | The role, because it is added to the system prompt |
+| `AGENTS.md` | [The instructions](#project-instructions), for the same reason |
 | `.env` | Each credential that Paser Mini would use, and `ZAI_BASE_URL` |
 | Links inside `.paser-mini` | The ones that lead out of the project, because logs and settings are written there |
 
@@ -138,6 +139,19 @@ remembers nothing.
 The variables of `.env` do not enter the environment, so commands and other subprocesses do not inherit
 them. Only credentials and the names used by an approved item are read. Set anything else, such as a
 proxy, `NODE_OPTIONS` or `PASER_MINI_LOG_LEVEL`, in the launch environment.
+
+## Project instructions
+
+If the project has an `AGENTS.md`, [the file that many agents share](https://agents.md), what it says goes at the end
+of the system prompt once you [approve](#project-trust) it. You are asked again if it changes, because it can come from
+anyone who sends a change to the project.
+
+- The prompt has its first 10,000 characters, about 3,000 tokens, because every request carries it. The model is told
+  from which line it can read the rest.
+- Only the one in the folder where Paser Mini starts is used. The model can read those of other folders like any file.
+- `/reload` reads it again and `/sp` shows the complete prompt. `--system-instruction` and `--no-system-instruction`
+  leave it out.
+- A link that leads out of the project, or to a file with credentials, is ignored.
 
 ## Argument names and compatibility
 
