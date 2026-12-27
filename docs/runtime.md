@@ -26,6 +26,24 @@ and allows subsequent calls to proceed. This is not a cross-process lock: run on
 one Paser Mini process per project when storing memories. Writes are not transactional
 across disk failures; a failed append can leave reference ranks already updated.
 
+## Going on with a conversation
+
+`paser-mini --continue` opens the last conversation of the project where it was: the model receives all of it again,
+with the results of its tools, and the terminal shows how it ended. The words after the option are the first message,
+as in `paser-mini --continue Now add the tests`. In a session, `/continue` shows the other conversations of the
+project and goes on with the one that you choose.
+
+- The provider, the model and the system prompt are the current ones, whatever the conversation used before.
+- The model learns that the conversation was closed, so that it reads the files again before it changes them.
+- It is saved after each answer of the model. If the process dies in the middle of a task, only the results of the last
+  tools are lost, and the model is told which ones.
+- `/reset` starts another conversation, and the previous one stays saved. So does the one in progress after `/continue`.
+- `--pipeline` and `--github-mode` do not save theirs.
+
+They are in `~/.paser-mini/conversations/`, in a folder for each project, because a repository could bring one of its
+own. Each project keeps its last ten, and they can be deleted at any time. They contain everything that the model
+received, such as the contents of files, so only your user can read them, and the tools of the agent cannot open them.
+
 ## Configuration persistence
 
 Global settings live in `~/.paser-mini/config.json`; project settings live in
@@ -108,6 +126,7 @@ contract, resource handling and Fountain/QR behavior.
 | Argument | Short | Description |
 | :--- | :--- | :--- |
 | `--message` | `-m` | Initial message to send. The words after the options are the same: `paser-mini Explain this project` |
+| `--continue` | `-c` | [Go on](#going-on-with-a-conversation) with the last conversation of the project |
 | `--version` | `-v` | Show the version |
 | `--system-instruction` | `-si` | Provide custom system instructions |
 | `--inject-system-instruction` | `-isi` | Inject instruction at the start of system prompt |

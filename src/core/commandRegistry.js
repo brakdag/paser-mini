@@ -93,6 +93,12 @@ export const COMMANDS = [
     run: ({ cm, ui }) => SystemCommands.handleReset(cm, ui),
   },
   {
+    names: ["/continue"],
+    args: "optional",
+    help: [["/continue [n]", "Go on with a saved conversation of this project"]],
+    run: ({ cm, ui, payload }) => SessionCommands.handleContinue(cm, ui, payload),
+  },
+  {
     names: ["/rewrite", "/r"],
     args: "optional",
     help: [["/rewrite <msg> | /r <msg>", "Replace last turn, including tool calls"]],

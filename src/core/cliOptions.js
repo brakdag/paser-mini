@@ -7,6 +7,7 @@ import { Command } from "commander";
  * @property {boolean} [pipeline] - Reads one document and writes one reply.
  * @property {boolean} [githubMode] - Works on the issues of a repository.
  * @property {string} [message] - First message.
+ * @property {boolean} [continue] - Goes on with the last conversation of the project.
  * @property {string} [systemInstruction] - Replaces the system prompt.
  * @property {string} [injectSystemInstruction] - Goes before the system prompt.
  * @property {string} [fileSystemInstruction] - File with a text that goes before the system prompt.
@@ -90,6 +91,7 @@ export default function parseCliOptions(argv = process.argv) {
     .argument("[message...]", "Initial message, the same as --message")
     .option("--pipeline", "Read stdin as one document, write the reply and exit")
     .option("-m, --message <message>", "Initial message to send")
+    .option("-c, --continue", "Go on with the last conversation of this project")
     .option("--system-instruction <instruction>", "Custom system instructions (alias: -si)")
     .option(
       "--inject-system-instruction <instruction>",
@@ -107,6 +109,8 @@ export default function parseCliOptions(argv = process.argv) {
 
   const options = program.opts();
   if (options.pipeline && options.githubMode) throw new Error("--pipeline cannot be combined with --github-mode");
+  if (options.continue && (options.pipeline || options.githubMode))
+    throw new Error("--continue cannot be combined with --pipeline or --github-mode");
   return {
     ...options,
     message: initialMessage(program.args, options.message),

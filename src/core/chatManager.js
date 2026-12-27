@@ -18,6 +18,7 @@ import { UserInterruptException } from "../shared/exceptions.js";
 /** @import BaseAdapter from "../infrastructure/baseAdapter.js" */
 /** @import {Identity, Message, ModelIdentity, SettingsStore, Tools, Ui} from "../shared/contracts.js" */
 /** @import ProviderManager from "../infrastructure/providerManager.js" */
+/** @import {SavedConversation} from "./conversationStore.js" */
 
 /**
  * Tools that act on the session.
@@ -365,10 +366,11 @@ class ChatManager {
   /**
    * Starts the main chat loop and initializes memory/system contexts.
    * @param {string|null} [initialInput] - Optional initial message to process.
+   * @param {SavedConversation} [saved] - Conversation to go on with.
    * @returns {Promise<void>}
    */
-  async run(initialInput = null) {
-    await this.loop.run(initialInput);
+  async run(initialInput = null, saved = undefined) {
+    await this.loop.run(initialInput, saved);
   }
 
   /**

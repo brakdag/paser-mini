@@ -35,12 +35,15 @@ export function neutralConversation(history) {
     /** @type {Array<{text?: string}>} */ (parts ?? []).map(({ text }) => text ?? "").join("\n");
   return history
     .filter(({ role }) => !["system", "developer"].includes(role))
-    .map(({ role, content, parts, sourceContent, timestamp, contextTurn }) => ({
-      role: role === "model" ? "assistant" : role,
-      content: structuredClone(content ?? sourceContent ?? textOf(parts)),
-      timestamp,
-      contextTurn,
-    }));
+    .map(({ role, content, parts, sourceContent, timestamp, contextTurn }) => {
+      const original = content ?? sourceContent ?? textOf(parts);
+      return {
+        role: role === "model" ? "assistant" : role,
+        content: typeof original === "string" ? original : structuredClone(original),
+        timestamp,
+        contextTurn,
+      };
+    });
 }
 
 /**

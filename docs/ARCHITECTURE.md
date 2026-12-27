@@ -12,6 +12,7 @@ runs a session, a pipeline or the GitHub mode. `ApplicationLifecycle` closes eve
 
 The "Brain" of the agent. It handles the conversation loop, state management, and internal commands without coupling to specific LLM APIs or UI implementations.
 - **Pattern**: Central Orchestrator (`ChatManager`) delegating to specialized processors (Turn, API, UI).
+- **Persistence**: `ConversationKeeper` saves the conversation of a terminal after each answer of the model, in a format that any provider can [go on with](runtime.md#going-on-with-a-conversation).
 - **Resilience**: Implements exponential backoff and strict schema validation. Repetition detection is optional and disabled by default (see "Unlimited turns and interruption" in `docs/runtime.md`).
 
 ### 💠 Infrastructure (`src/infrastructure/`)

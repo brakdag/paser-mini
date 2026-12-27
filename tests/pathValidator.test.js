@@ -252,11 +252,13 @@ describe("pathValidator", () => {
       ],
       ...[".git/config", ".git/config.worktree", ".git/credentials", "lib/.git/config", ".git/modules/lib/config"],
       ...[".paser-mini/config/mcp.json", ".paser-mini/config/config.json", ".paser-mini/config.json"],
+      ".paser-mini/conversations/project-0123456789ab/20261227T210000-0123abcd.jsonl",
     ];
     const ordinary = [
       ...[".env.example", ".env.local.example", ".env.sample", ".env.template", ".env.dist", "example.env"],
       ...["env", "environment.js", "vite-env.d.ts", "webpack.env.js", ".envoy/a.yaml", ".env/lib/site.py"],
       ...[".git/HEAD", ".gitconfig.md", ".github/config", "config", "src/config.json", ".paser-mini/log/session.log"],
+      ...["conversations/a.jsonl", "src/conversations/config.js"],
     ];
     assert.deepStrictEqual(
       secret.filter((name) => !holdsSecrets(name)),

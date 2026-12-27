@@ -364,3 +364,16 @@
 - **La causa:** lo que se agrega fuera de un pedido no tenía turno, y todo eso se borraba junto, en el lugar del primero. Pasaba con la salida de `!`, `/tool` y `/ssh`, con los mensajes interrumpidos y con las notas sobre herramientas detenidas. En Cohere, que une los mensajes seguidos, se podía borrar hasta la pregunta en curso.
 - **Ahora** lo que el modelo todavía no respondió va con el mensaje siguiente.
 - **Pruebas:** con diez proveedores. Se rompieron a propósito 8 protecciones: una sobrevivió, porque nada probaba que se rechace un segundo pedido simultáneo, y ahora tiene su prueba.
+
+**D72 · `--continue`, retomar una conversación.** Terminada. Era una de las ideas del TODO.
+
+- **Antes,** al cerrar solo quedaba el texto en `session.log`, que `/c` le pide al modelo que lea. Los resultados de las herramientas se perdían.
+- **Ahora** `paser-mini --continue` abre la última conversación del proyecto y muestra cómo terminó. `/continue` ofrece las otras, por si uno se olvidó de la opción al abrir. Al salir, un renglón lo recuerda.
+- **Con cualquier proveedor,** porque se guarda en el formato común de D70. El prompt es siempre el actual.
+- **Se guarda después de cada respuesta del modelo.** Si el proceso muere en medio de una tarea, por ejemplo sin memoria, se pierden solo los resultados de las últimas herramientas, y el modelo se entera de cuáles.
+- **Archivos que cambiaron:** el modelo recibe un aviso de que la conversación estuvo cerrada, para que los vuelva a leer. Sin eso podría escribir uno como era antes.
+- **Dónde:** en la carpeta de la persona, y no en el proyecto, porque un repositorio ajeno podría traer una preparada. Quedan las últimas diez de cada proyecto, y las herramientas del agente no pueden abrirlas.
+- **Costo:** la primera versión reescribía todo el archivo cada vez. Con una conversación larga tardaba hasta medio segundo, y una vez 3 segundos esperando al disco. Ahora agrega solo lo nuevo: 23 ms con 200.000 tokens y 85 con un millón.
+- **Dos sesiones con la misma conversación** no se pisan: cada una sigue en su archivo.
+- **Pruebas:** en la aplicación real, también matando el proceso en medio de un comando. Se rompieron a propósito 41 protecciones. Una sobrevivió, la de una sesión que sigue escribiendo después de que otra cambió su archivo, y ahora tiene su prueba.
+- **Sin cubrir:** `--pipeline` y `--github-mode` no guardan ni retoman. Después de retomar, `/rewrite` no puede reemplazar el último turno.

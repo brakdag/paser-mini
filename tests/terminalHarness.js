@@ -134,7 +134,7 @@ export class Terminal {
  * @param {object} [options.config] - Settings of the user.
  * @param {Record<string, string>} [options.files] - Contents of some files of the project.
  * @param {RegExp} [options.ready] - What to wait for, by default the prompt.
- * @returns {Promise<Terminal & {requests: string[], project: string, cancelled: Promise<unknown>}>} Running chat, the last message of the user in each request, and the moment when an endless reply is cancelled.
+ * @returns {Promise<Terminal & {requests: string[], project: string, cancelled: Promise<unknown>, reopen: (...args: string[]) => Terminal}>} Running chat, the last message of the user in each request, the moment when an endless reply is cancelled, and how to open the application again in the same project.
  */
 export async function startChat(t, replies, { args = [], config = {}, files = {}, ready = /> / } = {}) {
   const requests = [];
@@ -181,7 +181,12 @@ export async function startChat(t, replies, { args = [], config = {}, files = {}
     SHELL: "/bin/sh",
     PASER_MINI_LOG_LEVEL: "off",
   };
-  const terminal = new Terminal(t, [MAIN, ...args], { cwd: project, env });
+  /**
+   * @param {...string} options - Command-line arguments.
+   * @returns {Terminal} The application, which starts now.
+   */
+  const reopen = (...options) => new Terminal(t, [MAIN, ...options], { cwd: project, env });
+  const terminal = reopen(...args);
   await terminal.until(ready);
-  return Object.assign(terminal, { requests, project, cancelled: cancelled.promise });
+  return Object.assign(terminal, { requests, project, cancelled: cancelled.promise, reopen });
 }

@@ -55,6 +55,9 @@ function mayBlameContent(error) {
  * tool execution loops, and repetition detection.
  */
 class TurnProcessor {
+  /** @type {(() => void)|null} Receives a notice after each answer of the model, before its tools run. */
+  onAnswer = null;
+
   /** @type {string|null} Message of the user, until the model answers it. */
   #unanswered = null;
 
@@ -221,6 +224,7 @@ class TurnProcessor {
     this.#unanswered = null;
     const pending = this.engine.strictPureMode ? [] : this.parser.extractToolCalls(response);
     this.#unread = pending.length ? { results: [], pending } : null;
+    this.onAnswer?.();
     this.control?.check();
     return response;
   }

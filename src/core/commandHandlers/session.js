@@ -1,13 +1,46 @@
 import fs from "fs/promises";
+import { conversationDate } from "../conversationKeeper.js";
 
 /** @import ChatManager from "../chatManager.js" */
 /** @import TerminalUI from "../terminalUI.js" */
+
+/** Characters of the first message of a conversation in the menu, to take one row. */
+const MAX_TITLE = 50;
 
 /**
  * Handles session-related commands, including history rewriting
  * and payload saving.
  */
 class SessionCommands {
+  /**
+   * Goes on with a saved conversation, chosen by its number or from a menu. The current one stays saved.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
+   * @param {string} choice Number of the conversation, or nothing to show the menu.
+   */
+  static async handleContinue(chatManager, ui, choice) {
+    const { conversation } = chatManager.loop;
+    const saved = conversation.list();
+    if (!saved.length) {
+      ui.displayInfo("There is no other conversation saved in this project.");
+      return;
+    }
+    let number = choice;
+    if (!number) {
+      const rows = saved.map((entry) => {
+        const title = entry.title.replace(/\s+/g, " ").slice(0, MAX_TITLE).toWellFormed();
+        return `${conversationDate(entry)}  ${title}`;
+      });
+      ui.displayMenu("Saved Conversations", rows);
+      const answer = await ui.requestInput("Conversation: ");
+      if (answer === null) return;
+      number = answer;
+    }
+    const chosen = /^\d+$/.test(number) ? saved[Number(number)] : undefined;
+    if (chosen) conversation.resume(chosen);
+    else ui.displayError("Invalid conversation. Use its number in the menu of /continue.");
+  }
+
   /**
    * Rewrites the last complete turn through the session's transactional operation.
    * @param {ChatManager} chatManager The chat manager instance.

@@ -54,6 +54,17 @@ test("only a turn that nobody can interrupt has limits, unless the user asks for
   );
 });
 
+test("--continue goes with a message, and only where the user can write", () => {
+  const parse = (...args) => parseCliOptions(["node", "paser-mini", ...args]);
+  assert.equal(parse().continue, undefined);
+  assert.equal(parse("--continue").continue, true);
+  const { continue: isContinued, message } = parse("-c", "go", "on");
+  assert.deepEqual([isContinued, message], [true, "go on"]);
+  ["--pipeline", "--github-mode"].forEach((mode) =>
+    assert.throws(() => parse("--continue", mode), /cannot be combined with --pipeline or --github-mode/),
+  );
+});
+
 test("reset is not offered when there is only one turn", async (t) => {
   t.mock.method(mcpManager, "initialize", async () => undefined);
   t.mock.method(mcpManager, "getTools", () => ({}));
