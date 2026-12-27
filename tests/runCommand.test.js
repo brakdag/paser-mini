@@ -51,6 +51,9 @@ test("too much output stops the command and keeps the beginning", async () => {
   assert.equal(isRunning(parseInt(stdout, 10)), false);
 });
 
+/** Milliseconds for the processes of a command to start and print something, also in a busy computer. */
+const TIME_TO_START = 2000;
+
 /** Each command prints the identifiers of the processes that have to end with it. */
 const families = {
   "child in the background": "sleep 300 & echo $!; sleep 300",
@@ -63,12 +66,12 @@ const families = {
 test("when its time runs out, a command ends with every process that it started", { timeout: 15000 }, async () => {
   const outcomes = await Promise.all(
     Object.entries(families).map(async ([label, command]) => {
-      const { message, killed, stdout } = await shell(command, { timeout: 500 }).catch((error) => error);
+      const { message, killed, stdout } = await shell(command, { timeout: TIME_TO_START }).catch((error) => error);
       const pids = stdout.trim().split("\n");
       return [label, { message, killed, numbers: pids.every(Number), running: pids.filter(isRunning) }];
     }),
   );
-  const expected = { message: "Stopped after 0.5 s", killed: true, numbers: true, running: [] };
+  const expected = { message: "Stopped after 2 s", killed: true, numbers: true, running: [] };
   assert.deepEqual(
     Object.fromEntries(outcomes),
     Object.fromEntries(Object.keys(families).map((label) => [label, expected])),
@@ -78,7 +81,7 @@ test("when its time runs out, a command ends with every process that it started"
 test("a stopped shell does not go on with the rest of the line", async () => {
   // With many processes to stop, the shell would have time to continue if it were not the first one.
   const command = "for i in $(seq 100); do sleep 300 & done; echo ready; sleep 300; echo next";
-  const { stdout } = await shell(command, { timeout: 700 }).catch((error) => error);
+  const { stdout } = await shell(command, { timeout: TIME_TO_START }).catch((error) => error);
   assert.equal(stdout, "ready\n");
 });
 
@@ -91,7 +94,7 @@ test("a command that ended well leaves the services that it started", async (t) 
 test("an interruption stops the command and keeps what it had printed", async () => {
   const controller = new AbortController();
   const running = runCancellable(() => shell("echo $$; sleep 300; echo next"), controller.signal);
-  setTimeout(() => controller.abort(), 300);
+  setTimeout(() => controller.abort(), TIME_TO_START);
   const { message, stdout, killed } = await running.catch((error) => error);
   assert.equal(message, "Interrupted by the user");
   assert.equal(killed, undefined);
