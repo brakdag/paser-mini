@@ -254,6 +254,7 @@ returns reaches the model, and a page or an issue could ask it to send that some
 | Environment files | `.env`, `.env.local`, `prod.env`, `.envrc` |
 | Git configuration | `.git/config`, because the URL of a remote can include a token |
 | Paser Mini configuration | `.paser-mini/config/`, because MCP servers and web headers can include tokens |
+| Saved conversations | `.paser-mini/conversations/`, in your home folder, because they are the ones of every project |
 
 Templates such as `.env.example` are ordinary files. The rule applies to every tool and
 follows links: `grep` and `index` skip these files, `diff` names them without their

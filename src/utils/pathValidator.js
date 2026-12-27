@@ -37,9 +37,12 @@ const VARIABLES = /^(\.envrc|\.env\..+|.*\.env)$/i;
 /** Copies without values, such as `.env.example`. */
 const TEMPLATE = /(^|\.)(example|sample|template|dist|defaults|schema)(\.env)?$/i;
 
-/** Settings that may hold a token: Git keeps it in the URL of a remote, and an MCP server in `env` or `headers`. */
+/**
+ * Settings that may hold a token: Git keeps it in the URL of a remote, and an MCP server in `env` or `headers`. In
+ * the folder of the user, there are also the conversations of every project.
+ */
 const SETTINGS =
-  /(^|[\\/])(\.git[\\/](.+[\\/])?(config(\.worktree)?|credentials)|\.paser-mini[\\/]config(\.json|[\\/].+))$/i;
+  /(^|[\\/])(\.git[\\/](.+[\\/])?(config(\.worktree)?|credentials)|\.paser-mini[\\/](config\.json|(config|conversations)[\\/].+))$/i;
 
 /**
  * Reports whether a file may hold credentials. Tools neither read nor change these files, because

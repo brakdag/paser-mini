@@ -166,7 +166,8 @@ API contract; existing non-path names have not been changed cosmetically.
 
 ## History, context and tool effects
 
-History is kept in memory by the adapter. `session.log` records conversation and
+History is kept in memory by the adapter, and saved after each answer to
+[go on with it later](runtime.md#going-on-with-a-conversation). `session.log` records conversation and
 tool events, and `memento.log` stores distilled memory. Startup does not replay
 those logs automatically; `/c` asks the agent to read the session log. `/reset`
 clears conversation history and retains the current system prompt. The model's
@@ -278,6 +279,7 @@ projections and explicit unsupported-content responses.
 | GitHub create/edit/close/post | Publish changes to the selected remote repository |
 | `notify` | Plays a sound, and waits until it ends |
 | `push` | Appends to memory and may update ranks of referenced entries |
+| `/continue [n]` | Replaces the conversation with a saved one; the current one stays saved |
 | `/s [file]` | Saves the last request payload, including conversation content, to JSON; defaults to `last_request.json` |
 | `/reload` | Rebuild prompt/catalog from startup options and role/MCP files; preserve conversation; no JS module reload |
 
@@ -326,6 +328,7 @@ logs are removed as part of maintenance.
 
 Node keeps the compiled modules of Paser Mini in `~/.paser-mini/compile-cache/`, about 3 MB, so that the next
 start is faster. It can be deleted at any time, and `NODE_DISABLE_COMPILE_CACHE=1` turns it off.
+The [last conversations](runtime.md#going-on-with-a-conversation) of each project are in `~/.paser-mini/conversations/`.
 
 `.gitignore` excludes `.paser-mini/` at any depth (including old state under
 `src/core`), `.env` files except `.env.example`, default payload JSON,

@@ -1,7 +1,10 @@
 import { runCancellable } from "../shared/cancellation.js";
 import { UserInterruptException } from "../shared/exceptions.js";
 import logger from "../shared/logger.js";
+import ConversationKeeper from "./conversationKeeper.js";
 import failureAdvice from "./failureAdvice.js";
+
+/** @import {SavedConversation} from "./conversationStore.js" */
 
 /** Interactive terminal loop: reads input, dispatches commands and reports failed turns. */
 export default class ChatLoop {
@@ -17,16 +20,19 @@ export default class ChatLoop {
    */
   constructor(session) {
     this.#session = session;
+    /** What the session keeps of its conversation, to go on with it after closing. */
+    this.conversation = new ConversationKeeper(session);
   }
 
   /**
    * Runs until the user exits or the input closes. Exiting also stops the command in progress.
    * @param {string|null} [initialInput] - Optional initial message to process.
+   * @param {SavedConversation} [saved] - Conversation to go on with.
    * @returns {Promise<void>} Loop completion.
    */
-  async run(initialInput = null) {
+  async run(initialInput = null, saved = undefined) {
     try {
-      await runCancellable(() => this.#loop(initialInput), this.#session.exitSignal);
+      await runCancellable(() => this.#loop(initialInput, saved), this.#session.exitSignal);
     } catch (error) {
       // Whatever did not stop in time ends with the application.
       if (!this.#session.stopRequested) throw error;
@@ -50,9 +56,10 @@ export default class ChatLoop {
   /**
    * Handles the initial message and every line of input.
    * @param {string|null} initialInput - Optional initial message to process.
+   * @param {SavedConversation} [saved] - Conversation to go on with.
    * @returns {Promise<void>} Loop completion.
    */
-  async #loop(initialInput) {
+  async #loop(initialInput, saved) {
     const session = this.#session;
     logger.info("Starting the interactive chat loop");
     session.ui.initInput?.();
@@ -63,9 +70,10 @@ export default class ChatLoop {
       throw error;
     }
 
+    if (saved) this.conversation.resume(saved);
     if (initialInput) {
       this.#announceLog("System initialized. Ready for input.");
-      await this.#attend(() => session.processTurn(initialInput));
+      await this.#attend(initialInput, () => session.processTurn(initialInput));
     }
     while (!session.stopRequested) await this.#step();
   }
@@ -83,7 +91,7 @@ export default class ChatLoop {
     }
     if (!input) return;
     if (!this.#logOpened && session.systemInstruction) this.#announceLog();
-    await this.#attend(async () => {
+    await this.#attend(input, async () => {
       if (await session.commandHandler.handle(input)) return;
       const message = session.ui.expandPastes?.(input) ?? input;
       session.ui.displayChatMessage(session.user.nickname, message);
@@ -104,12 +112,14 @@ export default class ChatLoop {
 
   /**
    * Runs what the user asked for, which Ctrl+C can stop, and keeps the session available if it fails.
+   * @param {string} input - What the user wrote.
    * @param {() => Promise<unknown>} operation - Turn or command.
    * @returns {Promise<void>} Completion after reporting any failure.
    */
-  async #attend(operation) {
-    const { exitSignal, ui } = this.#session;
+  async #attend(input, operation) {
+    const { exitSignal, ui, turnProcessor, _lastTurn: previous } = this.#session;
     this.#request = new AbortController();
+    turnProcessor.onAnswer = () => this.conversation.save(input);
     try {
       // Nobody goes on without it: what it did later would get into the next turn.
       await runCancellable(operation, AbortSignal.any([exitSignal, this.#request.signal]), Infinity);
@@ -117,6 +127,8 @@ export default class ChatLoop {
       this.#report(error);
     } finally {
       this.#request = null;
+      const { _lastTurn: last } = this.#session;
+      this.conversation.save(last && last !== previous ? input : undefined);
       ui.showActivity?.("");
     }
   }

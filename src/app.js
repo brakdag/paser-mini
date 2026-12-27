@@ -1,4 +1,5 @@
 import parseCliOptions from "./core/cliOptions.js";
+import ConversationStore from "./core/conversationStore.js";
 import PipelineUI from "./core/pipelineUI.js";
 import readPipelineInput from "./core/pipeline.js";
 import ProjectTrust from "./core/projectTrust.js";
@@ -13,6 +14,7 @@ import logger from "./shared/logger.js";
 import ApplicationLifecycle, { runProcess } from "./core/applicationLifecycle.js";
 
 /** @import {CliOptions} from "./core/cliOptions.js" */
+/** @import {SavedConversation} from "./core/conversationStore.js" */
 /** @import {SessionPrompt} from "./core/systemPromptManager.js" */
 
 /**
@@ -21,6 +23,18 @@ import ApplicationLifecycle, { runProcess } from "./core/applicationLifecycle.js
  */
 const isInteractive = (options) =>
   !options.pipeline && !options.githubMode && Boolean(process.stdin.isTTY) && Boolean(process.stdout.isTTY);
+
+/**
+ * @param {CliOptions} options - Command-line options.
+ * @returns {SavedConversation|undefined} Conversation that the user asks to go on with.
+ * @throws {Error} If there is none, maybe because the user is in another folder.
+ */
+function savedConversation(options) {
+  if (!options.continue) return undefined;
+  const { value } = new ConversationStore().saved().next();
+  if (!value) throw new Error(`There is no conversation to go on with in ${process.cwd()}`);
+  return value;
+}
 
 /**
  * Lets the user decide what the files of the project may activate, before using any of them.
@@ -89,9 +103,10 @@ async function runGitHubMode(lifecycle, { options, configManager, prompt }) {
  * @param {ConfigManager} session.configManager - Configuration.
  * @param {TerminalUI} session.ui - Interface of the session.
  * @param {SessionPrompt} session.prompt - System prompt, tools and execution mode.
+ * @param {SavedConversation} [session.saved] - Conversation to go on with.
  * @returns {Promise<void>} Session completion.
  */
-async function runSession(lifecycle, { options, configManager, ui, prompt }) {
+async function runSession(lifecycle, { options, configManager, ui, prompt, saved }) {
   const { systemInstruction, filteredTools: tools, pureMode } = prompt;
   const { limits } = options;
   const chatManager = await createSession({ ui, configManager, systemInstruction, tools, pureMode, limits });
@@ -112,6 +127,7 @@ async function runSession(lifecycle, { options, configManager, ui, prompt }) {
     } catch (error) {
       if (error.name !== "UserInterruptException" && error.message !== "Session startup cancelled") throw error;
     }
+    if (chatManager.loop.conversation.isSaved) console.error("To go on with this conversation: paser-mini --continue");
   };
   lifecycle.own(closeSession);
   logger.info("Startup: Initialization complete. Handing off to ChatManager.\n");
@@ -124,7 +140,7 @@ async function runSession(lifecycle, { options, configManager, ui, prompt }) {
     if (ui instanceof PipelineUI) await ui.publish();
     return;
   }
-  running = chatManager.run(options.message);
+  running = chatManager.run(options.message, saved);
   await running;
 }
 
@@ -135,6 +151,7 @@ async function runSession(lifecycle, { options, configManager, ui, prompt }) {
  */
 async function main(lifecycle) {
   const options = parseCliOptions();
+  const saved = savedConversation(options);
   lifecycle.own(() => mcpManager.shutdown());
   lifecycle.own(() => shutdownTools());
   lifecycle.own(() => savedResults.close());
@@ -154,7 +171,7 @@ async function main(lifecycle) {
   const prompt = await promptManager.buildPrompt(options);
   if (lifecycle.closing) return;
   if (options.githubMode) await runGitHubMode(lifecycle, { options, configManager, prompt });
-  else await runSession(lifecycle, { options, configManager, ui, prompt });
+  else await runSession(lifecycle, { options, configManager, ui, prompt, saved });
 }
 
 /**

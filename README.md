@@ -39,6 +39,7 @@ the agent to access. The `paser_mini` npm command remains available as an alias.
 
 ```bash
 paser-mini "Explain this project"
+paser-mini --continue  # Go on with the last conversation of this project
 paser-mini --no-system-instruction  # Pure chat
 ```
 
@@ -57,6 +58,7 @@ Paser Mini asks before using them. See [project trust](docs/operations.md#projec
 | `/models` | List models |
 | `/models <index>` | Select a listed model |
 | `/connect [provider]` | Go on with another provider, for example when a free quota runs out |
+| `/continue` | Go on with [one of the last conversations](docs/runtime.md#going-on-with-a-conversation) of the project |
 | `/rewrite <message>` | Replace the latest turn, even while it is being answered; tool effects persist |
 | `/reload` | Rebuild the prompt and tool catalog, including MCP configuration |
 | `/usage` | Tokens of the last turn and of the session, as the provider counts them |

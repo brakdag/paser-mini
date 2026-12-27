@@ -39,7 +39,7 @@
  * @property {ModelIdentity} model - Agent that signs its messages.
  * @property {boolean} [streaming] - False if only complete responses are useful.
  * @property {string[]} [inputQueue] - Messages that wait until the turn ends.
- * @property {(nickname: string, text: string) => unknown} displayChatMessage - Shows a message of the conversation.
+ * @property {(nickname: string, text: string, time?: string|null) => unknown} displayChatMessage - Shows a message of the conversation, now or with the time when it was written.
  * @property {(text: string) => unknown} displayRawMessage - Shows a text as it is.
  * @property {(text: string) => void} displayThought - Shows what the model thought.
  * @property {(text: string) => void} displayInfo - Shows a notice.
