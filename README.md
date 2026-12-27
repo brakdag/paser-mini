@@ -42,14 +42,18 @@ paser-mini --message "Explain this project"
 paser-mini --no-system-instruction  # Pure chat
 ```
 
+You can write while the agent works: the new message interrupts it, and the model receives both.
+Several pasted lines are one message, sent when you press Enter.
+See [writing while the agent works](docs/runtime.md#writing-while-the-agent-works).
+
 If a project brings its own MCP servers, endpoint, shell access, role or `.env` credentials,
 Paser Mini asks before using them. See [project trust](docs/operations.md#project-trust).
 
 | Command | Purpose |
 | --- | --- |
-| `/models` | Cancel a pending request and list models |
+| `/models` | List models |
 | `/models <index>` | Select a listed model |
-| `/rewrite <message>` | Replace the latest completed turn; tool effects persist |
+| `/rewrite <message>` | Replace the latest turn, even while it is being answered; tool effects persist |
 | `/reload` | Rebuild the prompt and tool catalog, including MCP configuration |
 | `/execute` | Enable shell access |
 | `! <command>` | Run your own shell command and share output with the AI for guidance; always available (alias: `/run`) |

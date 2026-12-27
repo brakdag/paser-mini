@@ -2,11 +2,11 @@
 
 ## Tareas pendientes
 
-Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, D33, D36, D37, D54, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md), igual que [D32](docs/work-history-2026-12-27.md).
+Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, D33, D36, D37, D54, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md), igual que [D32 y D34](docs/work-history-2026-12-27.md).
 
-**Estado al 2026-12-27:** 1.320 pruebas aprobadas y 95,78 % de líneas cubiertas. En seguridad solo queda D57, de prioridad baja.
+**Estado al 2026-12-27:** 1.331 pruebas aprobadas y 95,81 % de líneas cubiertas. En seguridad solo queda D57, de prioridad baja.
 
-**Para retomar:** quedan tres de prioridad alta, y conviene hacerlas en este orden: D34, D35 y D40. Después, D59 y D55, que son chicas. Los modelos predeterminados que eligió D54 todavía no se probaron con un pedido real, porque para eso hay que usar las claves de la persona.
+**Para retomar:** quedan dos de prioridad alta, y conviene hacerlas en este orden: D35 y D40. Después, D59 y D55, que son chicas. Los modelos predeterminados que eligió D54 todavía no se probaron con un pedido real, porque para eso hay que usar las claves de la persona.
 
 **Al terminar una tarea:** sale de este archivo y pasa al historial del día, `docs/work-history-AAAA-MM-DD.md`, y el cambio se anota en `CHANGELOG.md`. Cómo correr las pruebas y los controles está en `docs/development.md`.
 
@@ -24,11 +24,6 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
   - **Propuesta:** aceptar un índice de afuera solo si reconoce al proyecto, como ocurre en los worktrees enlazados y en los submódulos. Probarlo con contenedores, donde cambian las rutas absolutas.
 
 ### Fallas comprobadas
-
-- [ ] **D34 · Alta · M · Se pierden mensajes al pegar texto o al escribir durante una respuesta.**
-  - **Problema:** cada línea pegada cuenta como un mensaje que interrumpe al anterior: al pegar tres, solo la última llegó al modelo. Además, escribir mientras el modelo responde no cancela el pedido: se espera la respuesta completa, se paga y no se muestra.
-  - **Dónde:** `src/core/terminalInput.js` y `src/core/turnControl.js`. Hoy solo lo cancelan `/models` y `/exit`.
-  - **Propuesta:** activar el pegado entre corchetes, que `readline` ya informa como `paste-start` y `paste-end`, y tratar lo pegado como un solo mensaje. Cancelar el pedido apenas llega un mensaje nuevo.
 
 - [ ] **D35 · Alta · M · Salir o interrumpir no detiene el comando en marcha.**
   - **Problema:** las herramientas no reciben la cancelación. Con un comando corriendo, `/exit` seguía sin cerrar a los 12 s, y `Ctrl+C` tardó 6 s, salió con código 1 y mostró un stack. Cuando un comando supera los 60 s se mata la shell, pero sus procesos hijos siguen vivos.
@@ -121,7 +116,7 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
   - **CI:** limitar `push` a `main`, porque cada PR de una rama propia corre dos veces, y fijar las acciones por SHA.
   - **Paquete:** agregar `"private": true`, o `files` si se va a publicar: hoy `npm pack` incluye 289 archivos, con las pruebas y `qms/`. Quitar `versionCode`, que nada usa.
   - **Pruebas:** 20 archivos llevan el nombre de una tarea, como `regression.B01` o `auditBacklog`. Pasarlos al archivo de su módulo.
-  - **Prueba inestable:** `kills timers and detached descendants after timeout` falló una vez en cuatro corridas completas y no se pudo repetir. Causa posible: reconoce el sandbox por el número de su espacio de nombres, que el kernel reutiliza, y puede confundirlo con el de otra prueba en paralelo.
+  - **Prueba inestable:** `kills timers and detached descendants after timeout` falló una vez en cuatro corridas completas y no se pudo repetir. Causa posible: reconoce el sandbox por el número de su espacio de nombres, que el kernel reutiliza, y puede confundirlo con el de otra prueba en paralelo. Además, con el equipo en uso vencen los límites de 10 s de `applicationLifecycle.test.js`.
 
 - [ ] **D53 · Baja · S · Detalles.**
   - [ ] `--version` no existe, y `paser-mini "hola"` ignora el mensaje sin avisar.
@@ -132,6 +127,7 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
   - [ ] `update` reescribe todo el JSON con dos espacios y sin salto final. Conservar el formato del archivo.
   - [ ] `search` falla si los resultados contienen la palabra «captcha».
   - [ ] No se muestra el texto que el modelo escribe después de una llamada.
+  - [ ] Lo que se escribe mientras llega una respuesta se mezcla con ella en la pantalla y, al interrumpirla, queda un renglón de más.
   - [ ] `session.log` se crea legible para otros usuarios del equipo y crece sin límite. Usar permisos `0600` y rotarlo.
   - [ ] `/connect .` se conecta al primer proveedor de la lista.
   - [ ] Por lectura: `/models` puede esperar 10 minutos si el catálogo no responde, y en Cloudflare no hay límite.
@@ -142,6 +138,7 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
 Son funciones nuevas, no fallas. Falta elegir cuáles valen la pena.
 
 - **`/execute ask`:** mostrar cada comando y pedir confirmación, como punto medio entre `on` y `off`. Puede usar la misma pregunta que D27.
+- **`/help`, `/tools` y otros comandos que solo muestran algo** podrían no interrumpir el turno, como ya pasa con `/config`.
 - **`Ctrl+C` cancela el turno** y, si se repite, cierra. Hoy cierra la aplicación.
 - **Mostrar que está trabajando:** mientras espera al modelo no se ve nada, y Gemini, el proveedor inicial, no muestra la respuesta a medida que llega.
 - **Contexto lleno:** detectar el rechazo por tamaño y ofrecer recortar o resumir. Hoy `/trunc` empieza desactivado y, si el historial ya no entra, cada mensaje nuevo falla.
@@ -154,7 +151,7 @@ Son funciones nuevas, no fallas. Falta elegir cuáles valen la pena.
 
 Los trabajos completados y sus verificaciones se conservan en:
 
-- [D32, búsquedas con `grep` y `glob` — 2026-12-27](docs/work-history-2026-12-27.md).
+- [D32 y D34, búsquedas con `grep` y `glob`, pegado de texto y mensajes durante una respuesta — 2026-12-27](docs/work-history-2026-12-27.md).
 - [D27 a D31, D33, D36, D37, D54, D56 y D58, confianza por proyecto, credenciales, repositorios git, cabeceras web, modelos predeterminados, terminal, formato de las respuestas, `/execute`, codificación, interrupciones y respuestas cortadas — 2026-12-26](docs/work-history-2026-12-26.md).
 - [D25 y D26, respuestas vacías, llamadas rechazadas y límite de salida — 2026-12-25](docs/work-history-2026-12-25.md).
 - [Correcciones, diagnóstico D01–D24 y versión 4.0.0 — 2026-12-23](docs/work-history-2026-12-23.md).

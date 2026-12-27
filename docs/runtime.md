@@ -114,9 +114,10 @@ syntax in replies is displayed as text. An explicitly empty custom prompt
 (`--system-instruction ""`) keeps tools enabled. If both positive and negative
 system instruction flags are present, the last one wins.
 
-Use `/rewrite <message>` (or `/r <message>`) to replace the latest completed
-turn, including its tool exchanges. If the replacement fails or is interrupted,
-the previous conversation history is restored. Rewriting changes conversation
+Use `/rewrite <message>` (or `/r <message>`) to replace the latest turn, including
+its tool exchanges. It works while the agent is still answering, so a message with a
+mistake can be corrected at once. If the replacement fails, the previous conversation
+history is restored. Rewriting changes conversation
 history; it does not undo file changes, commands or other tool side effects.
 Imported, reset or manually changed history requires a new completed turn before
 rewriting is available.
@@ -150,14 +151,30 @@ partial work that is retried. Processing labels are advisory, so run one worker
 per repository. API requests have a 30-second timeout; list traversal fails
 explicitly after 1,000 pages rather than silently dropping further results.
 
-## Switching models and cancelling requests
+## Writing while the agent works
 
-Use `/models` to interrupt a pending request, rate-limit wait or retry wait with
-any provider and list models.
+Whatever you submit interrupts the turn at once, except `/config`. With any provider, the
+pending request is cancelled, including rate-limit and retry waits, and no other tool starts.
+A tool that is already running finishes first. The provider may still count what it had
+generated.
+
+The interrupted message stays in the history, so the next one can complete or correct it. To
+withdraw it, use `/rewrite`. See [what happens with tool results](#unlimited-turns-and-interruption).
+
+Several pasted lines are one message. The line shows `[Pasted #1: 12 lines]` instead of the text:
+you can write before and after it, and nothing is sent until you press Enter. The pasted lines
+never run as a command, but they can complete one that you type, such as `/rewrite` or `!`. This
+needs a terminal with bracketed paste, which most have. In the others each line is submitted on
+its own, so check for lines that start with `!` or `/`; the model receives all the messages with
+the last one.
+
+## Switching models
+
+Use `/models` to list the models of the active provider. If a request is pending, it is cancelled.
 Select one with `/models <index>`, or switch directly with
 `/models models/<model-name> [temperature]`. Switching by name does not require
-fetching the model list. The pending request is cancelled; send your next message
-after switching. Earlier conversation history remains available.
+fetching the model list. The conversation history remains available, including the message of
+a cancelled request: ask the new model to go on, or send another message.
 
 Gemini restores the history from before a failed send. Safety and empty responses
 show an error in the UI and trigger one rephrase request. A failed rephrase is
@@ -188,7 +205,7 @@ No retry is announced or delayed after the final attempt.
 Cancellation and expiry reach Axios, rate limiting and
 backoff. Failed/cancelled requests restore the prior history, including messages
 removed by context preparation; late responses are discarded before committing
-history. A custom transport that ignores `AbortSignal` must settle before the
+history. If the user cancelled the request, the turn then adds the message that was not answered. A custom transport that ignores `AbortSignal` must settle before the
 adapter is released, so it cannot later overwrite a new request's history.
 Production transports use Axios cancellation. Timers are cleared after settlement.
 
@@ -207,8 +224,7 @@ The agent continues until it produces a response without tool calls or the user
 interrupts it. Every new user turn starts with fresh counters. Disabled repetition
 detectors do not retain attempt maps, result fingerprints or prose buffers.
 
-Queued input or explicit turn cancellation prevents the next tool or model
-exchange. `/models` also cancels active provider transports and their waits.
+A turn also stops when you [submit something else](#writing-while-the-agent-works).
 Each model request has the separate [transport deadline](#request-retries-and-deadlines);
 `run` has its own [OS termination policy](local-tools.md#run-execution-policy). Completed tool effects are not rolled
 back when a turn stops. If the user interrupts before the model receives the results of its

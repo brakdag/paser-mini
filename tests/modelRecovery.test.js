@@ -141,7 +141,6 @@ test(
     terminal.emit("line", "/models models/new 0.4");
     await changed.promise;
     assert.equal(signal.aborted, true);
-    assert.equal(adapter.getHistory().length, 0);
     assert.equal(manager.model.name, "models/new");
     assert.equal(manager.temperature, 0.4);
     assert.equal(settings.get("model_name"), "models/new");
@@ -153,7 +152,11 @@ test(
     assert.equal(getModels.mock.callCount(), 0);
     assert.deepEqual(errors, []);
     assert.ok(messages.includes("New model response"));
-    assert.equal(manager.assistant.getHistory()[0].parts[0].text, "New request");
+    // The cancelled message stays, so the new model can answer it.
+    assert.deepEqual(
+      manager.assistant.getHistory().map(({ parts }) => parts[0].text),
+      ["Original request", "New request", "New model response"],
+    );
   },
 );
 
@@ -282,7 +285,7 @@ test("/models still lists models and selects a filtered index", async () => {
   assert.deepEqual(errors, []);
 });
 
-test("only /models interrupts active requests for every provider, including arguments and mixed case", () => {
+test("any input interrupts the turn, and a model change goes before what is waiting", () => {
   let cancelled = 0;
   const manager = {
     assistant: { providerId: "GEMINI" },
@@ -296,14 +299,14 @@ test("only /models interrupts active requests for every provider, including argu
     /** @type {import("../src/core/chatManager.js").default} */ (/** @type {unknown} */ (manager)),
     {},
   );
-  assert.equal(handler.interruptForModelChange("/models"), true);
-  assert.equal(handler.interruptForModelChange(" /MoDeLs models/new "), true);
-  assert.equal(handler.interruptForModelChange("/models-invalid"), false);
-  assert.equal(handler.interruptForModelChange("/connect groq"), false);
-  assert.equal(handler.interruptForModelChange("ordinary input"), false);
+  assert.equal(handler.interruptTurn("/models"), true);
+  assert.equal(handler.interruptTurn(" /MoDeLs models/new "), true);
+  assert.equal(handler.interruptTurn("/models-invalid"), false);
+  assert.equal(handler.interruptTurn("/connect groq"), false);
+  assert.equal(handler.interruptTurn("ordinary input"), false);
   manager.assistant.providerId = "GROQ";
-  assert.equal(handler.interruptForModelChange("/models"), true);
-  assert.equal(cancelled, 3);
+  assert.equal(handler.interruptTurn("/models"), true);
+  assert.equal(cancelled, 6);
 });
 
 test("RetryHandler continues retrying normally when not cancelled", async () => {

@@ -188,9 +188,12 @@ const invalidResponses = [
 
     const history = h.adapter.getHistory();
     assert.deepEqual(history.slice(0, before.length), before);
-    // The cancelled request carried the tool results, so they stay for the next message.
-    assert.equal(history.length, before.length + (afterTools ? 3 : 0));
-    if (afterTools) assert.equal(history.at(-1).parts[0].text, "[The user interrupted the turn]\n\nTool result");
+    // What the cancelled request carried stays for the next message: the tool results or the question.
+    assert.equal(history.length, before.length + (afterTools ? 3 : 1));
+    assert.equal(
+      history.at(-1).parts[0].text,
+      afterTools ? "[The user interrupted the turn]\n\nTool result" : "Current question",
+    );
     assert.equal(h.transport.mock.callCount(), afterTools ? 2 : 1);
     assert.deepEqual(h.errors, []);
     assert.deepEqual(h.messages, []);
@@ -248,7 +251,7 @@ const interruptedReplies = [
 interruptedReplies.forEach(([label, text, expected]) => {
   test(`an interruption right after a reply ${label}`, async (t) => {
     const h = harness(t, async () => {
-      // A message queued while the model answers does not cancel its request.
+      // The cancellation arrives when the answer is already complete.
       h.processor.control.cancelled = true;
       return reply(text);
     });
@@ -269,6 +272,32 @@ test("results behind a safety block are not kept when its recovery is interrupte
   const h = harness(t, async () => steps.shift()());
   await assert.rejects(h.processor.process("Current question"), UserInterruptException);
   assert.equal(h.adapter.getHistory().at(-1).parts[0].text, TOOL_CALL);
+});
+
+test("a message behind a safety block is not kept when its recovery is interrupted", async (t) => {
+  const steps = [
+    async () => ({ data: { candidates: [{ finishReason: "SAFETY" }] } }),
+    async () => {
+      throw new UserInterruptException();
+    },
+  ];
+  const h = harness(t, async () => steps.shift()());
+  const before = structuredClone(h.adapter.getHistory());
+  await assert.rejects(h.processor.process("Blocked question"), UserInterruptException);
+  assert.deepEqual(h.adapter.getHistory(), before);
+});
+
+test("a message interrupted before its request is sent stays for the next one", async (t) => {
+  const h = harness(t, async () => reply("Answer"));
+  h.processor.ui.inputQueue = ["Second question"];
+  await assert.rejects(h.processor.process("First question"), UserInterruptException);
+  assert.equal(h.transport.mock.callCount(), 0);
+  h.processor.ui.inputQueue = [];
+  await h.processor.process("Second question");
+  assert.deepEqual(
+    h.transport.mock.calls[0].arguments[1].contents.slice(-2).map(({ parts }) => parts[0].text),
+    ["First question", "Second question"],
+  );
 });
 
 test("the reset tool leaves an empty history, although it also stops the turn", async (t) => {

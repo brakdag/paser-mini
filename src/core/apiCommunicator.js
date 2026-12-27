@@ -16,11 +16,11 @@ class ApiCommunicator {
   }
 
   /**
-   * Cancels the active request so a queued model change can be processed.
+   * Cancels the active request, so that what the user submitted does not wait for its response.
    * @returns {void}
    */
   cancelPendingRequest() {
-    this.pendingRequest?.abort(new UserInterruptException("Model selection requested"));
+    this.pendingRequest?.abort(new UserInterruptException());
   }
 
   /**

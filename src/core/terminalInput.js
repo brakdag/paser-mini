@@ -1,9 +1,23 @@
 import readline from "readline";
+import terminalText from "../utils/terminalText.js";
+
+/** In this mode the terminal marks what is pasted. Without it, each pasted line break looks like Enter. */
+const PASTE_MODE = { on: "\x1b[?2004h", off: "\x1b[?2004l" };
+
+/** Mentions a pasted text in the line being edited. Its end is optional, because the user may erase it by mistake. */
+const PASTE_MENTION = /\[Pasted #(\d+):(?: \d+ lines\]?)?/g;
 
 /**
  * Handles reading input from the terminal using the readline interface.
  */
 export class TerminalInput {
+  /**
+   * Pasted texts of several lines. The edited line only mentions them: readline cannot edit line breaks,
+   * and Node 26 returns such a line with its rows in reverse order.
+   * @type {string[]}
+   */
+  #pastes = [];
+
   /**
    * Initializes the TerminalInput instance.
    */
@@ -33,42 +47,113 @@ export class TerminalInput {
       this.close();
       process.emit("SIGINT");
     });
+    // After Ctrl+Z and fg, readline leaves the input paused, and without input the application would end.
+    this.rl.on("SIGCONT", () => {
+      this.rl.resume();
+      this.#setPasteMode(true);
+    });
     this.rl.once("close", () => {
       this.closed = true;
       this.#resolvePending();
     });
-    this.rl.on("line", async (line) => {
-      if (this.confirmationResolver) {
-        const answer = this.confirmationResolver;
-        this.confirmationResolver = null;
-        answer(line);
-        return;
-      }
-      const trimmed = line.trim();
-      if (!trimmed) return;
-      // Command handlers normalize built-ins; personal shortcuts retain their literal payload.
-      const submitted = trimmed.startsWith("/") ? line.trimStart() : trimmed;
+    this.rl.on("line", (line) => this.#receive(line));
+    if (this.rl.terminal) this.#separatePastes();
+    this.#setPasteMode(true);
+  }
 
-      if (this.commandHandler?.interruptForExit?.(trimmed)) return;
+  /**
+   * Delivers a submitted line to whoever waits for it. While the agent works, it also interrupts its turn.
+   * @param {string} line - Line as the user typed it.
+   * @returns {Promise<void>} Delivery, or completion of a command that does not wait for the agent.
+   */
+  async #receive(line) {
+    if (this.confirmationResolver) {
+      const answer = this.confirmationResolver;
+      this.confirmationResolver = null;
+      answer(line);
+      return;
+    }
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    // Command handlers normalize built-ins; personal shortcuts retain their literal payload.
+    const submitted = trimmed.startsWith("/") ? line.trimStart() : trimmed;
 
-      // Intercept non-blocking commands before they enter the queue
-      if (this.commandHandler && this.commandHandler.isNonBlocking(trimmed)) {
-        await this.commandHandler.handle(trimmed);
-        return;
-      }
+    if (this.commandHandler?.interruptForExit?.(trimmed)) return;
 
-      const modelChange = this.commandHandler?.interruptForModelChange(trimmed);
+    // Intercept non-blocking commands before they enter the queue
+    if (this.commandHandler && this.commandHandler.isNonBlocking(trimmed)) {
+      await this.commandHandler.handle(trimmed);
+      return;
+    }
 
-      if (this.inputResolver) {
-        const resolve = this.inputResolver;
-        this.inputResolver = null;
-        resolve(submitted);
-      } else if (modelChange) {
-        this.inputQueue.unshift(submitted);
+    const goesFirst = this.commandHandler?.interruptTurn(trimmed);
+
+    if (this.inputResolver) {
+      const resolve = this.inputResolver;
+      this.inputResolver = null;
+      resolve(submitted);
+    } else if (goesFirst) {
+      this.inputQueue.unshift(submitted);
+    } else {
+      this.inputQueue.push(submitted);
+    }
+  }
+
+  /**
+   * Asks the terminal to mark what is pasted, or to stop doing it.
+   * @param {boolean} active - Whether pasted text is marked.
+   */
+  #setPasteMode(active) {
+    if (this.rl?.terminal && process.stdout.isTTY) process.stdout.write(active ? PASTE_MODE.on : PASTE_MODE.off);
+  }
+
+  /** Collects each pasted text before readline sees it, because it would submit every line on its own. */
+  #separatePastes() {
+    const input = process.stdin;
+    const edit = /** @type {Array<(text: string|undefined, key: object) => void>} */ (input.listeners("keypress"));
+    /** @type {string|null} */
+    let pasted = null;
+    /**
+     * @param {string|undefined} text - Character of the key, if it has one.
+     * @param {{name?: string, ctrl?: boolean, sequence?: string}} key - Key reported by Node.
+     */
+    const onKey = (text, key) => {
+      const control = key.ctrl ? key.name : "";
+      if (key.name === "paste-start") pasted = "";
+      else if (key.name === "paste-end") {
+        this.#insertPaste(pasted ?? "");
+        pasted = null;
+      } else if (pasted !== null && control !== "c") {
+        // Ctrl+C always works, in case the end of a paste never arrives.
+        pasted += key.sequence;
       } else {
-        this.inputQueue.push(submitted);
+        if (control === "z") this.#setPasteMode(false);
+        edit.forEach((listener) => listener(text, key));
       }
-    });
+    };
+    edit.forEach((listener) => input.removeListener("keypress", listener));
+    input.on("keypress", onKey);
+    this.rl.once("close", () => input.removeListener("keypress", onKey));
+  }
+
+  /**
+   * Adds a pasted text to the line being edited. The user still has to press Enter.
+   * @param {string} pasted - Text as the terminal sent it.
+   */
+  #insertPaste(pasted) {
+    const text = terminalText(pasted.replace(/[\u2028\u2029]/g, "\n")).replace(/^\n+|\n+$/g, "");
+    const lines = text.split("\n").length;
+    if (lines > 1) this.#pastes.push(text);
+    this.rl.write(lines > 1 ? `[Pasted #${this.#pastes.length}: ${lines} lines]` : text);
+  }
+
+  /**
+   * Puts back the pasted texts that a line mentions.
+   * @param {string} line - Line as the user typed it.
+   * @returns {string} Complete text.
+   */
+  expandPastes(line) {
+    return line.replace(PASTE_MENTION, (mention, number) => this.#pastes[number - 1] ?? mention);
   }
 
   /**
@@ -87,7 +172,9 @@ export class TerminalInput {
 
     return new Promise((resolve) => {
       this.inputResolver = resolve;
-      process.stdout.write(prompt);
+      // What the user was typing is still in the line, but the output of the turn erased it from the screen.
+      if (this.rl?.line) this.rl.prompt(true);
+      else process.stdout.write(prompt);
     });
   }
 
@@ -117,6 +204,8 @@ export class TerminalInput {
      * @returns {void} Remote terminal resized.
      */
     const resize = () => session.resize(process.stdout.columns || 80, process.stdout.rows || 24);
+    // The remote shell chooses its own paste mode.
+    this.#setPasteMode(false);
     try {
       input.setRawMode(true);
       input.on("data", forward);
@@ -131,6 +220,7 @@ export class TerminalInput {
       if (!this.closed) {
         listeners.forEach((listener) => input.on("data", listener));
         this.rl.resume();
+        this.#setPasteMode(true);
       }
       process.stdout.write("\n");
     }
@@ -142,6 +232,7 @@ export class TerminalInput {
     this.inputQueue.length = 0;
     this.commandHandler = null;
     this.#resolvePending();
+    this.#setPasteMode(false);
     this.rl?.close();
   }
 
@@ -175,7 +266,15 @@ export class TerminalInput {
   clearCurrentLine() {
     if (this.rl) {
       process.stdout.write("\r\x1b[K");
+      // Readline must not go back over the output that follows to redraw a line of several rows.
+      Object.assign(this.rl, { prevRows: 0 });
     }
+  }
+
+  /** Resets the terminal, which also turns the paste mode off. */
+  clearScreen() {
+    process.stdout.write("\x1Bc");
+    this.#setPasteMode(true);
   }
 }
 

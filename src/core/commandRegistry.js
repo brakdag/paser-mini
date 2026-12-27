@@ -256,9 +256,10 @@ export const COMMANDS = [
     help: [["/clear", "Clear terminal"]],
     /**
      * Clears the terminal.
+     * @param {CommandContext} context The command context.
      * @returns {boolean} Always true.
      */
-    run: () => SystemCommands.handleClear(),
+    run: ({ ui }) => SystemCommands.handleClear(ui),
   },
   {
     names: ["/tools"],
