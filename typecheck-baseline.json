@@ -44,13 +44,6 @@
       "count": 1
     },
     {
-      "file": "tests/cliOptions.test.js",
-      "code": 2769,
-      "message": "No overload matches this call.\n  Overload 1 of 4, '(object: SystemPromptManager, methodName: FunctionPropertyNames<SystemPromptManager>, options?: MockFunctionOptions): any', gave the following error.\n    Argument of type '\"_exists\"' is not assignable to parameter of type 'FunctionPropertyNames<SystemPromptManager>'.\n  Overload 2 of 4, '(object: SystemPromptManager, methodName: FunctionPropertyNames<SystemPromptManager>, implementation: () => Promise<boolean>, options?: MockFunctionOptions): any', gave the following error.\n    Argument of type '\"_exists\"' is not assignable to parameter of type 'FunctionPropertyNames<SystemPromptManager>'.\n  Overload 3 of 4, '(object: SystemPromptManager, methodName: keyof SystemPromptManager, options: MockMethodOptions): Mock<Function>', gave the following error.\n    Argument of type '\"_exists\"' is not assignable to parameter of type 'keyof SystemPromptManager'.",
-      "source": "\"_exists\"",
-      "count": 2
-    },
-    {
       "file": "tests/configManager.test.js",
       "code": 2339,
       "message": "Property 'NODE_TEST_CONTEXT' does not exist on type '{ HOME: any; PASER_MINI_LOG_LEVEL: string; }'.",

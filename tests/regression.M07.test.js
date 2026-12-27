@@ -15,12 +15,11 @@ import promptManager from "../src/core/systemPromptManager.js";
       if (connected) mcpManager.clients.set("demo", {});
       else mcpManager.errors.set("demo", "spawn fake ENOENT");
     });
-    t.mock.method(promptManager, "rebuildCache", async () => ({
+    t.mock.method(promptManager, "rebuildPrompt", async () => ({
       systemInstruction: "",
       filteredTools: {},
       pureMode: false,
     }));
-    t.mock.method(promptManager, "saveCache", () => {});
     t.after(() => {
       mcpManager.clients.delete("demo");
       mcpManager.errors.delete("demo");

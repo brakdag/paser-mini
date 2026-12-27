@@ -130,3 +130,12 @@
 - **Sin cubrir:** el límite es por turno, así que con muchas issues el total puede ser mayor.
 
 **`/trunc` y los emojis.** Al recortar un texto podía dejar medio emoji, que no es texto válido: pasaba en dos de cuatro largos probados. Apareció al escribir D40 y estaba anotado en D53.
+
+**D45 · Quitar la caché del prompt.** Terminada.
+
+- **Reproducido en la aplicación real:** después de modificar `registry.js`, el modelo siguió recibiendo el prompt anterior hasta que se borró el archivo. Ahora se arma en cada inicio, que tarda lo mismo.
+- **También era una falla de seguridad, que no estaba anotada:** el archivo está dentro del proyecto y la aprobación de D27 no lo miraba. Un proyecto sin aprobar que trajera uno preparado reemplazaba el prompt completo, sin aviso. Era difícil de aprovechar, porque tenía que acertar la ruta de instalación, la del proyecto, la fecha y la hora exacta de cuatro archivos.
+- **`/reload`:** hace lo mismo que antes, y es el nombre que muestra `/help`. `/cache` sigue funcionando.
+- **Lo que queda en disco:** los `.paser-mini/cache/startup.json` que ya existen no se leen ni se borran.
+- **Tamaño:** 166 líneas menos en `systemPromptManager.js`.
+- **Pruebas:** se rompieron a propósito 9 protecciones, y las pruebas las detectaron todas.

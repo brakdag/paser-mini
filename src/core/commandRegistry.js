@@ -83,15 +83,15 @@ export const COMMANDS = [
     run: ({ cm, ui, payload }) => ModelCommands.handleModel(cm, ui, payload),
   },
   {
-    names: ["/cache", "/reload"],
+    names: ["/reload", "/cache"],
     args: "none",
-    help: [["/cache | /reload", "Rebuild system prompt and tools cache"]],
+    help: [["/reload", "Rebuild system prompt and tools"]],
     /**
-     * Rebuilds the system prompt and tools cache.
+     * Rebuilds the system prompt and tools.
      * @param {CommandContext} context The command context.
      * @returns {Promise<boolean>} Always true.
      */
-    run: ({ cm, ui }) => SystemCommands.handleCache(cm, ui),
+    run: ({ cm, ui }) => SystemCommands.handleReload(cm, ui),
   },
   {
     names: ["/fav"],

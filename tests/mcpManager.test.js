@@ -241,13 +241,12 @@ test("configuration reload reconciles changed, disabled, removed and missing ser
   t.mock.method(mcpManager, "initialize", () => manager.initialize());
   t.mock.method(mcpManager, "getTools", () => manager.getTools());
   t.mock.method(mcpManager, "getSchemas", () => manager.getSchemas());
-  const prompt = new SystemPromptManager({ cacheDir: path.join(dir, "cache") });
+  const prompt = new SystemPromptManager();
   const options = { injectSystemInstruction: "Fixture role" };
   const initialPrompt = await prompt.buildPrompt(options);
   const copied = initialPrompt.filteredTools.mcp_second_echo;
   assert.deepEqual(await copied({}), { content: [{ text: "echo" }] });
   assert.match(initialPrompt.systemInstruction, /mcp_second_echo/);
-  prompt.saveCache();
   const previous = manager.clients.get("first");
   await manager.initialize();
   assert.equal(Client.prototype.connect.mock.callCount(), 3);

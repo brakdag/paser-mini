@@ -1,12 +1,11 @@
 import promptManager from "../systemPromptManager.js";
 
 /**
- * Rebuilds the system prompt cache, pushes it into the live chat and persists the cache.
+ * Builds the system prompt again and uses it in the live chat.
  * @param {object} chatManager The chat manager instance.
- * @returns {Promise<void>} Resolves once the new prompt is active and saved.
+ * @returns {Promise<void>} Resolves once the new prompt is active.
  */
 export default async function reloadPrompt(chatManager) {
-  const { systemInstruction, filteredTools, pureMode } = await promptManager.rebuildCache();
+  const { systemInstruction, filteredTools, pureMode } = await promptManager.rebuildPrompt();
   await chatManager.updateSystemContext(systemInstruction, filteredTools, pureMode);
-  promptManager.saveCache();
 }

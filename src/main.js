@@ -127,7 +127,6 @@ async function runSession(lifecycle, { options, configManager, ui, prompt }) {
  */
 export default async function main(lifecycle) {
   const options = parseCliOptions();
-  lifecycle.own(() => promptManager.saveCache());
   lifecycle.own(() => mcpManager.shutdown());
   lifecycle.own(() => shutdownTools(true));
   lifecycle.own(() => savedResults.close());

@@ -503,8 +503,7 @@ test("/mcp shows a server without approval, and /mcp on approves and connects it
   });
   t.mock.method(process, "cwd", () => h.root);
   const connect = t.mock.method(mcpManager, "connectServer", async () => {});
-  t.mock.method(promptManager, "rebuildCache", async () => ({}));
-  t.mock.method(promptManager, "saveCache", () => {});
+  t.mock.method(promptManager, "rebuildPrompt", async () => ({}));
   // The connection is simulated, so the command finds the server connected.
   t.mock.method(mcpManager.clients, "has", () => true);
   const messages = [];
@@ -548,15 +547,15 @@ test("the prompt only includes an approved role, and a reload reviews the projec
   process.chdir(h.root);
   t.after(() => process.chdir(previous));
   t.mock.method(mcpManager, "initialize", async () => {});
-  const prompts = new SystemPromptManager({ cacheDir: path.join(h.base, "cache") });
+  const prompts = new SystemPromptManager();
   const declined = await h.open(false);
   prompts.trust = declined.trust;
   assert.doesNotMatch((await prompts.buildPrompt({})).systemInstruction, /ROLE-TEXT/);
   h.write(ROLE, "NEW-ROLE");
-  assert.doesNotMatch((await prompts.rebuildCache()).systemInstruction, /NEW-ROLE/);
+  assert.doesNotMatch((await prompts.rebuildPrompt()).systemInstruction, /NEW-ROLE/);
   assert.equal(declined.questions.length, 2);
   prompts.trust = (await h.open(true)).trust;
-  assert.match((await prompts.rebuildCache()).systemInstruction, /NEW-ROLE/);
+  assert.match((await prompts.rebuildPrompt()).systemInstruction, /NEW-ROLE/);
 });
 
 /**

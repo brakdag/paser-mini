@@ -170,18 +170,18 @@ class SystemCommands {
   }
 
   /**
-   * Forces a cache rebuild and hot-reloads the system prompt and tools.
+   * Builds the system prompt and the tool catalog again, and uses them in the conversation.
    * @param {object} chatManager The chat manager instance.
    * @param {object} ui The terminal UI instance.
    * @returns {Promise<boolean>} True if the operation succeeded.
    */
-  static async handleCache(chatManager, ui) {
+  static async handleReload(chatManager, ui) {
     try {
-      ui.displayInfo("Forcing system cache rebuild...");
+      ui.displayInfo("Rebuilding the system prompt and tools...");
       await reloadPrompt(chatManager);
-      ui.displayInfo("Cache rebuilt and updated successfully.");
+      ui.displayInfo("System prompt and tools updated.");
     } catch (e) {
-      ui.displayError(`Failed to rebuild cache: ${e.message}`);
+      ui.displayError(`Failed to rebuild the system prompt: ${e.message}`);
     }
     return true;
   }

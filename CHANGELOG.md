@@ -36,6 +36,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 ### Removed
 
 - GNU grep is no longer needed.
+- The saved copy of the system prompt, in `.paser-mini/cache/`, which took as long to read as building the prompt. After updating Paser Mini, the model could still receive the old one. That folder can be deleted. `/cache` still works, as another name for `/reload`.
 - The `snapshot` tool, because a heap snapshot contains every API key in memory.
 
 ### Fixed
@@ -88,6 +89,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - Text from models, tools and files can no longer send control sequences to the terminal, which could write to the clipboard, change the title or erase the screen.
 - Pasting text no longer runs the commands it contains. A line that started with `!` ran in your shell at once, without pressing Enter.
 - `/execute` with an unknown argument, such as a typing mistake, shows its usage instead of enabling shell access.
+- A project can no longer replace the system prompt with a prepared `.paser-mini/cache/startup.json`.
 
 ## [4.0.0] - 2026-12-23
 
