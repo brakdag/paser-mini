@@ -110,6 +110,17 @@ test("no list of models can wait as long as a response", async (t) => {
   requests.forEach(({ timeout, baseURL, url }) => assert.equal(timeout, 15000, `${baseURL ?? ""}${url}`));
 });
 
+["GEMINI", "COHERE"].forEach((id) => {
+  test(`${id} lists the models of its own catalog, without notices`, async (t) => {
+    const adapter = await create(id);
+    const infos = [];
+    adapter.ui.displayInfo = (text) => infos.push(text);
+    t.mock.method(adapter.client, "get", async () => ({ data: { models: [{ name: "second" }, { name: "first" }] } }));
+    assert.deepEqual(await adapter.getAvailableModels(), ["second", "first"]);
+    assert.deepEqual(infos, []);
+  });
+});
+
 test("an interruption stops the request for a list of models, and the check of one", async (t) => {
   const previous = axios.defaults.adapter;
   t.after(() => {

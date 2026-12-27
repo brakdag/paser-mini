@@ -39,6 +39,12 @@ export default class BaseAdapter {
   /** Provider that it connects to, such as GROQ. */
   providerId = "";
 
+  /** Name of the provider in the messages. */
+  label = "";
+
+  /** @type {string[]} Models that are offered when the list of the provider is not available. */
+  fallbackModels = [];
+
   /** @type {string|null|undefined} System prompt. */
   systemInstruction = null;
 
@@ -460,18 +466,38 @@ export default class BaseAdapter {
     throw new Error("Method 'hardReset()' must be implemented.");
   }
 
+  /**
+   * Lists the models of the provider or, if its list is not available, the ones that Paser Mini knows. It says so,
+   * because they may be out of date.
+   * @returns {Promise<string[]>} Model identifiers.
+   * @throws {unknown} The interruption of the user.
+   */
+  async getAvailableModels() {
+    try {
+      this.assertCredentials();
+      return await this._fetchModels();
+    } catch (error) {
+      currentSignal()?.throwIfAborted();
+      logger.error(`[${this.constructor.name}] Error fetching models: ${error.message}`);
+      const reason = `Could not fetch the list of ${this.label} models: ${error.message}`.replace(/\.?$/, ".");
+      const known = this.fallbackModels.length ? " Showing the ones that Paser Mini knows." : "";
+      this.ui?.displayInfo?.(`${reason}${known}`);
+      return [...this.fallbackModels];
+    }
+  }
+
   /** @returns {{timeout: number, signal?: AbortSignal}} When to stop waiting for a list of models. */
   get catalogOptions() {
     return { timeout: this.catalogTimeoutMs, signal: currentSignal() };
   }
 
   /**
-   * Fetches the list of available models from the AI provider.
-   * @returns {Promise<string[]>} A list of model names.
-   * @throws {Error} If the method is not implemented by the subclass.
+   * Asks the provider for its models.
+   * @returns {Promise<string[]>} Model identifiers.
+   * @throws {Error} If the request fails, or the subclass does not implement it.
    */
-  async getAvailableModels() {
-    throw new Error("Method 'getAvailableModels()' must be implemented.");
+  async _fetchModels() {
+    throw new Error("Method '_fetchModels()' must be implemented.");
   }
 
   /**

@@ -2,7 +2,6 @@ import axios from "axios";
 import BaseAdapter from "./baseAdapter.js";
 import { normalizeApiError, readErrorBody, requestChatText } from "./compatibleChat.js";
 import { joinConsecutiveRoles, normalizeContent, normalizeRole } from "./historyNormalizer.js";
-import { currentSignal } from "../shared/cancellation.js";
 import { environmentVariable } from "../shared/environment.js";
 import { ApiError } from "../shared/exceptions.js";
 import logger from "../shared/logger.js";
@@ -223,24 +222,6 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
    */
   getHistory() {
     return this.history;
-  }
-
-  /**
-   * Lists models, falling back to the bundled names when the catalog is unavailable.
-   * @returns {Promise<string[]>} Model identifiers.
-   */
-  async getAvailableModels() {
-    try {
-      this.assertCredentials();
-      return await this._fetchModels();
-    } catch (error) {
-      currentSignal()?.throwIfAborted();
-      logger.error(`[${this.constructor.name}] Error fetching models: ${error.message}`);
-      this.ui?.displayInfo?.(
-        `Could not fetch ${this.label} models (${error.message}).${this.fallbackModels.length ? " Using fallback list." : ""}`,
-      );
-      return [...this.fallbackModels];
-    }
   }
 
   /**

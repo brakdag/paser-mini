@@ -323,3 +323,10 @@
 - **El teclado se lee desde antes de conectar:** lo que se escribe mientras tanto queda para la conversación, y no se mezcla con lo que hay en la pantalla.
 - **Pruebas:** con servidores simulados, y en la aplicación real. Se rompieron a propósito 21 protecciones, y las pruebas las detectaron todas.
 - **Sin cubrir:** los servidores se conectan de a uno, así que la espera de varios lentos se suma. Hacerlo a la vez gastaría más memoria y cambiaría cuál queda cuando dos nombres chocan.
+
+**D67 · Decir cuándo la lista de modelos es la de respaldo.** Terminada. Apareció al probar la aplicación sin ninguna clave.
+
+- **Antes,** con Gemini y Cohere, `/models` mostraba dos o tres modelos sin aclarar que eran los que trae Paser Mini. Los demás proveedores ya lo decían.
+- **Ahora** todos dicen por qué no se pudo pedir la lista, y que se muestran los modelos conocidos.
+- **Cómo:** había tres copias de la misma función, y queda una sola, en el adaptador base. Cada proveedor solo dice cómo pedir su lista.
+- **Pruebas:** con los diez proveedores que necesitan una clave, sin ella y sin red. Se rompieron a propósito 7 protecciones, y las pruebas las detectaron todas.
