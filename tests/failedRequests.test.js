@@ -50,7 +50,7 @@ async function runAfterFailure(response) {
   /** @returns {Promise<object>} One API failure, then a normal reply. */
   assistant.client.post = async () => {
     requests += 1;
-    if (requests === 1) throw Object.assign(new Error("bad model"), { response });
+    if (requests === 1) throw Object.assign(new Error("bad model."), { response });
     return { data: { candidates: [{ content: { parts: [{ text: "recovered" }] } }] } };
   };
   const manager = new ChatManager({

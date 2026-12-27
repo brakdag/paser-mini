@@ -136,7 +136,7 @@ export default class ChatLoop {
       const status = error.response?.status || error.code || error.name;
       const advice = failureAdvice(error);
       const next = `The session remains active${advice && `; ${advice}`}.`;
-      ui.displayError(`AI connection error (${status}): ${error.message}. ${next}`);
+      ui.displayError(`AI connection error (${status}): ${error.message.replace(/\.$/, "")}. ${next}`);
     } else if (error.name !== "TurnLimitError") {
       // TurnProcessor already displayed turn limits.
       ui.displayError(`Unexpected error: ${error.message}`);
