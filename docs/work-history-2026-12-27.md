@@ -36,3 +36,26 @@
 - **Entrada de los comandos:** está vacía. Los que esperaban datos se quedaban los 60 s.
 - **Pruebas:** se rompieron a propósito 30 protecciones, y las pruebas las detectaron todas. La aplicación real se probó en un pseudoterminal y desde una shell.
 - **Sin cubrir:** los procesos de otro usuario, como los que arranca `sudo`, no se pueden detener. Un `!` propio solo se corta al salir; hacerlo sin salir queda en la idea de `Ctrl+C`.
+
+**D40 · Un tope común para los resultados de las herramientas.** Terminada, con dos cambios respecto de la propuesta.
+
+- **Medido con las herramientas reales,** en caracteres que recibe el modelo:
+
+  | Resultado | Antes | Ahora |
+  | --- | --- | --- |
+  | `url`, una página de 5 MB | 5.208.901 | 30.109 |
+  | `execute`, 1 MB de salida | 938.911 | 30.193 |
+  | `load`, 8 archivos de 91 KB | 455.726 | 91.306 |
+  | `diff`, 5.000 renglones | 207.971 | 30.170 |
+  | `issues`, 20 reales de `nodejs/node` | 99.936 | 26.529 |
+  | `run`, un texto de 5.000 | 10.075 | 5.045 |
+  | `execute`, falla con 2.500 de salida | 5.632 | 2.607 |
+
+- **El tope:** 30.000 caracteres por resultado, unos 8.000 tokens. Se ven el principio y el final, sin cortar renglones ni emojis, y la ruta del texto completo. Está en `src/core/resultLimit.js` y se aplica en `ExecutionEngine`, así que vale para cualquier herramienta, incluidas las de MCP y los errores. También para `!` y `/ssh run`, que no pasan por ahí: un `!` largo quedaba en el historial y podía hacer fallar todos los pedidos siguientes.
+- **Primer cambio, `read` y `tail` no se recortan:** siguen con su límite de 100 KB. Con el tope común no habría forma de ver el medio de un archivo hasta que exista D42. `index` y `load` tampoco, porque ya explican lo que falta, pero bajan de 512 a 128 KB.
+- **Segundo cambio, el texto completo no va a la carpeta temporal del sistema:** las herramientas no pueden abrir nada fuera del proyecto. Va a `.paser-mini/results/`, con permisos `0600`, y se borra al salir. Lo que deje una sesión que se cortó lo borra otra después de un día (`src/core/savedResults.js`).
+- **Copias:** la salida de un comando que falla y el resultado de `run` viajan una sola vez. En MCP se omite `structuredContent` si el texto ya dice lo mismo: el protocolo recomienda mandar los dos, y el SDK de Python lo hace cuando la función declara qué devuelve.
+- **Una falla que no estaba anotada:** GitHub manda `"type": null` en cada issue, y eso se tomaba por contenido multimedia. El modelo recibía cada una después de «Unsupported content… cannot send/render this block».
+- **Costo:** unos 40 ms para un resultado de 5 MB.
+- **Pruebas:** se rompieron a propósito 41 protecciones, y las pruebas las detectaron todas. En la aplicación real, contra un modelo simulado, el agente encontró con `grep` un renglón que había quedado afuera, y al salir no quedó ningún archivo.
+- **Sin cubrir:** el tope es por resultado. Un modelo que lee muchos archivos en una sola respuesta todavía puede superar el contexto. Al medir apareció que `url` puede agotar la memoria del equipo con una página grande, que pasó a D60.

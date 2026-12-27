@@ -4,6 +4,7 @@ import parseCliOptions from "./core/cliOptions.js";
 import PipelineUI from "./core/pipelineUI.js";
 import readPipelineInput from "./core/pipeline.js";
 import ProjectTrust from "./core/projectTrust.js";
+import savedResults from "./core/savedResults.js";
 import TerminalUI from "./core/terminalUI.js";
 import createSession from "./core/sessionFactory.js";
 import ConfigManager from "./shared/configManager.js";
@@ -122,6 +123,7 @@ export default async function main(lifecycle) {
   lifecycle.own(() => promptManager.saveCache());
   lifecycle.own(() => mcpManager.shutdown());
   lifecycle.own(() => shutdownTools(true));
+  lifecycle.own(() => savedResults.close());
   const configManager = new ConfigManager();
   const ui = options.pipeline ? new PipelineUI() : new TerminalUI();
   lifecycle.own(() => ui.close());

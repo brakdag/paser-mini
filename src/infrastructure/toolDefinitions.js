@@ -22,6 +22,7 @@ function binaryArguments(args) {
  * @param {((args: unknown[]) => unknown[])|null} [options.adaptArguments] - Implementation signature adapter.
  * @param {Record<string, string>} [options.aliases] - Legacy argument names.
  * @param {boolean} [options.requiresBash] - Whether the tool can run code with user permissions and needs /execute.
+ * @param {boolean} [options.ownLimit] - Whether it returns files chosen on purpose, up to a size of its own, so the common limit does not cut them.
  * @returns {object} Shared tool contract.
  */
 function define(
@@ -29,7 +30,13 @@ function define(
   moduleKey,
   method,
   schema,
-  { parameters = Object.keys(schema.shape), adaptArguments = null, aliases = {}, requiresBash = false } = {},
+  {
+    parameters = Object.keys(schema.shape),
+    adaptArguments = null,
+    aliases = {},
+    requiresBash = false,
+    ownLimit = false,
+  } = {},
 ) {
   return Object.freeze({
     description,
@@ -40,13 +47,14 @@ function define(
     adaptArguments,
     aliases: Object.freeze(aliases),
     requiresBash,
+    ownLimit,
   });
 }
 
 // Parser, validator, prompt and executable registry all consume these contracts.
 const TOOL_DEFINITIONS = {
-  read: define("Read file content", "fileTools", "read", SCHEMAS.read),
-  tail: define("Read last N lines of a file", "fileTools", "tail", SCHEMAS.tail),
+  read: define("Read file content", "fileTools", "read", SCHEMAS.read, { ownLimit: true }),
+  tail: define("Read last N lines of a file", "fileTools", "tail", SCHEMAS.tail, { ownLimit: true }),
   write: define("Write content to file", "fileTools", "write", SCHEMAS.write),
   remove: define("Remove file", "fileTools", "remove", SCHEMAS.remove),
   sed: define("Regex search and replace in file", "fileTools", "sed", SCHEMAS.sed),
@@ -99,7 +107,7 @@ const TOOL_DEFINITIONS = {
   update: define("Updates a specific JSON node", "jsonTools", "updateJsonNode", SCHEMAS.update, {
     aliases: { file_path: "filePath", path: "nodePath" },
   }),
-  issues: define("List issues in GitHub", "githubTools", "listIssues", SCHEMAS.issues),
+  issues: define("List issues in GitHub", "githubTools", "summarizeIssues", SCHEMAS.issues),
   create: define("Create a new GitHub issue", "githubTools", "createIssue", SCHEMAS.create),
   edit: define("Edit an existing issue", "githubTools", "editIssue", SCHEMAS.edit),
   close: define("Close an issue", "githubTools", "closeIssue", SCHEMAS.close),
@@ -144,16 +152,18 @@ const TOOL_DEFINITIONS = {
   metrics: define("Get current process memory and CPU usage", "perfTools", "metrics", SCHEMAS.metrics),
   reset: define("Resets the conversation context", "systemTools", "reset", SCHEMAS.reset),
   index: define(
-    "Index up to 1000 files/512 KiB of JSON, respecting nested .gitignore and excluding internal metadata. Reports truncation and skipped paths.",
+    "Index up to 1000 files/128 KiB of JSON, respecting nested .gitignore and excluding internal metadata. Reports truncation and skipped paths.",
     "loadTools",
     "index",
     SCHEMAS.index,
+    { ownLimit: true },
   ),
   load: define(
-    'Load up to 50 IDs (e.g. "0,1,2") as MIME multipart: 512 KiB total/100 KiB per file. Reports stale/missing files; re-index changes.',
+    'Load up to 50 IDs (e.g. "0,1,2") as MIME multipart: 128 KiB total/100 KiB per file. Reports stale/missing files; re-index changes.',
     "loadTools",
     "load",
     SCHEMAS.load,
+    { ownLimit: true },
   ),
   qr: define("Render text or URL as a scannable QR code in the terminal", "qrTools", "generateQr", SCHEMAS.qr),
   mkdir: define("Create directory recursively", "fileTools", "mkdir", SCHEMAS.mkdir),

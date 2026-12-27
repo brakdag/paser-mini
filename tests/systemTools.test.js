@@ -103,8 +103,7 @@ describe("systemTools", REAL_TOOL, () => {
     assert.strictEqual(await systemTools.execute('printf "key: $OTHER, short"'), "key: [GROQ_API_KEY], short");
     const failure = await systemTools.execute('echo "$OTHER"; echo "$OTHER" >&2; exit 3');
     assert.strictEqual(failure.exitCode, 3);
-    assert.strictEqual(failure.stdout, "[GROQ_API_KEY]\n");
-    assert.strictEqual(failure.stderr, "[GROQ_API_KEY]\n");
+    assert.match(failure.content[0].text, /^Bash error: Exit code 3\n\[GROQ_API_KEY\]\n\n\[GROQ_API_KEY\]\n$/);
     assert.doesNotMatch(JSON.stringify(failure), /groq-secret-value/);
     assert.strictEqual(await systemTools.execute('printf "$OTHER"', { loginShell: true }), "[GROQ_API_KEY]");
   });

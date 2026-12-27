@@ -84,6 +84,36 @@ test("normalization preserves mixed blocks, annotations, metadata and assistant 
   assert.match(JSON.stringify(toolResultsContent([{ name: "remote", outcome }])), /answer/);
 });
 
+test("the structured result of an MCP server is left out only if the text already says it", () => {
+  /**
+   * @param {unknown} structuredContent - Structured result.
+   * @param {...string} texts - Text of each block.
+   * @returns {boolean} Whether the model receives the structured result too.
+   */
+  const isSent = (structuredContent, ...texts) => {
+    const content = texts.map((text) => ({ type: "text", text }));
+    const { metadata } = normalizeToolResult({ content, structuredContent, _meta: { trace: "abc" } });
+    assert.deepEqual(metadata._meta, { trace: "abc" });
+    return "structuredContent" in metadata;
+  };
+  // What the protocol asks for, in any format and order.
+  assert.equal(isSent({ a: 1, b: [2] }, '{\n  "b": [2],\n  "a": 1\n}'), false);
+  // What the Python SDK does with text, numbers, lists and lists of objects.
+  assert.equal(isSent({ result: "plain text" }, "plain text"), false);
+  assert.equal(isSent({ result: "42" }, "42"), false);
+  assert.equal(isSent({ result: 42 }, "42"), false);
+  assert.equal(isSent({ result: ["a", "b"] }, "a", "b"), false);
+  assert.equal(isSent({ result: [{ id: 1 }, { id: 2 }] }, '{"id": 1}', '{"id": 2}'), false);
+  // Anything else adds something.
+  assert.equal(isSent({ a: 1, b: 2 }, '{"a": 1}'), true);
+  assert.equal(isSent({ total: 42 }, "42"), true);
+  assert.equal(isSent({ result: 42, unit: "km" }, "42"), true);
+  assert.equal(isSent({ result: ["a", "b"] }, "a"), true);
+  assert.equal(isSent({ result: [] }), true);
+  // Empty elements in the content do not matter.
+  assert.deepEqual(normalizeToolResult({ content: [null, "x"], structuredContent: { result: "x" } }).metadata, {});
+});
+
 test("native typed objects remain JSON results rather than unknown media", () => {
   const result = normalizeToolResult({ type: "PNG", signature: "89504e47" });
   assert.deepEqual(result.content, [{ type: "text", text: '{"type":"PNG","signature":"89504e47"}' }]);

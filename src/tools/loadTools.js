@@ -10,10 +10,11 @@ const BOUNDARY = "---çç";
 const DEFAULT_LIMITS = {
   maxIndexFiles: 1000,
   maxIndexEntries: 10000,
-  maxIndexBytes: 512 * 1024,
+  maxIndexBytes: 128 * 1024,
   maxDepth: 64,
   maxBatchFiles: 50,
-  maxBatchBytes: 512 * 1024,
+  // One file of the maximum size must fit, with its headers.
+  maxBatchBytes: 128 * 1024,
 };
 const MIME_TYPES = {
   js: "text/javascript",

@@ -66,7 +66,7 @@ export class Terminal {
  * Starts the real application in a temporary project and HOME, connected to a local server that simulates
  * the model, and waits for its prompt.
  * @param {object} t - Test context.
- * @param {Array<string|null>} replies - Reply to each request; null means one that never ends.
+ * @param {Array<string|null|((message: string) => string)>} replies - Reply to each request, or a function that writes it from the last message; null means one that never ends.
  * @param {object} [options] - Session options.
  * @param {string[]} [options.args] - Command-line arguments.
  * @param {object} [options.config] - Settings of the user.
@@ -79,7 +79,8 @@ export async function startChat(t, replies, { args = [], config = {} } = {}) {
     const { messages } = /** @type {{messages: Array<{role: string, content: string}>}} */ (await json(request));
     requests.push(messages.filter(({ role }) => role === "user").at(-1).content);
     response.writeHead(200, { "content-type": "text/event-stream" });
-    const reply = replies[requests.length - 1];
+    const next = replies[requests.length - 1];
+    const reply = typeof next === "function" ? next(requests.at(-1)) : next;
     if (reply === null) response.on("close", cancelled.resolve);
     const choice =
       reply === null ? { delta: { content: "Endless reply " } } : { delta: { content: reply }, finish_reason: "stop" };

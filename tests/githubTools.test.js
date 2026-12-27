@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { normalizeToolResult } from "../src/core/toolResult.js";
+import { createTools } from "../src/infrastructure/registry.js";
 import GithubTools from "../src/tools/githubTools.js";
 
 ["issues", "comments"].forEach((resource) => {
@@ -33,6 +35,67 @@ import GithubTools from "../src/tools/githubTools.js";
     assert.equal(calls[0][0], `/repos/owner/repo/issues${resource === "comments" ? "/7/comments" : ""}`);
     if (resource === "issues") assert.equal(calls[0][1].state, "open");
   });
+});
+
+test("the model receives what matters of each issue, as text", async (t) => {
+  const previous = process.env.GITHUB_TOKEN;
+  process.env.GITHUB_TOKEN = "offline-token";
+  t.after(() => {
+    if (previous === undefined) delete process.env.GITHUB_TOKEN;
+    else process.env.GITHUB_TOKEN = previous;
+  });
+  // GitHub sends `type` in every issue, also when the organization does not use it.
+  const common = { id: 9, node_id: "I_x", url: "https://api.github.com/x", type: null, reactions: { "+1": 0 } };
+  const user = { login: "ana", id: 1, avatar_url: "https://avatars.githubusercontent.com/u/1" };
+  const issue = {
+    ...common,
+    number: 12,
+    title: "Crash",
+    user,
+    labels: [{ id: 3, name: "bug", color: "ff0000" }, "ui"],
+    assignees: [user],
+    comments: 2,
+    created_at: "2026-12-01T10:00:00Z",
+    updated_at: "2026-12-02T10:00:00Z",
+    body: "It fails\nalways",
+  };
+  const pull = {
+    ...common,
+    number: 13,
+    title: "Fix",
+    user: null,
+    labels: [],
+    comments: 0,
+    body: null,
+    pull_request: {},
+  };
+  const github = new GithubTools({
+    client: {
+      async get() {
+        return { data: [issue, pull] };
+      },
+    },
+  });
+  const { issues } = createTools(async () => github);
+  const outcome = normalizeToolResult(await issues("owner/repo"));
+  assert.ok(outcome.content.every(({ type }) => type === "text"));
+  assert.deepEqual(
+    outcome.content.map(({ text }) => JSON.parse(text)),
+    [
+      {
+        number: 12,
+        title: "Crash",
+        author: "ana",
+        labels: ["bug", "ui"],
+        assignees: ["ana"],
+        comments: 2,
+        created: "2026-12-01T10:00:00Z",
+        updated: "2026-12-02T10:00:00Z",
+        body: "It fails\nalways",
+      },
+      { number: 13, title: "Fix", pull_request: true, labels: [], comments: 0 },
+    ],
+  );
 });
 
 test("GitHub pagination also handles full pages without Link headers", async (t) => {

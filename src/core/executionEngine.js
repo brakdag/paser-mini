@@ -1,3 +1,4 @@
+import limitResult from "./resultLimit.js";
 import { normalizeToolResult, toolResultText } from "./toolResult.js";
 import ToolAttemptTracker from "./toolTracker.js";
 import getToolDetail from "./toolDetailExtractor.js";
@@ -106,6 +107,7 @@ class ExecutionEngine {
     }
 
     outcome ||= normalizeToolResult(result, success);
+    if (!TOOL_DEFINITIONS[name]?.ownLimit) outcome = limitResult(outcome);
 
     if (success) {
       this.toolTracker.recordSuccess(name, args, result);

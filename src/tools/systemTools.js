@@ -207,15 +207,14 @@ export class SystemTools {
       const output = hideCredentials([stdout, stderr].filter(Boolean).join("\n"));
       return output || "Command executed successfully (no output).";
     } catch (e) {
-      const [message, stdout, stderr] = [e.message, e.stdout, e.stderr].map((text) => hideCredentials(text || ""));
+      // The message of a command repeats its stderr.
+      const output = [`Bash error: ${e.reason ?? e.message}`, e.stdout, e.stderr].filter(Boolean).join("\n");
       return {
         isError: true,
-        content: [{ type: "text", text: `Bash error: ${message}\n${stdout}\n${stderr}` }],
+        content: [{ type: "text", text: hideCredentials(output) }],
         exitCode: e.code ?? null,
         signal: e.signal ?? null,
         timedOut: e.killed === true && e.code == null,
-        stdout,
-        stderr,
       };
     }
   }

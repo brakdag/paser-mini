@@ -1,4 +1,5 @@
 import SmartToolParser from "../smartParser.js";
+import limitResult from "../resultLimit.js";
 import { normalizeToolResult, toolResultsContent, toolResultText } from "../toolResult.js";
 import { SystemTools } from "../../tools/systemTools.js";
 import reloadPrompt from "./reloadPrompt.js";
@@ -275,12 +276,12 @@ class SystemCommands {
     ui.displayChatMessage(chatManager.user.nickname, `! ${command}`);
     // This is a user action, independent of the agent's tool catalog and permissions.
     const result = await new SystemTools().execute(command, { loginShell: true });
-    const execution = { outcome: normalizeToolResult(result) };
-    ui.displayMessage(`\n[Shell Output]\n${toolResultText(execution.outcome)}\n`);
+    const outcome = normalizeToolResult(result);
+    ui.displayMessage(`\n[Shell Output]\n${toolResultText(outcome)}\n`);
     // Store the result before requesting guidance so it survives provider failures.
     chatManager.assistant.injectMessage("user", [
       { type: "text", text: `User invoked ! ${command}` },
-      ...SystemCommands.manualResultBlocks("execute", execution),
+      ...SystemCommands.manualResultBlocks("execute", { outcome: limitResult(outcome) }),
     ]);
     await chatManager.processTurn(
       "Explain the result of my ! shell command and guide me through the next step. " +

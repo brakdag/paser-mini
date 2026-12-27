@@ -268,8 +268,8 @@ EOF, `/exit` (and its aliases), SIGINT/SIGTERM, startup failures and unhandled
 process errors use one idempotent application shutdown. EOF drains queued input
 and the current turn before shutdown; `/exit` and termination signals cancel the
 active turn and [stop its command](runtime.md#stopping-commands-and-tools). Shutdown closes readline/spinners, saves the prompt cache, closes
-MCP (including connections still being discovered), closes instantiated tool resources and
-awaits the session log flush. Normal exits use status 0, handled termination signals 130
+MCP (including connections still being discovered), closes instantiated tool resources, deletes the
+[results that were saved for the agent](tool-results.md#size-limit) and awaits the session log flush. Normal exits use status 0, handled termination signals 130
 and fatal failures 1. Cleanup failure or timeout also uses 1.
 The total cleanup deadline is 7.5 seconds; the last fifth is reserved for
 log flushing if another resource stalls. The executable terminates after cleanup,

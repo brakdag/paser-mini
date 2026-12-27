@@ -1,3 +1,6 @@
+import limitResult from "../resultLimit.js";
+import { normalizeToolResult } from "../toolResult.js";
+
 /**
  * Handles the /ssh command: a persistent, manually controlled remote shell whose results are shared with the agent.
  */
@@ -105,7 +108,7 @@ class SshCommands {
       `Remote SSH host: ${result.target}\nCommand: ${command}\nExit code: ${result.code ?? "unknown"}\n` +
       `${result.error}\n${result.output}${result.truncated ? "\n[Output truncated to 1M characters]" : ""}`;
     // Save before requesting guidance, so provider failures do not lose the remote result.
-    chatManager.assistant.injectMessage("user", [{ type: "text", text }]);
+    chatManager.assistant.injectMessage("user", limitResult(normalizeToolResult(text)).content);
     await chatManager.processTurn(
       "Explain the result of my remote /ssh run command and guide me through the next step. " +
         "I type the commands myself; suggest /ssh run commands and wait for me. " +
