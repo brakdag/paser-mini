@@ -50,8 +50,9 @@ export default class ChatLoop {
     if (!input) return;
     if (!this.#logOpened && session.systemInstruction) this.#announceLog();
     if (await session.commandHandler.handle(input)) return;
-    session.ui.displayChatMessage(session.user.nickname, input);
-    await session.processTurn(input);
+    const message = session.ui.expandPastes?.(input) ?? input;
+    session.ui.displayChatMessage(session.user.nickname, message);
+    await session.processTurn(message);
   }
 
   /**

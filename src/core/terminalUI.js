@@ -322,7 +322,7 @@ class TerminalUI {
    */
   clear() {
     this.preview.clear();
-    process.stdout.write("\x1Bc");
+    this.input.clearScreen();
   }
 
   /**
@@ -346,6 +346,15 @@ class TerminalUI {
    */
   requestInput(prompt = "> ") {
     return this.input.requestInput(prompt);
+  }
+
+  /**
+   * Puts back the pasted texts that a line mentions.
+   * @param {string} line - Line as the user typed it.
+   * @returns {string} Complete text.
+   */
+  expandPastes(line) {
+    return this.input.expandPastes(line);
   }
 
   /**

@@ -17,6 +17,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - `diff` no longer reports uncommitted changes inside submodules.
 - Tools no longer open `.env` files, `.git/config` or `.paser-mini/config/`. Templates such as `.env.example` are still available. To share one of these files on purpose, type `! cat .env`.
 - `fetch_headers` groups the headers by site, such as `{"https://example.com": {"Authorization": "..."}}`, with `*` for every site. Headers without a site are no longer sent, and the web tools explain how to correct them.
+- Pasted text waits until you press Enter. Several lines are shown as `[Pasted #1: 12 lines]` and never run as commands.
 - The commands of the agent no longer receive the credentials that Paser Mini uses, including `GITHUB_TOKEN`. For the GitHub CLI, use its own login or `GH_TOKEN`.
 
 ### Added
@@ -42,6 +43,11 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - Tables line up with emojis and wide characters, accept `\|` inside a cell and fit in the terminal.
 - The default models of Cerebras, Cloudflare, HuggingFace and OpenRouter had been retired. They are now `gpt-oss-120b`, `@cf/google/gemma-4-26b-a4b-it`, `google/gemma-4-31B-it` and `google/gemma-4-31b-it:free`. A model saved in the configuration does not change; use `/models` to choose another.
 - The models offered when a catalog is unavailable are current again. In OpenRouter all of them are free, like the rest of its list.
+- Pasting several lines sends one message. Each line used to interrupt the previous one, and only the last one reached the model.
+- A message sent while the model answers cancels that request at once. It used to wait for the complete response, which was never shown.
+- An interrupted message stays in the history, also after changing the model, and `/rewrite` can replace it.
+- `Ctrl+Z` followed by `fg` no longer ends the session.
+- What you were typing when a response arrives is shown again next to the prompt.
 - Interrupting a turn no longer loses the results of the tools that already ran: the model receives them with the next message, along with the calls that did not run.
 - `replace`, `sed` and `update` refuse files that are not UTF-8 instead of damaging their accented letters. `read` shows them with a warning.
 - Consecutive messages of one role, such as the output of `!` and the question about it, are joined in the request, because some models reject them.
@@ -59,6 +65,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - The Git tools no longer run commands defined by the repository, such as `core.fsmonitor`, hooks, external diff programs and filters. Filters in your own Git configuration still work.
 - `diff` and `restore` no longer read or write files outside the project when a prepared repository points to them.
 - Text from models, tools and files can no longer send control sequences to the terminal, which could write to the clipboard, change the title or erase the screen.
+- Pasting text no longer runs the commands it contains. A line that started with `!` ran in your shell at once, without pressing Enter.
 - `/execute` with an unknown argument, such as a typing mistake, shows its usage instead of enabling shell access.
 
 ## [4.0.0] - 2026-12-23

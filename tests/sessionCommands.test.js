@@ -364,28 +364,47 @@ test("rewrite removes every tool exchange in the turn", async (t) => {
   );
 });
 
-[new Error("Transport failed"), new UserInterruptException("Cancelled")].forEach((failure) => {
-  test(`failed rewrite restores history and permits another rewrite: ${failure.name}`, async (t) => {
-    const h = harness(t, {
-      tools: {
-        async read() {
-          return "Fixture contents";
-        },
+test("a failed rewrite restores the history and permits another rewrite", async (t) => {
+  const h = harness(t, {
+    tools: {
+      async read() {
+        return "Fixture contents";
       },
-    });
-    h.answers.push("Old answer", 'Əread("fixture.txt")', failure, "Successful replacement");
+    },
+  });
+  const failure = new Error("Transport failed");
+  h.answers.push("Old answer", 'Əread("fixture.txt")', failure, "Successful replacement");
+  await h.manager.processTurn("Old question");
+  const before = structuredClone(h.assistant.getHistory());
+  const repetitionBefore = structuredClone(h.manager.repetitionDetector.buffer);
+  await assert.rejects(
+    SessionCommands.handleRewrite(h.manager, h.manager.ui, "Failed replacement"),
+    (error) => error === failure || error.cause === failure,
+  );
+  assert.deepEqual(h.assistant.getHistory(), before);
+  assert.deepEqual(h.manager.repetitionDetector.buffer, repetitionBefore);
+  await SessionCommands.handleRewrite(h.manager, h.manager.ui, "Successful question");
+  assert.equal(h.assistant.getHistory().length, 2);
+  assert.equal(h.assistant.getHistory().at(-2).parts[0].text, "Successful question");
+});
+
+/** @type {Array<[string, (h: object, text: string) => Promise<unknown>]>} */
+const interruptedTurns = [
+  ["a message", (h, text) => h.manager.processTurn(text)],
+  ["a rewrite", (h, text) => SessionCommands.handleRewrite(h.manager, h.manager.ui, text)],
+];
+interruptedTurns.forEach(([label, send]) => {
+  test(`${label} interrupted by the user stays in the history and can be rewritten`, async (t) => {
+    const h = harness(t);
+    h.answers.push("Old answer", new UserInterruptException(), "Final answer");
     await h.manager.processTurn("Old question");
-    const before = structuredClone(h.assistant.getHistory());
-    const repetitionBefore = structuredClone(h.manager.repetitionDetector.buffer);
-    await assert.rejects(
-      SessionCommands.handleRewrite(h.manager, h.manager.ui, "Failed replacement"),
-      (error) => error === failure || error.cause === failure,
-    );
-    assert.deepEqual(h.assistant.getHistory(), before);
-    assert.deepEqual(h.manager.repetitionDetector.buffer, repetitionBefore);
-    await SessionCommands.handleRewrite(h.manager, h.manager.ui, "Successful question");
-    assert.equal(h.assistant.getHistory().length, 2);
-    assert.equal(h.assistant.getHistory().at(-2).parts[0].text, "Successful question");
+    const kept = label === "a message" ? ["Old question", "Old answer"] : [];
+    /** @returns {string[]} Text of every message in the history. */
+    const texts = () => h.assistant.getHistory().map(({ parts }) => parts[0].text);
+    await assert.rejects(send(h, "Question with a mistake"), UserInterruptException);
+    assert.deepEqual(texts(), [...kept, "Question with a mistake"]);
+    await SessionCommands.handleRewrite(h.manager, h.manager.ui, "Corrected question");
+    assert.deepEqual(texts(), [...kept, "Corrected question", "Final answer"]);
   });
 });
 

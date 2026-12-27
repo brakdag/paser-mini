@@ -58,14 +58,23 @@ class CommandHandler {
   }
 
   /**
-   * Interrupts a pending provider request before queuing model selection.
+   * Stops the active turn, including its pending request, because the user submitted something else.
    * @param {string} input - The terminal input.
-   * @returns {boolean} Whether model selection should take priority.
+   * @returns {boolean} Whether it goes before the inputs already waiting: a model change applies to them.
    */
-  interruptForModelChange(input) {
-    if (!/^\/models?(?:\s|$)/i.test(input.trim())) return false;
+  interruptTurn(input) {
     this.chatManager.turnProcessor.cancelPendingTurn();
-    return true;
+    return /^\/models?(?:\s|$)/i.test(input.trim());
+  }
+
+  /**
+   * Puts the pasted texts in the arguments of a command. The command itself has to be typed: the user does
+   * not see the whole pasted text, so it never runs as one.
+   * @param {string} text - Typed text.
+   * @returns {string} Complete text.
+   */
+  #complete(text) {
+    return this.ui.expandPastes?.(text) ?? text;
   }
 
   /**
@@ -77,9 +86,9 @@ class CommandHandler {
     const input = userInput.trim();
     const found = findCommand(input);
     if (found) {
-      return found.entry.run({ cm: this.chatManager, ui: this.ui, input, payload: found.payload });
+      return found.entry.run({ cm: this.chatManager, ui: this.ui, input, payload: this.#complete(found.payload) });
     }
-    if (input.startsWith("/") && (await runShortcut(this.chatManager, this.ui, userInput))) return true;
+    if (input.startsWith("/") && (await runShortcut(this.chatManager, this.ui, this.#complete(userInput)))) return true;
     if (input.startsWith("/") || input.startsWith(":")) {
       this.ui.displayError(INVALID_COMMAND);
       return true;

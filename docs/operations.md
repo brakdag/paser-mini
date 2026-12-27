@@ -261,7 +261,8 @@ projections and explicit unsupported-content responses.
 Only `/execute` controls the shell tool; it does not gate every tool that can
 execute code or modify files. Completed effects persist when a turn fails or
 is cancelled. Model requests share five total attempts and a ten-minute deadline
-covering transport and waits; `/models` cancels them for every provider. See the
+covering transport and waits; [submitting something else](runtime.md#writing-while-the-agent-works) cancels them for
+every provider. See the
 [request retry policy](runtime.md#request-retries-and-deadlines) for programmatic limits and remote generation effects.
 EOF, `/exit` (and its aliases), SIGINT/SIGTERM, startup failures and unhandled
 process errors use one idempotent application shutdown. EOF drains queued input

@@ -454,10 +454,10 @@ test("custom and exact model changes respect instance mode and model interruptio
   h.manager.turnProcessor.cancelPendingTurn = () => {
     cancellations += 1;
   };
-  assert.equal(h.manager.commandHandler.interruptForModelChange('/model "new"'), true);
-  assert.equal(h.manager.commandHandler.interruptForModelChange("/models"), true);
-  assert.equal(h.manager.commandHandler.interruptForModelChange("/modelExtra"), false);
-  assert.equal(cancellations, 2);
+  assert.equal(h.manager.commandHandler.interruptTurn('/model "new"'), true);
+  assert.equal(h.manager.commandHandler.interruptTurn("/models"), true);
+  assert.equal(h.manager.commandHandler.interruptTurn("/modelExtra"), false);
+  assert.equal(cancellations, 3);
   assert.deepEqual(h.errors, []);
 });
 

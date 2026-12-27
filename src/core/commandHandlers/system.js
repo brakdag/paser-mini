@@ -18,10 +18,11 @@ class SystemCommands {
 
   /**
    * Clears the terminal screen.
+   * @param {object} ui The terminal UI instance.
    * @returns {boolean} True if the operation succeeded.
    */
-  static handleClear() {
-    process.stdout.write("\x1Bc");
+  static handleClear(ui) {
+    ui.clear();
     return true;
   }
 

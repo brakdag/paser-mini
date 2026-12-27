@@ -10,3 +10,16 @@
 - **Demasiados resultados:** la respuesta dice cuántos hay en total y en qué otros archivos.
 - **Costo:** una búsqueda típica pasó de 35 a 149 ms en esta máquina, y la más lenta bajó de 1,5 a 0,5 s.
 - **Pruebas:** se rompieron a propósito 19 protecciones para comprobar que alguna prueba las detecta.
+
+**D34 · Se pierden mensajes al pegar texto o al escribir durante una respuesta.** Terminada, con más alcance que la propuesta.
+
+- **Pegado:** varias líneas son un solo mensaje, que espera al Enter. En su lugar se ve `[Pasted #1: 12 lines]`, así que se puede escribir antes y después. Una sola línea se inserta como texto común.
+- **Por qué no se muestra el texto:** `readline` no edita saltos de línea, y Node 26 devuelve esas líneas en orden inverso.
+- **Nunca es un comando, y esto era también una falla de seguridad:** al pegar un texto, una línea que empezaba con `!` se ejecutaba en la shell sin apretar Enter. Ahora va al modelo. Sí puede completar un comando escrito, como `/rewrite`.
+- **Cancelación:** cualquier mensaje cancela el pedido en curso, con todos los proveedores. En la reproducción, el segundo pedido salió a los 57 ms; antes esperaba 3,6 s.
+- **El mensaje interrumpido queda en el historial, una parte que no estaba en la propuesta.** Al cancelar un pedido se borraba su mensaje, así que el modelo habría recibido «y en español» sin la pregunta. Vale también para `/models`, que antes lo descartaba. No se conserva si lo bloqueó el filtro de seguridad.
+- **`/rewrite`:** ahora reemplaza también un mensaje interrumpido. Antes respondía que no había nada para reemplazar.
+- **Terminales sin pegado entre corchetes:** cada línea sigue siendo un mensaje o un comando, pero el modelo recibe todos los mensajes junto con el último.
+- **Una falla que no estaba anotada:** `Ctrl+Z` y después `fg` cerraban la aplicación, y se perdía la conversación.
+- **Pruebas:** la entrada se prueba en un pseudoterminal, y la aplicación real, contra un modelo simulado. Se rompieron a propósito 31 protecciones, y las pruebas las detectaron todas.
+- **Sin cubrir:** una herramienta en marcha termina antes de que se interrumpa el turno, que es D35. Lo que se escribe durante una respuesta se mezcla con ella en la pantalla, que pasó a D53.

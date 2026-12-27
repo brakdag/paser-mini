@@ -11,6 +11,7 @@ import ChatLoop from "./chatLoop.js";
 import TurnCheckpoint from "./turnCheckpoint.js";
 import describeContextUsage from "./contextUsage.js";
 import { prepareAssistant, replaceHistory, startWithDeadline } from "./assistantStartup.js";
+import { UserInterruptException } from "../shared/exceptions.js";
 
 /**
  * ChatManager orchestrates the interaction between the user, the AI assistant,
@@ -360,18 +361,27 @@ class ChatManager {
     if (this._initialization || this._reconfiguring) throw new Error("Session reconfiguration is in progress.");
     const { assistant } = this;
     const before = structuredClone(assistant.getHistory());
+    /** Lets /rewrite replace this turn. */
+    const track = () => {
+      this._lastTurn = { assistant, before, after: structuredClone(assistant.getHistory()) };
+    };
     this._turnInProgress = true;
     try {
       const result = await this.turnProcessor.process(userInput);
-      this._lastTurn = { assistant, before, after: structuredClone(assistant.getHistory()) };
+      track();
       return result;
+    } catch (error) {
+      // An interrupted turn leaves its message in the history.
+      if (error instanceof UserInterruptException) track();
+      throw error;
     } finally {
       this._turnInProgress = false;
     }
   }
 
   /**
-   * Replaces the last tracked turn, including tool exchanges, restoring history on failure.
+   * Replaces the last tracked turn, including tool exchanges, restoring history on failure. If the user
+   * interrupts the replacement, it stays in the history like any other interrupted turn.
    * Tool side effects outside conversation history are not reverted.
    * @param {string} userInput - The replacement user message.
    * @returns {Promise<boolean>} Whether a tracked turn was rewritten successfully.
@@ -402,8 +412,10 @@ class ChatManager {
       await this.processTurn(userInput);
       return true;
     } catch (error) {
-      checkpoint.restore();
-      this._lastTurn = previous;
+      if (!(error instanceof UserInterruptException)) {
+        checkpoint.restore();
+        this._lastTurn = previous;
+      }
       throw error;
     }
   }

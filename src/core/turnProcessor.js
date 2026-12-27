@@ -15,6 +15,9 @@ const MAX_EMPTY_RESENDS = 2;
  * tool execution loops, and repetition detection.
  */
 class TurnProcessor {
+  /** @type {string|null} Message of the user, until the model answers it. */
+  #unanswered = null;
+
   /** @type {{results: Array, pending: Array}|null} Last batch of calls, until the model receives its results. */
   #unread = null;
 
@@ -73,12 +76,13 @@ class TurnProcessor {
     this.engine.toolTracker.reset();
     this.repetitionDetector.reset();
     this.control = new TurnControl(this.ui, this.limits);
+    this.#unanswered = userInput;
     this.#unread = null;
     try {
       this.assistant.beginContextTurn?.();
       await this.#processTurn(userInput);
     } catch (error) {
-      if (error instanceof UserInterruptException) this.#keepUnreadBatch();
+      if (error instanceof UserInterruptException) this.#keepInterrupted();
       if (error instanceof TurnLimitError) this.ui.displayError(error.message);
       throw error;
     } finally {
@@ -88,10 +92,15 @@ class TurnProcessor {
   }
 
   /**
-   * Leaves in the history what the interrupted batch did, so that the model does not repeat or assume it.
+   * Leaves in the history what the cancelled request carried: the message of the user, which the next one may
+   * continue or correct, or what the last batch did, so that the model does not repeat or assume it.
    * The reset tool also stops the turn, but it clears the history: then no call is waiting for an answer.
    */
-  #keepUnreadBatch() {
+  #keepInterrupted() {
+    if (this.#unanswered) {
+      this.assistant.injectMessage("user", this.#unanswered);
+      return;
+    }
     const last = this.assistant.getHistory?.()?.at(-1);
     if (!this.#unread || !["assistant", "model"].includes(last?.role)) return;
     this.assistant.injectMessage("user", interruptedBatchNote(this.#unread.results, this.#unread.pending));
@@ -152,6 +161,7 @@ class TurnProcessor {
   async #send(message, options = {}) {
     this.control.beforeRequest();
     const response = await this.api.send(message, options);
+    this.#unanswered = null;
     const pending = this.engine.strictPureMode ? [] : this.parser.extractToolCalls(response);
     this.#unread = pending.length ? { results: [], pending } : null;
     this.control.check();
@@ -187,6 +197,7 @@ class TurnProcessor {
       return await this.#sendUntilAnswered(processedInput, "Model Error");
     } catch (e) {
       if (e instanceof ModelSafetyError) {
+        this.#unanswered = null;
         this.ui.displayError(`Model Error: ${e.message}. Last message removed.`);
         return this.#send("Model Error: Response blocked by safety filters. Please rephrase.", { role: "user" });
       }

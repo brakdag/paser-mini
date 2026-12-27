@@ -163,15 +163,11 @@ DISPATCH.forEach(([input, owner, method, ...expected]) => {
   });
 });
 
-test("dispatch: /clear calls SystemCommands.handleClear without arguments", async (t) => {
-  const calls = [];
-  t.mock.method(SystemCommands, "handleClear", (...args) => {
-    calls.push(args);
-    return true;
-  });
+test("/clear clears the terminal through its interface", async (t) => {
   const h = session(t);
+  h.ui.clear = t.mock.fn(() => {});
   assert.equal(await h.handler.handle("/CLEAR"), true);
-  assert.deepEqual(calls, [[]]);
+  assert.equal(h.ui.clear.mock.callCount(), 1);
 });
 
 [
@@ -348,7 +344,7 @@ test("help: /help shows the exact rows of the help panel", async (t) => {
   });
 });
 
-test("interrupts: non-blocking, exit and model-change detection", async (t) => {
+test("interrupts: every input stops the turn and only a model change goes first", async (t) => {
   const h = session(t);
   assert.equal(h.handler.isNonBlocking("  /CONFIG "), true);
   assert.equal(h.handler.isNonBlocking("/config x"), false);
@@ -359,11 +355,11 @@ test("interrupts: non-blocking, exit and model-change detection", async (t) => {
   assert.equal(h.handler.interruptForExit("/exit now"), false);
   assert.equal(h.chat.requestExit.mock.callCount(), 2);
 
-  assert.equal(h.handler.interruptForModelChange("/model gpt"), true);
-  assert.equal(h.handler.interruptForModelChange("/models"), true);
-  assert.equal(h.handler.interruptForModelChange("/modelsx"), false);
-  assert.equal(h.handler.interruptForModelChange("hola"), false);
-  assert.equal(h.chat.turnProcessor.cancelPendingTurn.mock.callCount(), 2);
+  assert.equal(h.handler.interruptTurn("/model gpt"), true);
+  assert.equal(h.handler.interruptTurn("/models"), true);
+  assert.equal(h.handler.interruptTurn("/modelsx"), false);
+  assert.equal(h.handler.interruptTurn("hola"), false);
+  assert.equal(h.chat.turnProcessor.cancelPendingTurn.mock.callCount(), 4);
 });
 
 /**
@@ -402,6 +398,24 @@ test("shortcuts: expand, append arguments after a newline and never re-dispatch"
   );
   assert.deepEqual(h.errors, []);
   assert.equal(h.chat.requestExit.mock.callCount(), 0);
+});
+
+test("a pasted text completes the arguments of commands and shortcuts, but never runs as a command", async (t) => {
+  const h = await shortcutSession(t);
+  await writeShortcuts(h.dir, JSON.stringify({ corregir: "Corrige" }));
+  const commands = [];
+  t.mock.method(SystemCommands, "handleRun", async (_cm, _ui, command) => commands.push(command));
+  /**
+   * @param {string} text - Typed text.
+   * @returns {string} The text with the pasted lines.
+   */
+  h.ui.expandPastes = (text) => text.replace("[pasted]", "! one\ntwo");
+  assert.equal(await h.handler.handle("[pasted]"), false);
+  assert.deepEqual(commands, []);
+  await h.handler.handle("! cat [pasted]");
+  assert.deepEqual(commands, ["cat ! one\ntwo"]);
+  await h.handler.handle("/corregir [pasted]");
+  assert.deepEqual(h.chat.processTurn.mock.calls[0].arguments, ["Corrige\n! one\ntwo"]);
 });
 
 test("shortcuts: every built-in name and invalid entry is rejected", async (t) => {
