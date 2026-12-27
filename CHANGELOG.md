@@ -94,6 +94,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - `.claude`, `.cursor` and `.gemini` are now protected from changes, because their settings can run commands.
 - The Git tools no longer run commands defined by the repository, such as `core.fsmonitor`, hooks, external diff programs and filters. Filters in your own Git configuration still work.
 - `diff` and `restore` no longer read or write files outside the project when a prepared repository points to them.
+- `tree`, `diff` and `restore` refuse a `.git` that leads to the repository of another folder, such as a private one. Linked worktrees and submodules still work.
 - Text from models, tools and files can no longer send control sequences to the terminal, which could write to the clipboard, change the title or erase the screen.
 - Pasting text no longer runs the commands it contains. A line that started with `!` ran in your shell at once, without pressing Enter.
 - `/execute` with an unknown argument, such as a typing mistake, shows its usage instead of enabling shell access.

@@ -282,6 +282,14 @@ tools do not obey them:
 | Missing objects of a partial clone | Not downloaded. The operation fails and the files stay as they are |
 | A repository hidden in an ordinary folder, which `git clone` copies | Refused. Git before 2.38 cannot refuse it, but its commands do not run either |
 
+A `.git` can also lead to a private repository of yours, with a file or a link, and then
+`diff` would show its files to the model. `tree`, `diff` and `restore` refuse a repository
+that is outside the project, unless it names the folder of the project. Git does that by
+itself in linked worktrees and submodules. If you made one with `--separate-git-dir`, run
+`git config core.worktree "$PWD"` once. They also refuse a `.git` inside the project whose
+index or objects are links that leave it. If you start Paser Mini with `GIT_DIR`, that
+repository is used.
+
 The filters in your global or system configuration, such as those of Git LFS, work as
 usual, even if the repository redefines them. To use a filter that only the repository
 defines, such as those of `nbstripout` or `git-crypt`, copy it to your global

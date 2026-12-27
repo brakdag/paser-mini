@@ -196,3 +196,12 @@
 - **Claves:** salen del entorno o del `.env` de este repositorio. Si el proveedor repite la clave en el error, se muestra su nombre. Si no hay ninguna, el comando falla en vez de decir que está todo bien.
 - **El control semanal de GitHub sigue sin instalar nada:** una prueba lo corre en una carpeta sin dependencias.
 - **Pruebas:** con proveedores simulados. Se rompieron a propósito 9 protecciones. Dos no se notaban: a una le faltaba una prueba, y la otra sobraba y se quitó.
+
+**D57 · `diff` sigue un `.git` que apunta a otro repositorio.** Terminada, con más alcance que la propuesta.
+
+- **Reproducida por siete caminos:** un archivo `.git`, un enlace, el `.git` de otro worktree, enlaces adentro de `.git`, un archivo `commondir` y dos repositorios falsos dentro del proyecto. Además de `diff`, `tree` listaba los nombres, y `restore` escribía el archivo privado dentro del proyecto.
+- **La regla:** todo lo que está dentro del proyecto lo pudo preparar un tercero, así que ahí el índice y los objetos también tienen que estar adentro. Un repositorio de afuera no se puede preparar, así que alcanza con que nombre la carpeta. Git ya lo hace en los worktrees enlazados y en los submódulos.
+- **Contenedores:** los submódulos usan rutas relativas y siguen funcionando en una copia con otra ruta.
+- **Lo que cambia para alguien:** un repositorio creado con `--separate-git-dir` no nombra su carpeta, y se rechaza hasta correr `git config core.worktree "$PWD"`. Está en `docs/local-tools.md`.
+- **`patch`** no lee el índice, y sigue andando fuera de un repositorio.
+- **Pruebas:** se rompieron a propósito 14 protecciones. Tres no se notaban: dos sobraban y se quitaron, y a la otra le faltaba una prueba.

@@ -16,13 +16,6 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
 
 **Orden sugerido:** seguridad, fallas, tokens y mantenimiento. Dentro de cada grupo, primero las de prioridad alta y tamaño S.
 
-### Seguridad
-
-- [ ] **D57 · Baja · S · `diff` sigue un `.git` que apunta a otro repositorio.**
-  - **Problema:** si el `.git` del proyecto es un archivo o tiene enlaces hacia otro repositorio del usuario, `diff` muestra los archivos de ese repositorio. Quien prepare el proyecto tiene que adivinar la ruta, y el contenido solo llega al modelo.
-  - **Dónde:** `gitDiffAll` en `src/tools/gitTools.js`.
-  - **Propuesta:** aceptar un índice de afuera solo si reconoce al proyecto, como ocurre en los worktrees enlazados y en los submódulos. Probarlo con contenedores, donde cambian las rutas absolutas.
-
 ### Fallas comprobadas
 
 - [ ] **D61 · Media · S · Con el plan para programadores de Z.AI, el modelo predeterminado no existe.**

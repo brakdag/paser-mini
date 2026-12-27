@@ -1,10 +1,14 @@
 /**
- * Keeps a repository from choosing what Git runs.
+ * Keeps a repository from choosing what Git runs, or from which other repository it reads.
  *
  * The `.git` folder of a project can come from anyone, for example inside a ZIP file, and its
  * configuration and hooks name commands that ordinary operations run. Git has no option to ignore
  * them as a whole, so each one is switched off here.
  */
+
+import fs from "node:fs";
+import path from "node:path";
+import { isInside } from "./pathValidator.js";
 
 /** Settings with a fixed name. */
 const SETTINGS = [
@@ -35,6 +39,24 @@ const USER_SCOPES = new Set(["system", "global", "command"]);
 /** Commands with a free name, such as `filter.lfs.clean` or `hook.format.command`. */
 const NAMED_COMMAND = /^(filter|hook)\.(.*)\.(clean|smudge|process|command|event)$/s;
 
+/** Parts of a repository with the names and contents of its files. */
+const CONTENTS = /^(index|objects|sharedindex\..+)$/;
+
+/**
+ * Reads the configuration that applies to a repository.
+ * @param {string} listing - Output of `git config --list --show-scope -z`.
+ * @returns {Array<{key: string, value: string, isOwn: boolean}>} Settings, and whether they belong to the user.
+ */
+function readSettings(listing) {
+  const fields = listing.split("\0");
+  return fields.flatMap((entry, index) => {
+    // Each entry follows its scope and separates the key from the value with a line break.
+    if (index % 2 === 0) return [];
+    const [key] = entry.split("\n", 1);
+    return [{ key, value: entry.slice(key.length + 1), isOwn: USER_SCOPES.has(fields[index - 1]) }];
+  });
+}
+
 /**
  * Builds the options that leave out the filters and hooks defined by the repository. A filter that
  * the user also defines in their own configuration runs with the user's commands.
@@ -45,14 +67,10 @@ const NAMED_COMMAND = /^(filter|hook)\.(.*)\.(clean|smudge|process|command|event
 export function withoutRepositoryCommands(listing) {
   const own = new Map();
   const foreign = new Map();
-  const fields = listing.split("\0");
-  fields.forEach((entry, index) => {
-    // Each entry follows its scope and separates the key from the value with a line break.
-    if (index % 2 === 0) return;
-    const [key] = entry.split("\n", 1);
+  readSettings(listing).forEach(({ key, value, isOwn }) => {
     const command = NAMED_COMMAND.exec(key);
     if (!command) return;
-    if (USER_SCOPES.has(fields[index - 1])) own.set(key, entry.slice(key.length + 1));
+    if (isOwn) own.set(key, value);
     else foreign.set(key, { type: command[1], name: command[2] });
   });
 
@@ -72,6 +90,84 @@ export function withoutRepositoryCommands(listing) {
   // Git stops halfway when a required filter has no command.
   filters.forEach((name) => options.push("-c", `filter.${name}.required=false`));
   return { options, filters };
+}
+
+/**
+ * @param {string} file - Path that may not exist.
+ * @returns {string|null} Its real path.
+ */
+function realPath(file) {
+  try {
+    return fs.realpathSync(file);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Finds the folder whose `.git` is used for a project: the project, or one above it.
+ * @param {string} project - Real path of the project.
+ * @returns {string} Folder.
+ */
+function folderOfRepository(project) {
+  const entry = path.join(project, ".git");
+  const stats = fs.lstatSync(entry, { throwIfNoEntry: false });
+  const parent = path.dirname(project);
+  // Git goes on to the folder above if the directory is not a repository.
+  const isRepository = stats && (!stats.isDirectory() || fs.existsSync(path.join(entry, "HEAD")));
+  return isRepository || parent === project ? project : folderOfRepository(parent);
+}
+
+/**
+ * Reports whether a repository keeps its own contents, instead of taking them from another with a link.
+ * @param {string} folder - Folder that has the repository.
+ * @param {string} directory - Real path of the repository.
+ * @returns {boolean} Whether everything is inside the folder.
+ */
+function keepsItsContents(folder, directory) {
+  const links = fs.readdirSync(directory).filter((name) => CONTENTS.test(name));
+  return links.every((name) => {
+    const target = realPath(path.join(directory, name));
+    return target !== null && isInside(folder, target);
+  });
+}
+
+/**
+ * Reports whether a repository says that it belongs to a folder. Git writes it in linked worktrees and submodules.
+ * @param {string} folder - Real path of the folder.
+ * @param {string} directory - Directory of the repository.
+ * @param {string} [workTree] - Its `core.worktree`.
+ * @returns {boolean} Whether it names the folder.
+ */
+function namesFolder(folder, directory, workTree) {
+  const link = path.join(directory, "gitdir");
+  if (fs.existsSync(link)) {
+    const named = realPath(path.resolve(directory, fs.readFileSync(link, "utf8").trim()));
+    return named !== null && named === realPath(path.join(folder, ".git"));
+  }
+  return workTree !== undefined && realPath(path.resolve(directory, workTree)) === folder;
+}
+
+/**
+ * Refuses a repository that belongs to another folder. The `.git` of a prepared project can lead to a private
+ * repository of the user, and comparing or restoring would give its files to the model.
+ *
+ * Everything inside the folder can be prepared, so there the contents have to be inside too. A repository outside
+ * cannot, so it is enough that it names the folder.
+ * @param {string} project - Project root.
+ * @param {string} directory - Output of `git rev-parse --absolute-git-dir`.
+ * @param {string} listing - Output of `git config --list --show-scope -z`.
+ * @throws {Error} If the repository is of another folder.
+ */
+export function requireOwnRepository(project, directory, listing) {
+  const folder = folderOfRepository(fs.realpathSync(project));
+  const real = fs.realpathSync(directory);
+  const workTree = readSettings(listing).findLast(({ key }) => key === "core.worktree")?.value;
+  if (isInside(folder, real) ? keepsItsContents(folder, real) : namesFolder(folder, real, workTree)) return;
+  throw new Error(
+    "Security Error: the .git of this project leads to a repository that does not belong to it. " +
+      "Ask the user to check it from a terminal.",
+  );
 }
 
 /**

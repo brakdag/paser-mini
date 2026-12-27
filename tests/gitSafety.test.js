@@ -287,7 +287,7 @@ describe("Git safety", () => {
 
       const tools = new GitTools({ cwd });
       await assert.rejects(tools.getTrackedFiles(), /cannot use bare repository/);
-      await assert.rejects(tools.gitDiffAll(), /Not a git repository/);
+      await assert.rejects(tools.gitDiffAll(), /cannot use bare repository/);
       assert.equal(await exists(mark), false);
     });
 
@@ -348,6 +348,147 @@ describe("Git safety", () => {
       assert.deepEqual(projectFiles("..cache\0a..b/c\0"), ["..cache", "a..b/c"]);
       assert.throws(() => projectFiles("a\0/etc/passwd\0"), /outside of project root/);
       assert.throws(() => projectFiles("a/../b\0"), /outside of project root/);
+    });
+  });
+
+  describe("the repository of another folder", () => {
+    /**
+     * Creates a private repository, with a linked worktree, next to an empty folder for the prepared project.
+     * @param {import('node:test').TestContext} t - Cleanup owner.
+     * @returns {Promise<{base: string, secret: string, root: string}>} Their paths.
+     */
+    async function neighbours(t) {
+      const base = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "paser-git-foreign-")));
+      t.after(() => fs.rm(base, { recursive: true, force: true }));
+      const secret = path.join(base, "private");
+      await fs.cp(template, secret, { recursive: true });
+      await write(secret, { "a.txt": "secret\n" });
+      await git(secret, "commit", "-qam", "secret");
+      await git(secret, "worktree", "add", "-q", path.join(base, "worktree"));
+      const root = path.join(base, "project");
+      await fs.mkdir(root);
+      return { base, secret, root };
+    }
+
+    /**
+     * Replaces files of a repository with links to the ones of another.
+     * @param {string} from - Directory of the repository.
+     * @param {string} to - Directory of the other one.
+     * @param {string[]} names - Files.
+     */
+    async function link(from, to, names) {
+      await Promise.all(
+        names.map(async (name) => {
+          await fs.rm(path.join(from, name), { recursive: true, force: true });
+          await fs.symlink(path.join(to, name), path.join(from, name));
+        }),
+      );
+    }
+
+    /** @type {Array<[string, (root: string, secret: string) => Promise<unknown>]>} Ways to lead Git to the private one. */
+    const paths = [
+      ["a .git file", (root, secret) => write(root, { ".git": `gitdir: ${secret}\n` })],
+      ["a .git link", (root, secret) => fs.symlink(secret, path.join(root, ".git"))],
+      [
+        "the .git file of its worktree",
+        (root, secret) => write(root, { ".git": `gitdir: ${secret}/worktrees/worktree\n` }),
+      ],
+      [
+        "links inside .git",
+        async (root, secret) => {
+          await git(root, "init", "-q");
+          await link(path.join(root, ".git"), secret, ["index", "objects"]);
+        },
+      ],
+      [
+        "a commondir file",
+        async (root, secret) => {
+          await git(root, "init", "-q");
+          await write(root, { ".git/commondir": `${secret}\n` });
+          await link(path.join(root, ".git"), secret, ["index"]);
+        },
+      ],
+      [
+        "a false worktree inside the project",
+        async (root, secret) => {
+          await write(root, {
+            ".git": "gitdir: fake\n",
+            "fake/HEAD": "ref: refs/heads/main\n",
+            "fake/gitdir": `${root}/.git\n`,
+            "fake/commondir": `${secret}\n`,
+          });
+          await link(path.join(root, "fake"), secret, ["index"]);
+        },
+      ],
+      [
+        "a false submodule inside the project",
+        async (root, secret) => {
+          await git(root, "init", "-q");
+          await fs.rename(path.join(root, ".git"), path.join(root, "fake"));
+          await write(root, { ".git": "gitdir: fake\n", "fake/config": "[core]\nworktree = ..\n" });
+          await link(path.join(root, "fake"), secret, ["index", "objects"]);
+        },
+      ],
+    ];
+
+    paths.forEach(([name, prepare]) => {
+      it(`is not read through ${name}`, async (t) => {
+        const { secret, root } = await neighbours(t);
+        await prepare(root, path.join(secret, ".git"));
+        assert.match(await git(root, "diff"), /secret/, "the trap does not work");
+        const tools = new GitTools({ cwd: root });
+        const refused = /Security Error: the \.git of this project leads to a repository that does not belong to it/;
+        await assert.rejects(tools.gitDiffAll(), refused);
+        await assert.rejects(tools.getTrackedFiles(), refused);
+        await assert.rejects(tools.restoreFile("a.txt"), refused);
+        assert.equal(await exists(path.join(root, "a.txt")), false);
+      });
+    });
+
+    it("is accepted if it names the project: linked worktrees and submodules, also in a copy of both", async (t) => {
+      const { base, secret } = await neighbours(t);
+      await git(secret, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", template, "library");
+      await git(secret, "worktree", "add", "-q", path.join(secret, "nested/second"));
+      // In a container, the folders are in other places. Submodules use relative paths, so they still work.
+      await fs.cp(secret, path.join(base, "container/copy"), { recursive: true });
+      const folders = ["private", "private/library", "private/folder", "worktree", "private/nested/second"];
+      const copies = ["container/copy", "container/copy/library", "container/copy/folder"];
+      const results = await Promise.all(
+        [...folders, ...copies].map((name) => new GitTools({ cwd: path.join(base, name) }).getTrackedFiles()),
+      );
+      results.forEach((files, index) => assert.ok(files.length > 0, [...folders, ...copies][index]));
+      await write(base, { "worktree/a.txt": "changed\n" });
+      const linked = new GitTools({ cwd: path.join(base, "worktree") });
+      assert.match(await linked.gitDiffAll(), /\+changed/);
+      await linked.restoreFile("a.txt");
+      assert.equal(await fs.readFile(path.join(base, "worktree/a.txt"), "utf8"), "secret\n");
+    });
+
+    it("is accepted through a linked folder, and if the user names the project in it", async (t) => {
+      const { base, secret, root } = await neighbours(t);
+      await fs.symlink(secret, path.join(base, "shortcut"));
+      assert.ok((await new GitTools({ cwd: path.join(base, "shortcut") }).getTrackedFiles()).length > 0);
+
+      await git(root, "init", "-q", `--separate-git-dir=${path.join(base, "apart")}`);
+      const tools = new GitTools({ cwd: root });
+      await assert.rejects(tools.getTrackedFiles(), /does not belong to it/);
+      await git(root, "config", "core.worktree", root);
+      assert.deepEqual(await tools.getTrackedFiles(), []);
+    });
+
+    it("is accepted if the user chose it when starting, and an empty .git is ignored like Git does", async (t) => {
+      const { secret, root } = await neighbours(t);
+      await fs.mkdir(path.join(secret, "folder/.git"));
+      assert.ok((await new GitTools({ cwd: path.join(secret, "folder") }).getTrackedFiles()).length > 0);
+
+      const { GIT_DIR } = process.env;
+      t.after(() => {
+        if (GIT_DIR === undefined) delete process.env.GIT_DIR;
+        else process.env.GIT_DIR = GIT_DIR;
+      });
+      await git(root, "init", "-q");
+      process.env.GIT_DIR = path.join(secret, ".git");
+      assert.ok((await new GitTools({ cwd: root }).getTrackedFiles()).length > 0);
     });
   });
 

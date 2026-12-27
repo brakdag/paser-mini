@@ -3,6 +3,7 @@ import PathValidator, { holdsSecrets, refuseSecrets } from "../utils/pathValidat
 import gitPatchPaths from "../utils/gitPatchPaths.js";
 import {
   projectFiles,
+  requireOwnRepository,
   SAFE_DIFF,
   SAFE_ENVIRONMENT,
   SAFE_OPTIONS,
@@ -106,10 +107,9 @@ export default class GitTools {
             // (the configured timeout sends SIGTERM), so preserve a useful
             // timeout code for callers as well as the original cause.
             const timedOut = error.killed && !terminatedForStdinError;
-            // Keep only the operation and the reason, without the options or the help that Git adds.
+            // Keep only the operation and the reason, without the options.
             const operation = args.find((arg) => !arg.startsWith("-"));
-            const reason = stderr?.split(/^usage: /m, 1)[0].trim();
-            const detail = reason || (timedOut ? `no answer in ${this.#timeoutMs / 1000} s` : error.message);
+            const detail = stderr?.trim() || (timedOut ? `no answer in ${this.#timeoutMs / 1000} s` : error.message);
             const wrappedError = gitCommandError(`Git error (${operation}): ${detail}`, { cause: error });
             wrappedError.code = error.code || (timedOut ? "ETIMEDOUT" : undefined);
             wrappedError.signal = error.signal;
@@ -146,12 +146,25 @@ export default class GitTools {
   }
 
   /**
-   * Finds the filters and hooks defined by the repository. Needed before any operation that reads or
-   * writes the contents of files.
-   * @returns {Promise<{options: string[], filters: Set<string>}>} Options that switch them off, and the filters affected.
+   * @returns {Promise<string>} Settings that apply to the repository, with the file that defines each one.
    */
-  async #repositoryCommands() {
-    const listing = await this.#run(["config", "--list", "--show-scope", "-z"], undefined, { trim: false });
+  #readConfiguration() {
+    return this.#run(["config", "--list", "--show-scope", "-z"], undefined, { trim: false });
+  }
+
+  /**
+   * Checks that the repository belongs to the project, and finds the filters and hooks that it defines. Needed
+   * before any operation that reads the index.
+   * @returns {Promise<{options: string[], filters: Set<string>}>} Options that switch them off, and the filters affected.
+   * @throws {Error} If the repository is of another folder.
+   */
+  async #inspectRepository() {
+    const [directory, listing] = await Promise.all([
+      this.#run(["rev-parse", "--absolute-git-dir"]),
+      this.#readConfiguration(),
+    ]);
+    // With this variable, the user chose the repository.
+    if (!process.env.GIT_DIR) requireOwnRepository(this.#cwd, directory, listing);
     return withoutRepositoryCommands(listing);
   }
 
@@ -199,7 +212,7 @@ export default class GitTools {
   async gitDiffAll(filePath) {
     // The root is always given: `core.worktree` can point Git at another folder.
     const target = filePath === undefined ? this.#cwd : this.#paths.getSafePath(filePath);
-    const { options, filters } = await this.#repositoryCommands();
+    const { options, filters } = await this.#inspectRepository();
     const names = await this.#run([...DIFF, "--relative", "--name-only", "-z", "--", target], undefined, {
       trim: false,
       options,
@@ -261,7 +274,8 @@ export default class GitTools {
         if (source.mutation) this.#paths.getSafeMutationPath(relativePath(source.path), { recursive: true });
         else this.#paths.getSafePath(relativePath(source.path));
       });
-      const { options } = await this.#repositoryCommands();
+      // The patch has everything that it needs, so it also works without a repository.
+      const { options } = withoutRepositoryCommands(await this.#readConfiguration());
       return await this.#run(["apply", "--whitespace=nowarn", "-"], patch, { options });
     } catch (e) {
       const wrappedError = gitCommandError(`Patch application failed: ${e.message}`, { cause: e });
@@ -276,6 +290,7 @@ export default class GitTools {
    * @returns {Promise<string[]>} An array of file paths.
    */
   async getTrackedFiles() {
+    await this.#inspectRepository();
     const stdout = await this.#run(["ls-files"]);
     return stdout ? stdout.split("\n").filter(Boolean) : [];
   }
@@ -299,7 +314,7 @@ export default class GitTools {
     const filePath = target && typeof target === "object" ? (target.path ?? target.filepath) : target;
     if (typeof filePath !== "string" || !filePath) throw new Error("File path is required.");
     const safePath = this.#paths.getSafeMutationPath(filePath, { recursive: true });
-    const { options, filters } = await this.#repositoryCommands();
+    const { options, filters } = await this.#inspectRepository();
     // Every tracked file, not only the changed ones: the index can hide a change from `git diff`.
     const tracked = await this.#run(["--literal-pathspecs", "ls-files", "-z", "--", safePath], undefined, {
       trim: false,
