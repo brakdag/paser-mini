@@ -41,6 +41,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 
 - `/usage` shows the tokens of the last turn and of the session, as the provider counts them: input, cache, output and thinking.
 - `--version`, or `-v`.
+- `--github-mode` tells the model that it works alone on an issue and that its last message is published by itself, and asks for a short plan before it changes files. That text existed, but the model never received it.
 - `npm run evaluate` measures how many of 14 small tasks a real model completes, with its requests, tokens and time.
 - `npm run check:models` looks for the default models in public catalogs, and GitHub runs it every week. A retired model is noticed before the first message of somebody fails. With `-- --live`, it asks the default model of each provider that has a key.
 

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import parseCliOptions from "../src/core/cliOptions.js";
 import { SystemPromptManager } from "../src/core/systemPromptManager.js";
 import mcpManager from "../src/infrastructure/mcpManager.js";
 import logger from "../src/shared/logger.js";
@@ -164,4 +165,42 @@ test("the default staff log is used as the injection when no file option is give
   await fs.writeFile(path.join(dir, ".paser-mini", "staff", "default.log"), "Staff role");
   const result = await new SystemPromptManager().buildPrompt({ systemInstruction: "Base" });
   assert.match(result.systemInstruction, /^PERSON AND ROLE:\nStaff role\n\nCORE OPERATIONAL PROTOCOLS:\nBase/);
+});
+
+test("only the GitHub mode tells the model that it works alone on an issue", async (t) => {
+  emptyCatalog(t);
+  const directory = await project(t);
+  /**
+   * @param {string[]} args - Command-line arguments.
+   * @returns {Promise<string>} System prompt of that session.
+   */
+  const promptFor = async (args) => {
+    const options = parseCliOptions(["node", "paser-mini", ...args]);
+    return (await new SystemPromptManager().buildPrompt(options)).systemInstruction;
+  };
+  const alone = "You work alone on one issue, and nobody can answer until you finish.";
+  const github = await promptFor(["--github-mode"]);
+  assert.ok(
+    github.endsWith(`
+
+## GitHub mode
+${alone}
+- Before you change files, publish a short plan with post(issue_number, body).
+- Your last message is published in the issue by itself, so do not post it. Say what you changed, what you could not check and what is left.`),
+    github.slice(-500),
+  );
+  // The arguments are the ones that the catalog shows.
+  assert.match(github, /\npost\(issue_number, body, repo\?\) /);
+  assert.doesNotMatch(await promptFor([]), /GitHub mode/);
+  assert.doesNotMatch(await promptFor(["--pipeline"]), /GitHub mode/);
+  assert.equal(await promptFor(["--github-mode", "--no-system-instruction"]), "");
+  assert.equal(await promptFor(["--github-mode", "--system-instruction", "Only this"]), "Only this");
+
+  // A role can leave the model without the tool that publishes the plan.
+  const role = path.join(directory, "role.md");
+  await fs.writeFile(role, 'TOOLS_AVAILABLE = ["read", "write"]');
+  const limited = await promptFor(["--github-mode", "--file-system-instruction", role]);
+  assert.ok(limited.includes(alone));
+  assert.doesNotMatch(limited, /post\(|short plan/);
+  assert.match(limited, /\n- Your last message is published in the issue by itself/);
 });

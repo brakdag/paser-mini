@@ -1,5 +1,5 @@
 import fsp from "fs/promises";
-import { generateSystemInstruction, AVAILABLE_TOOLS } from "../infrastructure/registry.js";
+import { AVAILABLE_TOOLS, generateSystemInstruction, githubInstruction } from "../infrastructure/registry.js";
 import mcpManager from "../infrastructure/mcpManager.js";
 import { ROLE_FILE } from "./projectTrust.js";
 import logger from "../shared/logger.js";
@@ -127,8 +127,10 @@ export class SystemPromptManager {
 
     const injectionFile = options.fileSystemInstruction || ((await this._hasApprovedRole()) ? ROLE_FILE : null);
     const { injection, filteredTools } = await readInjection(options, injectionFile, availableTools);
-    const baseInstr =
-      options.systemInstruction ?? generateSystemInstruction(Object.keys(filteredTools), mcpManager.getSchemas());
+    const names = Object.keys(filteredTools);
+    const parts = [generateSystemInstruction(names, mcpManager.getSchemas())];
+    if (options.githubMode) parts.push(githubInstruction(names));
+    const baseInstr = options.systemInstruction ?? parts.join("\n\n");
 
     return { systemInstruction: composeInstruction(injection, baseInstr), filteredTools, pureMode: false };
   }

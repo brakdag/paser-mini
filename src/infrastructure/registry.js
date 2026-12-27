@@ -130,6 +130,17 @@ function permissionLine(names) {
 }
 
 /**
+ * Explains how to work alone on an issue. A role can leave out the tool that publishes the plan, so then it is not
+ * asked for.
+ * @param {string[]} availableToolNames - Tools that the model can use.
+ * @returns {string} Text for the end of the system prompt.
+ */
+export function githubInstruction(availableToolNames) {
+  const lines = String(systemInstrData.github_instruction).split("\n");
+  return lines.filter((line) => !line.includes("post(") || availableToolNames.includes("post")).join("\n");
+}
+
+/**
  * Generates system instructions for the LLM agent based on the available tools. Every request includes them, so
  * they have the names of the arguments but not their types, which the parser explains after a mistake.
  * @param {string[]} availableToolNames Array of names of tools that are currently available.
