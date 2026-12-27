@@ -247,9 +247,13 @@ detectors do not retain attempt maps, result fingerprints or prose buffers.
 A turn also stops when you [submit something else](#writing-while-the-agent-works).
 Each model request has the separate [transport deadline](#request-retries-and-deadlines);
 `run` has its own [OS termination policy](local-tools.md#run-execution-policy). Completed tool effects are not rolled
-back when a turn stops. If the user interrupts before the model receives the results of its
-tools, the history keeps a note with what each one returned and the calls that did not run.
+back when a turn stops. If the user interrupts, a request fails or a limit is reached before the model
+receives the results of its tools, the history keeps a note with what each one returned and the calls
+that did not run. Send another message to go on: the model will not repeat what is done.
 The note holds about 20,000 characters: longer results are shortened and media is only named.
+When the results themselves may be the problem, the note only has the status of each call, because their
+content would make every later request fail. That is the case of the HTTP statuses 400, 403, 413 and 422, of a
+safety block and of repeated empty responses.
 Programmatic callers can explicitly opt into finite limits
 using positive integers as the final `TurnProcessor` constructor argument;
 `Infinity` disables each limit. Normal CLI sessions do not enable these limits.

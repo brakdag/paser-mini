@@ -383,8 +383,8 @@ class ChatManager {
       track();
       return result;
     } catch (error) {
-      // An interrupted turn leaves its message in the history.
-      if (error instanceof UserInterruptException) track();
+      // The message of an interrupted turn stays in the history, and so does what a failed one had done.
+      if (error instanceof UserInterruptException || !isDeepStrictEqual(before, assistant.getHistory())) track();
       throw error;
     } finally {
       this._turnInProgress = false;

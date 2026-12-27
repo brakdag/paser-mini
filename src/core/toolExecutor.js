@@ -14,6 +14,9 @@ const FOUNTAIN_INJECTION_TYPE = "FOUNTAIN_INJECTION";
  */
 const QR_DISPLAY_TYPE = "QR_DISPLAY";
 
+/** What stops a turn on purpose. Anything else is a defect. */
+const STOPS = [UserInterruptException, TurnLimitError];
+
 /**
  * Reads the local action requested by a successful tool.
  * @param {object} execution The engine result.
@@ -30,7 +33,8 @@ function localAction(execution) {
 class ToolExecutor {
   /**
    * Executes a set of tool calls and handles their results.
-   * An interruption by the user is returned with the results obtained so far, so that they are not lost.
+   * What stops the turn, such as an interruption by the user, is returned with the results obtained so far, so
+   * that they are not lost.
    * @param {Array} toolCalls The list of tool calls to execute.
    * @param {object} engine The execution engine.
    * @param {object} ui The UI instance.
@@ -65,7 +69,7 @@ class ToolExecutor {
         }
       }
     } catch (error) {
-      if (!(error instanceof UserInterruptException)) throw error;
+      if (!STOPS.some((Stop) => error instanceof Stop)) throw error;
       return { ...batch, interruption: error };
     }
     return batch;

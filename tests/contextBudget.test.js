@@ -232,7 +232,8 @@ test("an oversized tool result is shortened and the active turn continues", asyn
 
     assert.equal(calls, 3);
     assert.equal(payloads.length, previousRequests + 2);
-    assert.equal(payloads[previousRequests].messages.at(-1).content, "continue");
+    // The model learns what the stopped turn had done, joined to the new message.
+    assert.match(payloads[previousRequests].messages.at(-1).content, /^\[The turn reached a limit[^]*\n\ncontinue$/);
     assert.notEqual(adapter.getHistory().at(-1).contextTurn, stoppedTurn);
     assert.deepEqual(messages, ["finished"]);
     assert.equal(errors.length, 1);

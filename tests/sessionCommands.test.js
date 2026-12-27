@@ -388,6 +388,37 @@ test("a failed rewrite restores the history and permits another rewrite", async 
   assert.equal(h.assistant.getHistory().at(-2).parts[0].text, "Successful question");
 });
 
+test("a turn that failed after using tools stays in the history and can be rewritten", async (t) => {
+  const h = harness(t, {
+    tools: {
+      async read() {
+        return "Fixture contents";
+      },
+    },
+  });
+  /** @returns {string[]} Text of every message in the history. */
+  const texts = () => h.assistant.getHistory().map(({ parts }) => parts[0].text);
+  h.answers.push("Old answer", 'Əread("fixture.txt")', new Error("Provider unavailable"), "Final answer");
+  await h.manager.processTurn("Old question");
+  await assert.rejects(h.manager.processTurn("Question"), /Provider unavailable/);
+  assert.deepEqual(texts().slice(0, 4), ["Old question", "Old answer", "Question", 'Əread("fixture.txt")']);
+  assert.match(texts()[4], /^\[The request with these results failed[^]*Fixture contents$/);
+  await SessionCommands.handleRewrite(h.manager, h.manager.ui, "Corrected question");
+  assert.deepEqual(texts(), ["Old question", "Old answer", "Corrected question", "Final answer"]);
+});
+
+test("a message that failed leaves nothing, so the previous turn is still the one to rewrite", async (t) => {
+  const h = harness(t);
+  h.answers.push("Old answer", new Error("Provider unavailable"), "Final answer");
+  await h.manager.processTurn("Old question");
+  await assert.rejects(h.manager.processTurn("Question"), /Provider unavailable/);
+  await SessionCommands.handleRewrite(h.manager, h.manager.ui, "Corrected question");
+  assert.deepEqual(
+    h.assistant.getHistory().map(({ parts }) => parts[0].text),
+    ["Corrected question", "Final answer"],
+  );
+});
+
 /** @type {Array<[string, (h: object, text: string) => Promise<unknown>]>} */
 const interruptedTurns = [
   ["a message", (h, text) => h.manager.processTurn(text)],

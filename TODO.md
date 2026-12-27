@@ -2,11 +2,11 @@
 
 ## Tareas pendientes
 
-Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, D33, D36, D37, D54, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md), igual que [D32, D34, D35, D40 y D59](docs/work-history-2026-12-27.md).
+Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, D33, D36, D37, D54, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md), igual que [D32, D34, D35, D40, D55 y D59](docs/work-history-2026-12-27.md).
 
-**Estado al 2026-12-27:** 1.376 pruebas aprobadas y 96,01 % de líneas cubiertas. En seguridad solo queda D57, de prioridad baja.
+**Estado al 2026-12-27:** 1.389 pruebas aprobadas y 96,03 % de líneas cubiertas. En seguridad solo queda D57, de prioridad baja.
 
-**Para retomar:** no quedan tareas de prioridad alta. Conviene seguir con D55, D60 y D61, que son chicas, y después D42, que completa a D40. Los modelos predeterminados existen, pero todavía no se probaron con un pedido real, porque para eso hay que usar las claves de la persona (D62).
+**Para retomar:** no quedan tareas de prioridad alta. Conviene seguir con D60 y D61, que son chicas, y después D42, que completa a D40. Los modelos predeterminados existen, pero todavía no se probaron con un pedido real, porque para eso hay que usar las claves de la persona (D62).
 
 **Al terminar una tarea:** sale de este archivo y pasa al historial del día, `docs/work-history-AAAA-MM-DD.md`, y el cambio se anota en `CHANGELOG.md`. Cómo correr las pruebas y los controles está en `docs/development.md`.
 
@@ -35,11 +35,6 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
   - **Dónde:** `src/core/turnControl.js`, `src/core/sessionFactory.js` y `reset` en `src/tools/systemTools.js`.
   - **Propuesta:** límites predeterminados solo en esos modos, por ejemplo 100 pedidos y 10 errores seguidos, ajustables con `--max-requests`. No ofrecer `reset` en ellos. Las sesiones interactivas siguen sin límite.
 
-- [ ] **D55 · Media · S · Conservar los resultados si el proveedor falla después de una herramienta.**
-  - **Problema:** D36 cubre las interrupciones del usuario. Si el pedido que lleva los resultados falla, por ejemplo con un 429, se descartan igual que antes, y el modelo puede repetir una escritura o un comentario ya publicado.
-  - **Dónde:** `process` en `src/core/turnProcessor.js`.
-  - **Propuesta:** usar la misma nota que D36, salvo cuando el proveedor rechazó el contenido: conservarlo haría fallar todos los pedidos siguientes.
-
 - [ ] **D60 · Media · S · `url` puede agotar la memoria con una página grande.**
   - **Problema:** `elinks` usa unas 200 veces el tamaño de la página: 143 MB con 0,5 MB, 489 MB con 2 MB y 890 MB con 5 MB. Se aceptan descargas de hasta 10 MB. En un equipo de 1,8 GB, dos páginas de 5 MB a la vez lo dejaron sin memoria durante casi dos minutos.
   - **Dónde:** `#renderHtml` en `src/tools/webTools.js`.
@@ -48,7 +43,7 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
 - [ ] **D61 · Media · S · Con el plan para programadores de Z.AI, el modelo predeterminado no existe.**
   - **Problema:** con `ZAI_CODING_PLAN`, el primer pedido va a la dirección del plan con `glm-4.7-flash`, que solo existe en la general. El plan [admite](https://docs.z.ai/devpack/faq) GLM-5.4, GLM-5.3 y GLM-5.3-Flash. La lista de respaldo también ofrece `glm-5.2`, que tampoco está. Se comprobó la dirección y el modelo del pedido, sin enviarlo.
   - **Dónde:** `resolveBaseURL` en `src/infrastructure/zai/adapter.js`, y `src/core/sessionFactory.js`, que elige el modelo sin mirar la dirección.
-  - **Propuesta:** con el plan activo, empezar con `glm-5.3-flash` y sumar esa lista a `npm run check:models`. Antes, decidir si conviene mantener la opción: Z.AI [limita el plan](https://docs.z.ai/devpack/tool/others#step-1-supported-tools) a las herramientas que admite.
+  - **Propuesta:** con el plan activo, empezar con `glm-5.3-flash` y sumar esa lista a `npm run check:models`. Antes, decidir si conviene mantener la opción: Z.AI [solo permite usar el plan](https://docs.z.ai/devpack/tool/others) en las herramientas de su lista, y Paser Mini no está.
 
 - [ ] **D62 · Media · S · Comprobar que los modelos predeterminados responden.**
   - **Problema:** `npm run check:models` confirma que existen, no que funcionen. Los planes gratuitos se recortan sin aviso: un modelo puede seguir en el catálogo y rechazar los pedidos, o tardar demasiado.
@@ -150,7 +145,7 @@ Son funciones nuevas, no fallas. Falta elegir cuáles valen la pena.
 
 Los trabajos completados y sus verificaciones se conservan en:
 
-- [D32, D34, D35, D40 y D59, búsquedas con `grep` y `glob`, pegado de texto, mensajes durante una respuesta, comandos que no se detenían, tope para los resultados y control de los modelos predeterminados — 2026-12-27](docs/work-history-2026-12-27.md).
+- [D32, D34, D35, D40, D55 y D59, búsquedas con `grep` y `glob`, pegado de texto, mensajes durante una respuesta, comandos que no se detenían, tope para los resultados, resultados que se perdían al fallar el proveedor y control de los modelos predeterminados — 2026-12-27](docs/work-history-2026-12-27.md).
 - [D27 a D31, D33, D36, D37, D54, D56 y D58, confianza por proyecto, credenciales, repositorios git, cabeceras web, modelos predeterminados, terminal, formato de las respuestas, `/execute`, codificación, interrupciones y respuestas cortadas — 2026-12-26](docs/work-history-2026-12-26.md).
 - [D25 y D26, respuestas vacías, llamadas rechazadas y límite de salida — 2026-12-25](docs/work-history-2026-12-25.md).
 - [Correcciones, diagnóstico D01–D24 y versión 4.0.0 — 2026-12-23](docs/work-history-2026-12-23.md).
