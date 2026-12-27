@@ -247,3 +247,14 @@
 - **Paquete:** `"private": true` evita publicarlo en npm por accidente, y se quitó `versionCode`, que nada usaba.
 - **Pruebas:** los 20 archivos con el nombre de una tarea, como `regression.B01` o `auditBacklog`, ahora dicen qué prueban, o están en el archivo de su módulo. Son las mismas pruebas.
 - **Una prueba inestable menos:** suponía que un proceso matado desaparece al instante, y falló en una de las dos corridas de CI del mismo commit. La que estaba anotada en esta tarea ya se había corregido junto con D59.
+
+**D53 · Lo que se escribe durante una respuesta.** Terminada. Era el último de los trece detalles.
+
+- **Reproducido en la aplicación real:** quedaba `Endless reply second question` en un renglón, y seguía ahí después del Enter.
+- **La causa:** `readline` escribe cada tecla donde está el cursor, que durante una respuesta es el final de su texto. Además, el Enter bajaba un renglón que la vista previa no contaba.
+- **Ahora** la línea tiene su lugar debajo de la respuesta, aunque ocupe varios renglones. Mientras llega el texto, `readline` cambia la línea sin escribir, y la vista previa la vuelve a dibujar.
+- **Pantalla llena:** la respuesta deja lugar para lo que se escribe, y si no alcanza empieza otra página. Un renglón más largo que la pantalla no se muestra hasta que termina la respuesta.
+- **`Ctrl+C`:** el aviso del cierre se escribía pegado al final de la respuesta. Ahora la borra antes.
+- **La salida de un `!`, los menús y los paneles** también se mezclaban con lo que se estaba escribiendo. Ahora empiezan en su propio renglón.
+- **Pruebas:** en una terminal real, con un emulador que da lo que se ve en cada paso. Se rompieron a propósito 25 protecciones. Cuatro no se notaban: dos sobraban y se quitaron, y a las otras les faltaba una prueba.
+- **Sin cubrir:** mientras corre una herramienta no hay vista previa, y lo escrito se borra de la pantalla cuando ella termina. Vuelve a verse con la respuesta siguiente o con el prompt, y el mensaje no se pierde. Tampoco se probó suspender con `Ctrl+Z` durante una respuesta.

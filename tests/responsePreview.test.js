@@ -25,7 +25,7 @@ function terminal(columns, rows) {
     write(data) {
       this.writes += 1;
       // eslint-disable-next-line no-control-regex -- Terminal escape sequences are the subject under test.
-      (data.match(/\x1b\[\d*[A-Z]|[\s\S]/gu) || []).forEach((token) => {
+      Array.from(data.matchAll(/\x1b\[\d*[A-Z]|[\s\S]/gu)).forEach(([token]) => {
         if (token === "\r") x = 0;
         else if (token === "\n") {
           y += 1;

@@ -28,7 +28,8 @@ class TerminalUI {
    */
   constructor() {
     this.input = new TerminalInput();
-    this.preview = new ResponsePreview();
+    this.preview = new ResponsePreview(process.stderr, this.input);
+    this.input.preview = this.preview;
     this.user = { nickname: "user" };
     this.model = { nickname: "paser_mini" };
     this.renderingMode = "IRC";
@@ -156,7 +157,7 @@ class TerminalUI {
    * @param {string} text The message to display.
    */
   displayMessage(text) {
-    this.preview.clear();
+    this._prepareOutput();
     process.stdout.write(`${terminalText(text, { keepStyles: true })}\n`);
   }
 
@@ -218,7 +219,7 @@ class TerminalUI {
   displayInfoPanel(title, data) {
     const rows = data.map(([key, value]) => /** @type {[string, string]} */ ([terminalText(key), terminalText(value)]));
     const renderedPanel = renderer.renderInfoPanel(terminalText(title), rows);
-    this.preview.clear();
+    this._prepareOutput();
     process.stdout.write(renderedPanel);
   }
 
@@ -232,7 +233,7 @@ class TerminalUI {
       terminalText(title),
       items.map((item) => terminalText(item)),
     );
-    this.preview.clear();
+    this._prepareOutput();
     process.stdout.write(renderedMenu);
   }
 
