@@ -24,7 +24,7 @@ const DEBT = {
   "src/core/commandHandlers/favorites.js": { lines: 64 },
   "src/core/commandHandlers/models.js": { complexity: 13 },
   "src/core/contextUsage.js": { complexity: 16 },
-  "src/core/githubModeOrchestrator.js": { complexity: 15, lines: 70 },
+  "src/core/githubModeOrchestrator.js": { complexity: 15, lines: 63 },
   "src/core/repetitionDetector.js": { depth: 5 },
   "src/core/sessionFactory.js": { lines: 51 },
   "src/core/sshSession.js": { lines: 51 },

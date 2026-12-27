@@ -8,6 +8,22 @@ const ALIASES = new Map([
   ["-nsi", "--no-system-instruction"],
 ]);
 
+/** Limits of a turn that nobody can interrupt, because a model that repeats itself would go on forever. */
+const UNATTENDED_LIMITS = Object.freeze({ maxRequests: 100, maxErrors: 10 });
+
+/**
+ * Decides when a turn has to stop by itself.
+ * @param {{pipeline?: boolean, githubMode?: boolean, maxRequests?: string}} options - Parsed options.
+ * @returns {{maxRequests?: number, maxErrors?: number}} Limits, empty in an interactive session.
+ * @throws {Error} If the limit is not a positive integer.
+ */
+function turnLimits({ pipeline, githubMode, maxRequests }) {
+  const limits = pipeline || githubMode ? UNATTENDED_LIMITS : {};
+  if (maxRequests === undefined) return limits;
+  if (!/^[1-9]\d{0,8}$/.test(maxRequests)) throw new Error("--max-requests must be a positive integer");
+  return { ...limits, maxRequests: Number(maxRequests) };
+}
+
 /**
  * Replaces the aliases with their long options, leaving option values and text after `--` untouched.
  * @param {string[]} args - Command-line arguments.
@@ -32,7 +48,7 @@ function expandAliases(args, program) {
 /**
  * Parses CLI arguments without starting a session.
  * @param {string[]} [argv] - Arguments including the Node executable and script.
- * @returns {object} The CLI options with an explicit pure-mode flag.
+ * @returns {object} The CLI options, with an explicit pure-mode flag and the limits of a turn.
  */
 export default function parseCliOptions(argv = process.argv) {
   const program = new Command();
@@ -50,6 +66,10 @@ export default function parseCliOptions(argv = process.argv) {
     .option("--file-system-instruction <path>", "Path to file for system instruction injection (alias: -fsi)")
     .option("--no-system-instruction", "Pure chat without system instructions, tools or MCP startup (alias: -nsi)")
     .option("--github-mode", "Run in GitHub mode: process issues with #ai-assistance")
+    .option(
+      "--max-requests <number>",
+      `Stop a turn after this many requests to the model (default: ${UNATTENDED_LIMITS.maxRequests} with --pipeline and --github-mode, none otherwise)`,
+    )
     .option("--trust-project", "Use the project's MCP servers, endpoints, shell access, role and .env in this run")
     .allowExcessArguments();
   program.parse(expandAliases(argv, program));
@@ -58,6 +78,7 @@ export default function parseCliOptions(argv = process.argv) {
   if (options.pipeline && options.githubMode) throw new Error("--pipeline cannot be combined with --github-mode");
   return {
     ...options,
+    limits: turnLimits(options),
     pureMode: options.systemInstruction === false,
     systemInstruction: typeof options.systemInstruction === "string" ? options.systemInstruction : undefined,
   };

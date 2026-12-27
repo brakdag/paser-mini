@@ -45,15 +45,21 @@ async function reviewProject(options, configManager, ui) {
 /**
  * Processes the issues of the repository and exits.
  * @param {ApplicationLifecycle} lifecycle - Application resource owner.
- * @param {ConfigManager} configManager - Configuration.
- * @param {object} prompt - System prompt, tools and execution mode.
+ * @param {object} session - Data to create the sessions.
+ * @param {object} session.options - Parsed command-line options.
+ * @param {ConfigManager} session.configManager - Configuration.
+ * @param {object} session.prompt - System prompt, tools and execution mode.
  * @returns {Promise<void>} Every issue has been processed.
  */
-async function runGitHubMode(lifecycle, configManager, prompt) {
+async function runGitHubMode(lifecycle, { options, configManager, prompt }) {
   const { systemInstruction, filteredTools, pureMode } = prompt;
+  const { limits } = options;
   const { default: GitHubModeOrchestrator } = await import("./core/githubModeOrchestrator.js");
   if (lifecycle.closing) return;
-  const orchestrator = new GitHubModeOrchestrator(systemInstruction, filteredTools, pureMode, { configManager });
+  const orchestrator = new GitHubModeOrchestrator(systemInstruction, filteredTools, pureMode, {
+    configManager,
+    limits,
+  });
   let githubRun;
   /**
    * Cancels the active issue and waits for final GitHub publications.
@@ -80,7 +86,8 @@ async function runGitHubMode(lifecycle, configManager, prompt) {
  */
 async function runSession(lifecycle, { options, configManager, ui, prompt }) {
   const { systemInstruction, filteredTools: tools, pureMode } = prompt;
-  const chatManager = await createSession({ ui, configManager, systemInstruction, tools, pureMode });
+  const { limits } = options;
+  const chatManager = await createSession({ ui, configManager, systemInstruction, tools, pureMode, limits });
   if (lifecycle.closing) {
     chatManager.requestExit();
     return;
@@ -136,7 +143,7 @@ export default async function main(lifecycle) {
   if (!trust.restricted) configManager.migrateGlobalKeys();
   const prompt = await promptManager.buildPrompt(options);
   if (lifecycle.closing) return;
-  if (options.githubMode) await runGitHubMode(lifecycle, configManager, prompt);
+  if (options.githubMode) await runGitHubMode(lifecycle, { options, configManager, prompt });
   else await runSession(lifecycle, { options, configManager, ui, prompt });
 }
 

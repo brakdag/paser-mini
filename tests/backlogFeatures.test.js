@@ -428,6 +428,10 @@ async function pipelineFixture(t) {
       const request = JSON.parse(config.data);
       if (process.env.FIXTURE_LIMIT) clock = 2;
       if (process.env.FIXTURE_FAILURE) throw new Error('offline fixture failure');
+      if (process.env.FIXTURE_REPEATS) {
+        process.stderr.write('FIXTURE_REQUEST\\n');
+        return {status:200,statusText:'OK',headers:{},config,data:{choices:[{message:{content:'Əmissing()'}}]}};
+      }
       if (process.env.FIXTURE_PENDING) await new Promise((resolve, reject) => {
         process.stderr.write("FIXTURE_READY\\n");
         config.signal.addEventListener('abort', () => reject(config.signal.reason), {once:true});
@@ -459,7 +463,14 @@ async function pipelineFixture(t) {
  * @returns {Promise<object>} Exit and captured output.
  */
 async function runPipeline(h, input, extraEnv = {}) {
-  const child = spawn(process.execPath, h.args, { cwd: h.directory, env: { ...h.env, ...extraEnv }, stdio: "pipe" });
+  const child = spawn(process.execPath, h.args, {
+    cwd: h.directory,
+    env: { ...h.env, ...extraEnv },
+    stdio: "pipe",
+    // If a limit does not work, the program goes on forever, also without the test.
+    timeout: 20000,
+    killSignal: "SIGKILL",
+  });
   let stdout = "";
   let stderr = "";
   child.stdout.on("data", (chunk) => {
@@ -495,6 +506,27 @@ test("F01 real CLI handles multiline redirected input and returns only its reply
     assert.notEqual(result.code, 0);
     assert.equal(result.stdout, "");
     assert.match(result.stderr, failure === "empty" ? /stdin is empty/ : /offline fixture failure/);
+  });
+});
+
+test("a pipeline stops if the model repeats itself, and publishes nothing", async (t) => {
+  const h = await pipelineFixture(t);
+  h.args = h.args.filter((arg) => arg !== "--no-system-instruction");
+  /** @returns {Promise<{code: number, stdout: string, stderr: string, requests: number}>} Result of the command. */
+  const run = async () => {
+    const result = await runPipeline(h, "document", { FIXTURE_REPEATS: "1" });
+    return { ...result, requests: result.stderr.split("FIXTURE_REQUEST").length - 1 };
+  };
+  const byErrors = await run();
+  assert.equal(byErrors.requests, 10);
+  assert.match(byErrors.stderr, /Turn consecutive error limit reached \(10\)\./);
+  h.args.push("--max-requests", "3");
+  const byRequests = await run();
+  assert.equal(byRequests.requests, 3);
+  assert.match(byRequests.stderr, /Turn model request limit reached \(3\)\. --max-requests changes it\./);
+  [byErrors, byRequests].forEach(({ code, stdout }) => {
+    assert.equal(code, 1);
+    assert.equal(stdout, "");
   });
 });
 

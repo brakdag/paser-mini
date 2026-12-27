@@ -109,7 +109,7 @@
 - **`grep` como `archivo:línea: texto`:** ocupa un 20 % menos que en JSON en ocho búsquedas sobre `src`, y muestra las comillas como están en el archivo, que es lo que necesita `replace`.
 - **En pantalla** se ve qué renglones lee: `read (main.js:20-40) ✓`.
 - **Pruebas:** se rompieron a propósito 15 protecciones, y las pruebas las detectaron todas. Una sigue las indicaciones hasta el final y comprueba que el archivo se reconstruye igual.
-- **Sin cubrir:** un renglón de más de 30.000 caracteres se corta, y el resto solo se encuentra con `grep`.
+- **Sin cubrir:** un renglón de más de 30.000 caracteres se corta, y el resto solo se encuentra con `grep`. Un modelo descuidado podría reescribir con `write` un archivo del que solo leyó una parte, aunque el encabezado lo dice. En el registro no pasó nunca con un archivo de ese tamaño.
 
 **D38 · Gemini: respetar la espera que pide y decir por qué no respondió.** Terminada, con un cambio respecto de la propuesta.
 
@@ -119,3 +119,12 @@
 - **Respuestas vacías por otra causa:** se reenvían hasta dos veces, como antes, y también muestran el motivo.
 - **Pruebas:** con la forma exacta de los errores que documenta Google. Se rompieron a propósito 10 protecciones, y las pruebas las detectaron todas.
 - **Sin cubrir:** no se probó contra Gemini, porque hace falta agotar un cupo con la clave de la persona.
+
+**D39 · Poner límites donde no hay nadie para interrumpir.** Terminada.
+
+- **Límites:** en `--pipeline` y `--github-mode`, un turno se detiene a los 100 pedidos al modelo o a las 10 llamadas fallidas seguidas. El mensaje dice el límite y cómo cambiarlo. En el modo GitHub, también queda en el comentario de la issue.
+- **`--max-requests`:** cambia el primero, y permite poner uno en una sesión interactiva, que sin esa opción sigue sin límite.
+- **`reset`:** no se ofrece en esos modos, porque borraba el único mensaje.
+- **Probado con la aplicación real** y un modelo que repite siempre la misma llamada: se detuvo a los 10 errores y, con `--max-requests 3`, a los 3 pedidos. Antes había hecho 400 hasta que la prueba lo cortó.
+- **Pruebas:** se rompieron a propósito 7 protecciones, y las pruebas las detectaron todas.
+- **Sin cubrir:** el límite es por turno, así que con muchas issues el total puede ser mayor.

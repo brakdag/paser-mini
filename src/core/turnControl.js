@@ -72,7 +72,8 @@ export default class TurnControl {
   /** Reserves a model exchange; provider transport retries remain governed by T12. */
   beforeRequest() {
     this.check();
-    if (this.requests >= this.maxRequests) throw new TurnLimitError("Turn model request limit reached.");
+    if (this.requests >= this.maxRequests)
+      throw new TurnLimitError(`Turn model request limit reached (${this.maxRequests}). --max-requests changes it.`);
     this.requests += 1;
   }
 
@@ -83,6 +84,7 @@ export default class TurnControl {
   recordResult(success) {
     this.check();
     this.errors = success ? 0 : this.errors + 1;
-    if (this.errors >= this.maxErrors) throw new TurnLimitError("Turn consecutive error limit reached.");
+    if (this.errors >= this.maxErrors)
+      throw new TurnLimitError(`Turn consecutive error limit reached (${this.maxErrors}).`);
   }
 }
