@@ -94,6 +94,12 @@ export default class ResponsePreview {
     this._reset();
   }
 
+  /** Leaves on the screen what is shown. The next update writes the whole response again, below it. */
+  leave() {
+    this.hideInput();
+    this._reset();
+  }
+
   /** Shows the line that the user edits below the response, if there is something in it. */
   showInput() {
     const height = this.input?.lineRows ?? 0;

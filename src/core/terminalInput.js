@@ -137,7 +137,11 @@ export class TerminalInput {
         // Ctrl+C always works, in case the end of a paste never arrives.
         pasted += key.sequence;
       } else {
-        if (control === "z") this.#setPasteMode(false);
+        if (control === "z") {
+          // The shell writes below, so the response cannot be erased later.
+          this.preview?.leave();
+          this.#setPasteMode(false);
+        }
         this.#edit(() => edit.forEach((listener) => listener(text, key)));
       }
     };

@@ -274,23 +274,42 @@ const typing = [
   ],
 ];
 
-test("a response and what is typed meanwhile never share a row", { timeout: 15000 }, async (t) => {
+/**
+ * Runs steps in a small terminal, and compares what is on the screen after each one.
+ * @param {object} t - Test context.
+ * @param {Array<[string, string, string[]]>} steps - Case, code and expected rows.
+ */
+async function checkScreens(t, steps) {
   const program = `import TerminalUI from ${JSON.stringify(UI_MODULE)};
     const ui = new TerminalUI();
     ui.initInput();
     const say = (text) => ui.previewResponse(text);
-    const key = (text, name) => process.stdin.emit("keypress", text, { name, sequence: text });
+    const key = (text, name, ctrl = false) => process.stdin.emit("keypress", text, { name, ctrl, sequence: text });
     const type = (text) => Array.from(text).forEach((char) => key(char, char));
     const press = (name) => key(undefined, name);
     const paste = (text) => { press("paste-start"); type(text); press("paste-end"); };
     process.stdout.write("before\\n");
-    ${typing.map(([, step]) => `${step}; process.stdout.write("\\x1b]step\\x07");`).join("\n")}`;
+    ${steps.map(([, step]) => `${step}; process.stdout.write("\\x1b]step\\x07");`).join("\n")}
+    process.exit();`;
   const size = { cols: 20, rows: 6 };
   const h = new Terminal(t, ["--input-type=module", "-e", program], size);
   assert.equal((await h.exit).exitCode, 0, h.output);
-  const steps = h.output.split("\x1b]step\x07");
-  typing.forEach(([name, , expected], index) => {
-    const screen = screenOf(steps.slice(0, index + 1).join(""), size.cols, size.rows);
+  const outputs = h.output.split("\x1b]step\x07");
+  steps.forEach(([name, , expected], index) => {
+    const screen = screenOf(outputs.slice(0, index + 1).join(""), size.cols, size.rows);
     assert.deepEqual(screen, ["before", ...expected], name);
   });
+}
+
+test("a response and what is typed meanwhile never share a row", { timeout: 15000 }, (t) => checkScreens(t, typing));
+
+test("a response starts again below what the shell wrote after Ctrl+Z", { timeout: 15000 }, async (t) => {
+  await checkScreens(t, [
+    ["the response arrives", 'say("One\\nTwo "); type("hi")', ["One", "Two", "> hi"]],
+    // Nothing stops here because no shell controls this terminal, so the step also does the part of the shell.
+    ["Ctrl+Z", 'key("\\x1a", "z", true); process.stdout.write("\\nshell$ fg\\n")', ["One", "Two", "shell$ fg", ""]],
+    ["it goes on", 'process.emit("SIGCONT")', ["One", "Two", "shell$ fg", "> hi"]],
+    ["more text", 'say("One\\nTwo three ")', ["One", "Two", "shell$ fg", "One", "Two three", "> hi"]],
+    ["the end", 'say("")', ["One", "Two", "shell$ fg", ""]],
+  ]);
 });

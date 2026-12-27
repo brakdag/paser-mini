@@ -55,6 +55,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 ### Fixed
 
 - What you type while a response arrives has its own row, below it. It used to be written in the middle of the response, and a row was left when you pressed Enter. The output of `!`, the menus and the panels also start on their own row.
+- After `Ctrl+Z` during a response and `fg`, the response starts again below what the shell wrote. It used to go on in the middle, and then erase rows of the shell.
 - `Ctrl+C` during a response also erases what had arrived, instead of writing its notice at the end of it.
 - Gemini: tool calls written with the schwa protocol that the API rejects as `MALFORMED_FUNCTION_CALL` are recovered and executed instead of being lost.
 - An empty model response no longer discards the user message or the tool results. The same message is sent again up to two times; only a confirmed safety block discards it.
