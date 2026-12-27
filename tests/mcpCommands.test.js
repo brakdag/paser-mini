@@ -6,6 +6,7 @@ import path from "node:path";
 import CommandHandler from "../src/core/commandHandler.js";
 import mcpManager from "../src/infrastructure/mcpManager.js";
 import promptManager from "../src/core/systemPromptManager.js";
+import McpCommands from "../src/core/commandHandlers/mcp.js";
 
 /**
  * Creates an isolated project directory with an mcp.json file and mocks the working directory.
@@ -211,4 +212,52 @@ test("/mcp with an unknown action falls through to the server list", async (t) =
   ]);
   assert.deepEqual(h.errors, []);
   assert.equal(runtime.disconnect.mock.callCount(), 0);
+});
+
+[true, false].forEach((connected) => {
+  test(`/mcp on reports the real connection state: ${connected}`, async (t) => {
+    t.mock.method(fsp, "readFile", async () =>
+      JSON.stringify({ mcpServers: { demo: { command: "fake", enabled: false } } }),
+    );
+    t.mock.method(fsp, "writeFile", async () => {});
+    t.mock.method(mcpManager, "connectServer", async () => {
+      if (connected) mcpManager.clients.set("demo", {});
+      else mcpManager.errors.set("demo", "spawn fake ENOENT");
+    });
+    t.mock.method(promptManager, "rebuildPrompt", async () => ({
+      systemInstruction: "",
+      filteredTools: {},
+      pureMode: false,
+    }));
+    t.after(() => {
+      mcpManager.clients.delete("demo");
+      mcpManager.errors.delete("demo");
+    });
+    const infos = [];
+    const errors = [];
+    const ui = {
+      displayInfo(text) {
+        infos.push(text);
+      },
+      displayError(text) {
+        errors.push(text);
+      },
+    };
+    await McpCommands.handleMcp(
+      {
+        async updateSystemContext() {
+          return undefined;
+        },
+      },
+      ui,
+      "on 1",
+    );
+    if (connected) {
+      assert.deepEqual(errors, []);
+      assert.match(infos.at(-1), /now ENABLED/);
+    } else {
+      assert.match(errors[0], /enabled but not connected: spawn fake ENOENT/);
+      assert.ok(!infos.some((text) => text.includes("now ENABLED")));
+    }
+  });
 });

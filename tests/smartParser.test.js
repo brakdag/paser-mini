@@ -1,5 +1,5 @@
 import { test, describe } from "node:test";
-import assert from "node:assert";
+import assert from "node:assert/strict";
 import * as acorn from "acorn";
 import SmartToolParser from "../src/core/smartParser.js";
 
@@ -269,5 +269,21 @@ describe("SmartToolParser argument evaluation boundary", () => {
     assert.ok(Object.hasOwn(result, "__proto__"));
     assert.strictEqual(Object.getPrototypeOf(result), Object.prototype);
     assert.strictEqual({}.polluted, undefined);
+  });
+});
+
+[".", ".\n\nThen I continue", "\n- list item", "\n`note`", "\n(note)"].forEach((suffix) => {
+  test(`prose after a call is not code: ${JSON.stringify(suffix)}`, () => {
+    const source = `Əread("a.txt")${suffix}`;
+    const [call] = parser.extractToolCalls(source);
+    assert.equal(call.error, null);
+    assert.deepEqual(call.data, { name: "read", args: { path: "a.txt" } });
+    assert.equal(parser.cleanResponse(source), suffix);
+  });
+});
+
+['read("a")?.x', 'read("a").x', 'read("a")\nread("b")', 'read("a")\n)', 'read("a"; read("b")'].forEach((source) => {
+  test(`code continuations are still rejected: ${JSON.stringify(source)}`, () => {
+    assert.equal(parser.extractToolCalls(`Ə${source}`)[0].data, null);
   });
 });

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import FavoriteCommands from "../src/core/commandHandlers/favorites.js";
 
-test("M08 /fav <n> shows why the favorite could not be loaded", async () => {
+test("/fav <n> shows why the favorite could not be loaded", async () => {
   const errors = [];
   const manager = {
     configManager: {

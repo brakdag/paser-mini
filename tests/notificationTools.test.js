@@ -1,5 +1,5 @@
-import { describe, it } from "node:test";
-import assert from "node:assert";
+import { describe, it, test } from "node:test";
+import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import NotificationTools from "../src/tools/notificationTools.js";
 
@@ -37,4 +37,23 @@ describe("notificationTools", () => {
 
     await assert.rejects(() => notificationTools.notifyUser("test"), /no audio device/);
   });
+});
+
+test("notify falls back to the next player and reports when all fail", async () => {
+  const players = [];
+  const fallback = new NotificationTools({
+    async executor(file) {
+      players.push(file);
+      if (file === "aplay") throw new Error("aplay missing");
+    },
+  });
+  await fallback.notifyUser("done");
+  assert.deepEqual(players, ["aplay", "afplay"]);
+
+  const unavailable = new NotificationTools({
+    async executor() {
+      throw new Error("no player");
+    },
+  });
+  await assert.rejects(unavailable.notifyUser("done"), /Could not play notification sound: no player/);
 });

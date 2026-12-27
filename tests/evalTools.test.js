@@ -1,5 +1,5 @@
-import { describe, it } from "node:test";
-import assert from "node:assert";
+import { describe, it, test } from "node:test";
+import assert from "node:assert/strict";
 import path from "node:path";
 import EvalTools from "../src/tools/evalTools.js";
 
@@ -46,3 +46,11 @@ describe("evalTools", () => {
     await assert.rejects(() => evalTools.executeJS("while (true) {}"), /timed out|Script execution/i);
   });
 });
+
+["await Promise.resolve(42)", "await Promise.resolve(42);", "const x = await Promise.resolve(42); return x;"].forEach(
+  (code) => {
+    test(`run returns the awaited value: ${code}`, async () => {
+      assert.equal(JSON.parse(await new EvalTools().executeJS(code)).result, 42);
+    });
+  },
+);

@@ -44,7 +44,7 @@ const DEADLINE_MS = 180000;
 const SLOW_FILES = {
   "applicationLifecycle.test.js": 45,
   "evaluate.test.js": 16,
-  "backlogFeatures.test.js": 25,
+  "cliComposition.test.js": 25,
   "systemTools.test.js": 16,
   "evalTools.test.js": 8,
   "evalTools.isolation.test.js": 8,
@@ -55,7 +55,7 @@ const SLOW_FILES = {
   "runCommand.test.js": 6,
   "terminalInput.test.js": 5,
   "resultLimit.test.js": 5,
-  "auditBacklog.test.js": 3,
+  "sessionTurns.test.js": 3,
 };
 
 /**

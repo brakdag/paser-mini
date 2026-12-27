@@ -6,7 +6,7 @@ import mcpManager, { McpManager } from "../src/infrastructure/mcpManager.js";
 import { generateSystemInstruction } from "../src/infrastructure/registry.js";
 import SmartToolParser from "../src/core/smartParser.js";
 
-test("B01 MCP tool descriptions reach the prompt and do not become arguments", async (t) => {
+test("MCP tool descriptions reach the prompt and do not become arguments", async (t) => {
   t.mock.method(Client.prototype, "connect", async () => {});
   t.mock.method(Client.prototype, "close", async () => {});
   t.mock.method(Client.prototype, "listTools", async () => ({

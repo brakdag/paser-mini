@@ -1,5 +1,5 @@
 import { test, describe, before, after } from "node:test";
-import assert from "node:assert";
+import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import SmartToolParser from "../src/core/smartParser.js";
@@ -353,4 +353,22 @@ describe("fileTools.tail contract", () => {
     await fs.writeFile(filePath, "A".repeat(4 * 1024 * 1024), "utf8");
     await assert.rejects(() => fileTools.tail(rel("nonewlines.txt"), 1), /Tail result too large/);
   });
+});
+
+test("literal replacement preserves all dollar forms, Unicode and newlines and rejects ambiguous search", async (t) => {
+  const directory = await fs.mkdtemp(path.join(process.cwd(), "tmp-literal-"));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  const file = path.join(directory, "content.txt");
+  const tools = new FileTools();
+  const replacement = "$$ $& $` $' café 🦊\nsecond line";
+  await fs.writeFile(file, "before TOKEN after");
+  await tools.replace(file, "TOKEN", replacement);
+  assert.equal(await fs.readFile(file, "utf8"), `before ${replacement} after`);
+  const originals = ["absent", "TOKEN TOKEN"];
+  for (let index = 0; index < originals.length; index += 1) {
+    const original = originals[index];
+    await fs.writeFile(file, original);
+    await assert.rejects(tools.replace(file, "TOKEN", replacement));
+    assert.equal(await fs.readFile(file, "utf8"), original);
+  }
 });

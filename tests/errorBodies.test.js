@@ -9,7 +9,7 @@ const cases = [
   ["<html>", /^HTTP 400$/],
 ];
 cases.forEach(([body, expected]) => {
-  test(`M05 streamed error bodies keep the provider message: ${body}`, async () => {
+  test(`streamed error bodies keep the provider message: ${body}`, async () => {
     const config = { compatible_base_url: "http://localhost:9999/v1", model_name: "fixture", rpm_limit: 60000000 };
     const adapter = new CompatibleAdapter({
       ui: { previewResponse() {} },

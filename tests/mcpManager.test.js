@@ -327,7 +327,7 @@ test("normalized tool identifiers still invoke the original remote tool name", a
 });
 
 ["none", "collision", "error", "repeat", "endless", "close"].forEach((failure) => {
-  test(`A05 paginated discovery is atomic: ${failure}`, async (t) => {
+  test(`paginated discovery is atomic: ${failure}`, async (t) => {
     mockServer(t);
     const close = t.mock.method(Client.prototype, "close", async () => {});
     const cursors = [];

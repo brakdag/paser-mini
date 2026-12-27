@@ -4,7 +4,7 @@ import CohereAdapter from "../src/infrastructure/cohere/adapter.js";
 import SmartToolParser from "../src/core/smartParser.js";
 import { generateSystemInstruction } from "../src/infrastructure/registry.js";
 
-test("B02 Cohere uses a wire marker and returns executable tool calls", async () => {
+test("Cohere uses a wire marker and returns executable tool calls", async () => {
   const adapter = new CohereAdapter({
     ui: {},
     configManager: {

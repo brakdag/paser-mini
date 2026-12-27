@@ -65,7 +65,7 @@ async function runAfterFailure(response) {
   return { requests, errors, messages };
 }
 
-test("B04 an API error in the initial message keeps the session available", async () => {
+test("an API error in the initial message keeps the session available", async () => {
   const { requests, errors, messages } = await runAfterFailure({ status: 400 });
   assert.equal(requests, 2);
   assert.deepEqual(errors, [
