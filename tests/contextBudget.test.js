@@ -8,6 +8,15 @@ import ExecutionEngine from "../src/core/executionEngine.js";
 import SmartToolParser from "../src/core/smartParser.js";
 import RepetitionDetector from "../src/core/repetitionDetector.js";
 
+/**
+ * @param {object[]} messages - Conversation.
+ * @param {{limit: number, output: number, charsPerToken: number}} settings - Policy.
+ * @param {string} system - Prompt.
+ * @param {object} [extra] - Other fields of the request.
+ * @returns {object[]} Messages that the request carries.
+ */
+const messagesToSend = (messages, settings, system, extra) => planContext(messages, settings, system, extra).messages;
+
 const providers = [
   "gemini",
   "nvidia",
@@ -87,7 +96,7 @@ providers.forEach((provider) => {
     assert.ok(!serialized.includes("contextTurn"));
     assert.match(serialized, /The oldest part of this conversation does not fit/);
     assert.deepEqual(information, [
-      `Limit of ${settings.context_window_limit} tokens: the model does not receive the 2 oldest messages. The conversation keeps them.`,
+      `Limit of ${settings.context_window_limit} tokens: the model receives the conversation without the 2 oldest messages. Nothing is erased.`,
     ]);
 
     const kept = JSON.stringify(adapter.getHistory());
@@ -203,7 +212,7 @@ test("truncation preserves structured blocks, pinned instructions and payload sc
   ];
   const extra = { tools: [{ name: "example", description: "Schema ".repeat(1000) }] };
   const before = structuredClone({ messages, extra });
-  const retained = planContext(messages, contextSettings(1, 4096, 3.5), "", extra);
+  const retained = messagesToSend(messages, contextSettings(1, 4096, 3.5), "", extra);
   assert.deepEqual(retained.slice(0, 2), messages.slice(0, 2));
   assert.deepEqual(retained[2].parts[1], media);
   assert.match(retained[2].parts[0].text, /^HEAD.*\[Context truncated\].*TAIL$/s);
@@ -220,7 +229,7 @@ test("common normalization measures content, text and all parts and counts syste
   const parts = [{ role: "user", parts: [{ text: "a".repeat(100) }, { text: "b".repeat(100) }] }];
   assert.ok(estimateContextTokens(parts, "", 3.5) > 200 / 3.5);
   const before = structuredClone(parts);
-  assert.ok(estimateContextTokens(planContext(parts, contextSettings(600, 64, 3.5), ""), "", 3.5) <= 100);
+  assert.ok(estimateContextTokens(messagesToSend(parts, contextSettings(600, 64, 3.5), ""), "", 3.5) <= 100);
   assert.deepEqual(parts, before);
 });
 
@@ -230,20 +239,20 @@ test("media and wire framing carry an explicit estimate, including extra tool sc
   ];
   const text = [{ role: "user", parts: [{ text: "Look" }] }];
   assert.ok(estimateContextTokens(image, "", 3.5) >= estimateContextTokens(text, "", 3.5) + 2048);
-  assert.deepEqual(planContext(image, contextSettings(1000, 64, 3.5), ""), image);
+  assert.deepEqual(messagesToSend(image, contextSettings(1000, 64, 3.5), ""), image);
   assert.ok(estimateContextTokens(text, "", 3.5, { tools: "schema".repeat(500) }) > 800);
 });
 
 test("impossible local limits preserve instructions and allow a soft minimum", () => {
   const messages = [{ role: "user", content: "unchanged", contextTurn: "current" }];
   const before = structuredClone(messages);
-  assert.deepEqual(planContext(messages, contextSettings(1000, 64, 3.5), "system".repeat(1000)), messages);
+  assert.deepEqual(messagesToSend(messages, contextSettings(1000, 64, 3.5), "system".repeat(1000)), messages);
   assert.deepEqual(messages, before);
   assert.equal(contextSettings(100, 64, 3.5).limit, 100);
   [0, -1, 1.5, Infinity, NaN, "12x", true, null, ""].forEach((value) => {
     assert.throws(() => contextSettings(8000, value, 3.5), /CONTEXT_CONFIG/);
   });
-  assert.deepEqual(planContext(messages, contextSettings(0, 64, 3.5), "x".repeat(10000)), messages);
+  assert.deepEqual(messagesToSend(messages, contextSettings(0, 64, 3.5), "x".repeat(10000)), messages);
 });
 
 test("an oversized tool result is shortened and the active turn continues", async (t) => {
@@ -311,7 +320,9 @@ test("an oversized tool result is shortened and the active turn continues", asyn
 
     await assert.rejects(processor.process("initial request"), { name: "TurnLimitError" });
     assert.equal(calls, 2);
-    assert.ok(information.some((message) => message.startsWith("Limit of 80000 tokens: the model receives some")));
+    assert.ok(
+      information.some((message) => /^Limit of 80000 tokens: .* with some long texts shortened\. /.test(message)),
+    );
     assert.ok(JSON.stringify(payloads.at(-1)).includes("[Context truncated]"));
     const stoppedTurn = adapter.getHistory().at(-1).contextTurn;
     const previousRequests = payloads.length;
@@ -352,7 +363,7 @@ test("a long active tool turn reports its preserved minimum once without claimin
   assert.ok(
     information.some((message) => message.startsWith(`Limit of 30000 tokens: the shortest request takes ~${total},`)),
   );
-  assert.ok(!information.some((message) => /shortened|does not receive/u.test(message)));
+  assert.ok(!information.some((message) => /shortened|without/u.test(message)));
   const notices = information.length;
   await adapter.sendMessage("Next tool result");
   assert.equal(information.length, notices);
@@ -372,7 +383,7 @@ test("history and formatted payload trimming share one notice through tool excha
   await adapter.sendMessage("Huge snapshot ".repeat(2000));
   await adapter.sendMessage("Another snapshot ".repeat(2000));
   assert.deepEqual(information, [
-    "Limit of 1000 tokens: the model receives some long texts shortened. The conversation keeps them.",
+    "Limit of 1000 tokens: the model receives the conversation with some long texts shortened. Nothing is erased.",
   ]);
   const payload = structuredClone(payloads.at(-1));
   adapter._validateContextPayload(payload);
@@ -385,7 +396,7 @@ test("history and formatted payload trimming share one notice through tool excha
 
 test("text already at its preserved minimum is unchanged even above budget", () => {
   const messages = [{ role: "user", parts: [{ text: "x".repeat(128) }], contextTurn: "active" }];
-  const retained = planContext(messages, contextSettings(1, 64, 3.5), "");
+  const retained = messagesToSend(messages, contextSettings(1, 64, 3.5), "");
   assert.equal(retained[0], messages[0]);
   assert.equal(retained[0].parts, messages[0].parts);
 });
@@ -401,6 +412,22 @@ test("transport failure still restores history after truncation", async (t) => {
   t.mock.method(adapter.retryHandler, "execute", async (operation) => operation());
   await assert.rejects(adapter.sendMessage("Huge result".repeat(1000)), /Transport failed/);
   assert.deepEqual(adapter.getHistory(), before);
+});
+
+test("a failed request does not change what the next one leaves in the conversation", async (t) => {
+  const { adapter, settings } = await fixture(t, "groq");
+  await adapter.sendMessage("Earlier question".repeat(500));
+  settings.context_window_limit = adapter.getMaxOutputTokens() + 900;
+  const { post } = adapter.client;
+  adapter.client.post = async () => {
+    throw Object.assign(new Error("Transport failed"), { response: { status: 401 } });
+  };
+  await assert.rejects(adapter.sendMessage("Failed question"), /Transport failed/);
+  adapter.client.post = post;
+  settings.context_window_limit = 0;
+  await adapter.sendMessage("Next question");
+  const texts = adapter.getHistory().map(({ content }) => content.slice(0, 16));
+  assert.deepEqual(texts, ["System prompt", "Earlier question", "Answer", "Next question", "Answer"]);
 });
 
 test("context usage indicator labels disabled limits and shares the reserve", async (t) => {
@@ -442,7 +469,7 @@ test("shortening a text never leaves half an emoji", () => {
   // With some of these lengths, a cut falls inside a pair.
   ["", "a", "ab", "abc"].forEach((prefix) => {
     const message = { role: "user", content: `${prefix}${"🦉".repeat(20_000)}` };
-    const [{ content }] = planContext([message], contextSettings(6000, 1000, 4), "");
+    const [{ content }] = messagesToSend([message], contextSettings(6000, 1000, 4), "");
     assert.match(content, /\[Context truncated\]/);
     assert.ok(content.isWellFormed(), JSON.stringify(prefix));
   });

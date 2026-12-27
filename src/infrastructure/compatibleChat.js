@@ -1,5 +1,6 @@
 import { addAbortSignal } from "node:stream";
 import readChatStream from "./chatStream.js";
+import { isTooLong } from "./contextOverflow.js";
 import { compatibleTokens } from "./tokenUsage.js";
 import { ApiError } from "../shared/exceptions.js";
 
@@ -29,7 +30,10 @@ export function normalizeApiError(error) {
   if (["AbortError", "UserInterruptException", "TimeoutError"].includes(error.name) || error.code === "ERR_CANCELED")
     return error;
   const { response, code } = error;
-  return new ApiError(explanationOf(response?.data) ?? error.message, { response, code });
+  const message = explanationOf(response?.data) ?? error.message;
+  // OpenAI uses the status of a passing limit, but the same request would never be accepted.
+  const canRetry = isTooLong({ name: error.name, message, response }) ? false : undefined;
+  return new ApiError(message, { response, code, canRetry });
 }
 
 /**
@@ -74,7 +78,7 @@ function completeReply(data) {
  * refuse any field that they do not know, and the count is not worth a failed message.
  * @param {OpenAICompatibleAdapter} adapter - Adapter providing the client.
  * @param {Record<string, unknown>} payload - Wire payload.
- * @param {object} options - Axios options.
+ * @param {{signal?: AbortSignal, responseType?: "stream"}} options - Axios options.
  * @returns {Promise<import("axios").AxiosResponse>} Axios response.
  */
 async function postChat(adapter, payload, options) {
@@ -82,7 +86,9 @@ async function postChat(adapter, payload, options) {
     return await adapter.client.post("/chat/completions", payload, options);
   } catch (error) {
     if (!payload.stream_options || ![400, 422].includes(error.response?.status)) throw error;
-    error.response.data?.destroy?.();
+    await readErrorBody(error, options.signal);
+    // The same request without a field would be as long.
+    if (isTooLong(normalizeApiError(error))) throw error;
     const known = { ...payload };
     delete known.stream_options;
     const response = await adapter.client.post("/chat/completions", known, options);

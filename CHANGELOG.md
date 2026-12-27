@@ -10,6 +10,8 @@ Earlier work is recorded in `docs/work-history-*.md`.
 ### Changed
 
 - Changing the provider with `/connect`, `/fav` or `/custom` keeps the conversation, for example when a free quota runs out. It used to start again. The new provider receives everything said so far, and a notice says so: use `/reset` before the next message to start without it.
+- When a conversation does not fit in the model, the oldest part is left out and the message is sent again. It used to fail with every new message until you guessed a number for `/trunc`. It works with every provider that says that a request is too long, and also in `--pipeline` and `--github-mode`. A notice says it the first time, `/config` shows what the model accepts, and nothing is erased.
+- In a model with little room, or in a free plan with few tokens per minute, the answer takes a third of it at most. It used to keep 4096 tokens, half of the free plan of Groq.
 - `/trunc` no longer erases anything from the conversation: what does not fit is left out of each request, and a higher limit or another model receives it again. It starts with the results of the tools of older turns, which take most of the room, and leaves what you wrote for the end. The model is told that something is missing, so that it looks for it instead of guessing.
 - `Ctrl+C` stops the response or the command in progress, also your own `!`, and the conversation goes on. It used to close the application. With nothing in progress, press it twice to exit.
 - `--help` lists the short names `-si`, `-isi`, `-fsi` and `-nsi` as aliases in the option descriptions; they work as before.
@@ -30,7 +32,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - A rejected tool call tells the model which one it was and how to write it. It used to say `repo: Required` without the name of the tool.
 - The words after the options are the initial message, as in `paser-mini Explain this project`. They were ignored.
 - A custom endpoint in this computer or in a private network no longer waits between requests. The common limit, 15 per minute, made each one wait four seconds. `/config` shows the limit in use instead of `N/A`.
-- After a failed request, the advice depends on the reason: `/trunc` if the conversation does not fit, the key, or `/models`. It used to be always to try again.
+- After a failed request, the advice depends on the reason: `/reset` if not even the shortest version of the conversation fits, the key, or `/models`. It used to be always to try again.
 - An expected problem, such as a missing key, is explained on one line, without the place in the code and without repeating it.
 - `post` uses the repository of the project if none is given, like the other GitHub tools. `list`, `diff`, `structure` and `node` can also be called without the argument that has an obvious value.
 - `/help`, `/tools`, `/sp`, `/clear`, `/think` and `/rpm` no longer interrupt the agent, like `/config`.
@@ -78,7 +80,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - The models offered when a catalog is unavailable are current again. In OpenRouter all of them are free, like the rest of its list.
 - Pasting several lines sends one message. Each line used to interrupt the previous one, and only the last one reached the model.
 - With `/trunc`, an image counts for what it costs to the model. It counted for the size of its file, and a photograph could leave out almost everything else.
-- Cerebras, Cloudflare and some servers of HuggingFace: a rejected request says why. It used to say only `Request failed with status code 400`, and in Cerebras `/trunc` was not suggested when the conversation did not fit.
+- Cerebras, Cloudflare and some servers of HuggingFace: a rejected request says why. It used to say only `Request failed with status code 400`.
 - A message sent while the model answers cancels that request at once. It used to wait for the complete response, which was never shown.
 - `/exit` and a new message stop the command in progress, with every process that it started. `/exit` used to wait for it up to a minute.
 - A command that exceeds 60 seconds no longer leaves processes running.

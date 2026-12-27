@@ -143,7 +143,11 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
    */
   #reportCut(text, limit) {
     const cause = `${this.label} reached the output limit of ${limit} tokens`;
-    const advice = "Lower /think if the model uses it, or raise max_tokens in .paser-mini/config/config.json.";
+    const change =
+      limit === this.answerLimit
+        ? "choose a model with more room with /models"
+        : "raise max_tokens in .paser-mini/config/config.json";
+    const advice = `Lower /think if the model uses it, or ${change}.`;
     if (!text) throw new ApiError(`${cause} before answering, probably while thinking. ${advice}`);
     this.ui?.displayError?.(`${cause} and the response is cut. ${advice}`);
   }

@@ -332,14 +332,13 @@ test("results behind a safety block are not kept when its recovery is interrupte
 [400, 403, 413, 422, 401, 402, 404, 429, 500].forEach((status) => {
   const isRejected = [400, 403, 413, 422].includes(status);
   test(`HTTP ${status} after tools keeps ${isRejected ? "only their status" : "their results"}`, async (t) => {
-    const answers = [
-      async () => reply('Əwrite("a.txt", "1") Əread("secret.txt")'),
-      async () => {
-        throw Object.assign(new Error("Request failed"), { response: { status, data: {} } });
-      },
-      async () => reply("Going on"),
-    ];
-    const h = harness(t, async () => answers.shift()());
+    let isFailing = true;
+    const h = harness(t, async () => {
+      if (h.transport.mock.callCount() === 0) return reply('Əwrite("a.txt", "1") Əread("secret.txt")');
+      // A request that is too long is sent again shorter, and that one does not fit either.
+      if (isFailing) throw Object.assign(new Error("Request failed"), { response: { status, data: {} } });
+      return reply("Going on");
+    });
     h.adapter.retryHandler.maxRetries = 1;
     t.mock.method(h.processor.engine, "executeToolCall", async (name) => ({
       response: "",
@@ -347,6 +346,7 @@ test("results behind a safety block are not kept when its recovery is interrupte
       outcome: normalizeToolResult(name === "write" ? "Written" : "ENOENT: secret.txt", name === "write"),
     }));
     await assert.rejects(h.processor.process("Question"), { name: "APIError" });
+    isFailing = false;
     await h.processor.process("Go on");
     const sent = h.transport.mock.calls
       .at(-1)

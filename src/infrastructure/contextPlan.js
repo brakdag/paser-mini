@@ -62,10 +62,21 @@ function withNote(message) {
   return { ...message, content: [{ type: "text", text: OMISSION_NOTE }, ...contentBlocks(content)] };
 }
 
+/**
+ * What a request carries.
+ * @typedef {object} ContextPlan
+ * @property {Message[]} messages - Conversation, maybe without a part.
+ * @property {number} removed - Messages that it does not have.
+ * @property {boolean} isShortened - Whether some of its texts are not complete.
+ */
+
 /** Conversation that loses texts and messages. The original does not change. */
 class ShorterConversation {
   /** Estimated tokens that it has lost. */
   saved = 0;
+
+  /** Whether some text is not complete. */
+  isShortened = false;
 
   /** @type {Array<Message|null>} */
   #entries;
@@ -114,6 +125,7 @@ class ShorterConversation {
     }
     this.#entries[index] = best.version;
     this.saved = best.saved;
+    this.isShortened ||= best.version !== message;
   }
 
   /**
@@ -172,11 +184,12 @@ function classify(messages) {
  * @param {number} settings.charsPerToken - Heuristic ratio.
  * @param {string|null|undefined} systemInstruction - Separate prompt.
  * @param {object} [extra] - Final payload fields, including tool schemas.
- * @returns {Message[]} Retained entries, without mutating any input.
+ * @returns {ContextPlan} What to send. The conversation does not change.
  */
 export default function planContext(messages, settings, systemInstruction, extra = {}) {
   const { limit, output, charsPerToken } = settings;
-  if (!limit) return messages.slice();
+  const everything = { messages: messages.slice(), removed: 0, isShortened: false };
+  if (!limit) return everything;
   /**
    * @param {Message[]} entries - Some of the messages.
    * @returns {number} Tokens of a request with them.
@@ -184,7 +197,7 @@ export default function planContext(messages, settings, systemInstruction, extra
   const cost = (entries) =>
     estimateContextTokens(entries, systemInstruction, charsPerToken, extra) + output + PROTOCOL_TOKENS;
   const excess = cost(messages) - limit;
-  if (excess <= 0) return messages.slice();
+  if (excess <= 0) return everything;
 
   const { oldTurns, oldResults, results, requests, answers } = classify(messages);
   const needed = excess + (oldTurns.length && OMISSION_NOTE.length / charsPerToken);
@@ -199,8 +212,9 @@ export default function planContext(messages, settings, systemInstruction, extra
     results.filter((index) => !isLast(index)).forEach((index) => shorter.shorten(index, comfortable));
   [...results.filter(isLast), ...requests, ...answers].forEach((index) => shorter.shorten(index, needed));
 
-  const retained = shorter.messages;
-  if (retained.length === messages.length) return retained;
+  const { messages: retained, isShortened } = shorter;
+  const removed = messages.length - retained.length;
+  if (!removed) return { messages: retained, removed, isShortened };
   const first = retained.findIndex((message) => !isPinned(message));
-  return retained.with(first, withNote(retained[first]));
+  return { messages: retained.with(first, withNote(retained[first])), removed, isShortened };
 }

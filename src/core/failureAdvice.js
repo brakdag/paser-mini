@@ -1,6 +1,4 @@
-/** Ways of saying that the request does not fit in the model. Most providers do it in a 400. */
-const TOO_LONG =
-  /context.{0,20}(length|window|limit)|too (long|large|many tokens)|(exceed|maximum).{0,60}tokens|reduce the length/i;
+import { isTooLong } from "../infrastructure/contextOverflow.js";
 
 /** What to do about each status. */
 const ADVICE = new Map([
@@ -16,11 +14,11 @@ const ADVICE = new Map([
  * @returns {string} Suggestion, or an empty text if the error already has one.
  */
 export default function failureAdvice(error) {
+  // Shorter versions of the conversation have already been sent.
+  if (isTooLong(error))
+    return "start another conversation with /reset, or choose a model with more context with /models";
   if (error.canRetry === false) return "";
   const status = error.response?.status ?? 0;
-  if (status === 413 || (status === 400 && TOO_LONG.test(error.message))) {
-    return "shorten the conversation with /trunc, start another with /reset, or choose a model with more context";
-  }
   const rejected = status >= 400 && status < 500 && status !== 408;
   return (
     ADVICE.get(status) ??

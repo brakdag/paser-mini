@@ -25,7 +25,8 @@ const long = (name, length = 4000) => `<${name}>${".".repeat(length)}</${name}>`
  * @param {number} limit - Tokens.
  * @returns {object[]} What the model receives.
  */
-const plan = (messages, limit) => planContext(messages, contextSettings(limit, OUTPUT, CHARS_PER_TOKEN), "Rules");
+const plan = (messages, limit) =>
+  planContext(messages, contextSettings(limit, OUTPUT, CHARS_PER_TOKEN), "Rules").messages;
 
 /**
  * @param {object[]} messages - Messages of a request.
@@ -72,7 +73,10 @@ test("what does not fit is lost in order: older tools, older turns, tools, and a
   ];
   const seen = new Set();
   for (let limit = cost(conversation); limit > 600; limit -= 50) {
-    const texts = plan(conversation, limit).map(({ content }) => content);
+    const sent = plan(conversation, limit);
+    const texts = sent.map(({ content }) => content);
+    // With less than this, not even the shortest version fits.
+    assert.ok(limit < 1000 || cost(sent) <= limit, `${cost(sent)} of ${limit}`);
     const complete = order.map((text) => texts.some((content) => content.endsWith(text)));
     const kept = complete.indexOf(true);
     const firstKept = kept < 0 ? order.length : kept;
@@ -83,6 +87,23 @@ test("what does not fit is lost in order: older tools, older turns, tools, and a
   }
   // Some of them are lost together, to make room for the next requests.
   assert.ok(seen.has(0) && seen.has(2) && seen.has(order.length), `${[...seen]}`);
+});
+
+test("the conversation of Gemini loses the same as the others", () => {
+  const ofGemini = conversation.map(({ role, content, contextTurn }) => ({
+    role: role === "assistant" ? "model" : role,
+    parts: [{ text: content }],
+    contextTurn,
+  }));
+  [1500, 3000, 6000].forEach((limit) => {
+    const texts = plan(conversation, limit).map(({ content }) => content);
+    const textsOfGemini = plan(ofGemini, limit).map(({ parts }) => parts.map(({ text }) => text).join("\n\n"));
+    // Its messages have some more characters around the text.
+    assert.deepEqual(
+      textsOfGemini.map((text) => text.slice(0, 30)),
+      texts.map((text) => text.slice(0, 30)),
+    );
+  });
 });
 
 test("the last result and what was said are not shortened more than necessary", () => {
