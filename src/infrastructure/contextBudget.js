@@ -1,7 +1,9 @@
+/** @import {Message} from "../shared/contracts.js" */
+
 /**
  * Normalizes provider message shapes without flattening content blocks.
- * @param {object} message - Raw or formatted message.
- * @returns {object} Common budget representation.
+ * @param {Message} message - Raw or formatted message.
+ * @returns {Message} Common budget representation.
  */
 export function normalizeBudgetMessage(message) {
   const role = message.role === "model" ? "assistant" : message.role;
@@ -33,8 +35,8 @@ function mediaCount(value) {
 
 /**
  * Estimates serialized content, framing and media; never claims tokenizer accuracy.
- * @param {object[]} messages - Messages in any supported provider shape.
- * @param {string} systemInstruction - Separate system text, if not in messages.
+ * @param {Message[]} messages - Messages in any supported provider shape.
+ * @param {string|null|undefined} systemInstruction - Separate system text, if not in messages.
  * @param {number} charsPerToken - Positive heuristic ratio.
  * @param {object} [extra] - Additional payload fields, including tool schemas.
  * @returns {number} Estimated input tokens.
@@ -101,33 +103,33 @@ function shortenText(value, fraction) {
     key,
     ["text", "content", "parts", "resource"].includes(key) ? shortenText(item, fraction) : item,
   ]);
-  return entries.some(([key, item]) => item !== value[key]) ? Object.fromEntries(entries) : value;
+  return entries.some(([key, item]) => item !== Object(value)[key]) ? Object.fromEntries(entries) : value;
 }
 
 /**
  * Removes complete old turns, then shortens active text when necessary.
  * Instructions, media and protocol structure impose a soft minimum budget;
  * an impossible local limit must never interrupt the agent's tool loop.
- * @param {object[]} messages - History with optional contextTurn identifiers.
+ * @param {Message[]} messages - History with optional contextTurn identifiers.
  * @param {object} settings - Validated settings.
  * @param {number} settings.limit - Requested total local budget.
  * @param {number} settings.output - Output reserve.
  * @param {number} settings.charsPerToken - Heuristic ratio.
- * @param {string} systemInstruction - Separate prompt.
+ * @param {string|null|undefined} systemInstruction - Separate prompt.
  * @param {object} [extra] - Final payload fields, including tool schemas.
- * @returns {object[]} Retained entries, without mutating any input.
+ * @returns {Message[]} Retained entries, without mutating any input.
  */
 export function planContext(messages, settings, systemInstruction, extra = {}) {
   if (!settings.limit) return messages.slice();
   /**
    * Identifies instructions that must remain intact.
-   * @param {object} message - History entry.
+   * @param {Message} message - History entry.
    * @returns {boolean} Whether this entry is pinned.
    */
   const pinned = (message) => ["system", "developer"].includes(message.role);
   /**
    * Estimates total request usage including reserves.
-   * @param {object[]} entries - Retained messages.
+   * @param {Message[]} entries - Retained messages.
    * @returns {number} Estimated total tokens.
    */
   const cost = (entries) =>
@@ -146,16 +148,17 @@ export function planContext(messages, settings, systemInstruction, extra = {}) {
   /**
    * Copies active content with proportionally shortened text.
    * @param {number} fraction - Fraction of text to retain.
-   * @returns {object[]} Shortened history.
+   * @returns {Message[]} Shortened history.
    */
   const shortened = (fraction) =>
     retained.map((message) => {
       if (pinned(message)) return message;
-      const copy = { ...message };
+      const original = Object(message);
+      const copy = Object({ ...message });
       ["content", "parts", "text", "sourceContent"].forEach((key) => {
         if (key in copy) copy[key] = shortenText(copy[key], fraction);
       });
-      return Object.keys(copy).some((key) => copy[key] !== message[key]) ? copy : message;
+      return Object.keys(copy).some((key) => copy[key] !== original[key]) ? copy : message;
     });
   let result = shortened(0);
   const target = Math.max(settings.limit, cost(result));

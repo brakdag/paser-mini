@@ -3,9 +3,12 @@ import readChatStream from "./chatStream.js";
 import { compatibleTokens } from "./tokenUsage.js";
 import { ApiError } from "../shared/exceptions.js";
 
+/** @import OpenAICompatibleAdapter from "./openAICompatibleAdapter.js" */
+/** @import {TransportError} from "../shared/exceptions/apiError.js" */
+
 /**
  * Preserves cancellation and HTTP metadata used by the common retry policy.
- * @param {object} error - Transport or response failure.
+ * @param {TransportError} error - Transport or response failure.
  * @returns {Error} Public API error.
  */
 export function normalizeApiError(error) {
@@ -19,13 +22,13 @@ export function normalizeApiError(error) {
 
 /**
  * Replaces a streamed error body with bounded JSON, so its message can be reported.
- * @param {object} error - Axios error, possibly holding a response stream.
+ * @param {TransportError} error - Axios error, possibly holding a response stream.
  * @param {AbortSignal} [signal] - Caller cancellation.
  * @returns {Promise<void>} The body was read, or left unavailable.
  */
 export async function readErrorBody(error, signal) {
-  const stream = error.response?.data;
-  if (!stream?.[Symbol.asyncIterator] || typeof stream.destroy !== "function") return;
+  const stream = Object(error.response?.data);
+  if (!stream[Symbol.asyncIterator] || typeof stream.destroy !== "function") return;
   const timeout = AbortSignal.timeout(5000);
   addAbortSignal(signal ? AbortSignal.any([signal, timeout]) : timeout, stream);
   const chunks = [];
@@ -41,7 +44,7 @@ export async function readErrorBody(error, signal) {
   } catch {
     // Keep the HTTP status message when the body is unavailable or is not JSON.
   }
-  Object.assign(error.response, { data });
+  Object.assign(Object(error.response), { data });
 }
 
 /**
@@ -50,17 +53,17 @@ export async function readErrorBody(error, signal) {
  * @returns {{text: string, cut: boolean}} Raw reply and whether the output limit cut it.
  */
 function completeReply(data) {
-  const choice = data?.choices?.[0];
+  const choice = Object(data).choices?.[0];
   return { text: choice?.message?.content || "", cut: choice?.finish_reason === "length" };
 }
 
 /**
  * Posts a payload. If the server rejects it, sends it again without asking for the count of tokens: some servers
  * refuse any field that they do not know, and the count is not worth a failed message.
- * @param {object} adapter - Adapter providing the client.
- * @param {object} payload - Wire payload.
+ * @param {OpenAICompatibleAdapter} adapter - Adapter providing the client.
+ * @param {Record<string, unknown>} payload - Wire payload.
  * @param {object} options - Axios options.
- * @returns {Promise<object>} Axios response.
+ * @returns {Promise<import("axios").AxiosResponse>} Axios response.
  */
 async function postChat(adapter, payload, options) {
   try {
@@ -78,7 +81,7 @@ async function postChat(adapter, payload, options) {
 }
 
 /**
- * @param {object} adapter - Adapter providing configuration and UI.
+ * @param {OpenAICompatibleAdapter} adapter - Adapter providing configuration and UI.
  * @returns {boolean} Whether the terminal can show the reply while it arrives.
  */
 function canStream(adapter) {
@@ -92,8 +95,8 @@ function canStream(adapter) {
 
 /**
  * Performs one chat-completions attempt, streaming a transient preview when the UI supports it.
- * @param {object} adapter - Adapter providing client, configuration and UI.
- * @param {object} payload - Wire payload without the stream flag.
+ * @param {OpenAICompatibleAdapter} adapter - Adapter providing client, configuration and UI.
+ * @param {Record<string, unknown>} payload - Wire payload without the stream flag.
  * @param {object} [options] - Attempt policy.
  * @param {AbortSignal} [options.signal] - Cancels the request.
  * @returns {Promise<{text: string, cut: boolean}>} Raw reply, possibly empty, and whether the output limit cut it.
@@ -113,7 +116,7 @@ export async function requestChatText(adapter, payload, { signal } = {}) {
      * @param {string} text - Transient accumulated response.
      * @returns {void} Updates the temporary terminal preview.
      */
-    const preview = (text) => adapter.ui.previewResponse(text);
+    const preview = (text) => adapter.ui.previewResponse?.(text);
     if (!streaming || !data?.[Symbol.asyncIterator]) return completeReply(data);
     let cut = false;
     /** @param {string} reason - Finish reason of the reply. */

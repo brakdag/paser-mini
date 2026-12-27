@@ -73,4 +73,55 @@
  * @property {string} [agentNickname] - Name of the agent in the conversation.
  */
 
+/**
+ * Entry of a conversation, in the shape of any provider.
+ * @typedef {object} Message
+ * @property {string} role - Who wrote it: user, assistant or model, system or tool.
+ * @property {string|object} [content] - Text or blocks.
+ * @property {string|null} [timestamp] - When it was written.
+ * @property {unknown} [parts] - Blocks, in Gemini.
+ * @property {string} [text] - Text, in some old histories.
+ * @property {string} [contextTurn] - Its turn, to leave out complete ones.
+ * @property {unknown} [tool_calls] - Calls of the assistant.
+ * @property {string} [tool_call_id] - Call that it answers.
+ */
+
+/**
+ * Part of a message or of the result of a tool, in the shape of MCP or of a chat-completions API.
+ * @typedef {object} ContentBlock
+ * @property {string} type - Kind of content.
+ * @property {string} [text] - Text.
+ * @property {string} [data] - Binary content in base64.
+ * @property {string} [mimeType] - Format of the binary content.
+ * @property {{url: string}} [image_url] - Image.
+ * @property {{uri?: string, text?: string, blob?: string}} [resource] - Embedded file.
+ */
+
+/**
+ * JSON Schema, as the servers of MCP describe the arguments of their tools.
+ * @typedef {object} JsonSchema
+ * @property {string|string[]} [type] - Accepted types.
+ * @property {string} [description] - Text for the model.
+ * @property {Record<string, JsonSchema>} [properties] - Fields of an object.
+ * @property {string[]} [required] - Fields that cannot be left out.
+ * @property {JsonSchema} [items] - Elements of a list.
+ * @property {unknown[]} [enum] - The only accepted values.
+ * @property {unknown} [const] - The only accepted value.
+ * @property {JsonSchema[]} [anyOf] - Alternatives.
+ * @property {JsonSchema[]} [oneOf] - Alternatives.
+ * @property {string} [$ref] - Definition that describes it.
+ */
+
+/**
+ * Server of MCP, as it is written in mcp.json.
+ * @typedef {object} ServerConfig
+ * @property {string} [type] - `http`, or nothing for a local program.
+ * @property {string} [url] - Address, with `http`.
+ * @property {Record<string, string>} [headers] - Headers of each request, with `http`.
+ * @property {string} [command] - Program.
+ * @property {string[]} [args] - Its arguments.
+ * @property {Record<string, string>} [env] - Its variables.
+ * @property {boolean} [enabled] - False to leave it out.
+ */
+
 export {};

@@ -46,9 +46,9 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
 - [ ] **D48 · Baja · S · Decidir qué hacer con `github_instruction`.** Está en `systemInstruction.json` y nunca llega al modelo: pide un plan de trabajo antes de los cambios y avances en los comentarios. Conectarla al modo GitHub o borrarla.
 
 - [ ] **D49 · Media · M · Extender el modo estricto de los tipos.**
-  - **Hecho:** los contratos están en `src/shared/contracts.js`, y `formats`, `shared`, `tools` y `utils` se controlan en modo estricto, sin excepciones.
-  - **Falta:** unos 600 avisos estrictos: 328 en `core`, 259 en `infrastructure` y 21 en `app.js`. La mayoría son parámetros documentados como `object`.
-  - **Propuesta:** seguir por `infrastructure`, que solo depende de lo que ya está, y al final `core`. Al terminar una carpeta, sumarla a `STRICT_FOLDERS` en `scripts/typecheck.js`.
+  - **Hecho:** los contratos están en `src/shared/contracts.js`, y `formats`, `infrastructure`, `shared`, `tools` y `utils` se controlan en modo estricto, sin excepciones.
+  - **Falta:** 340 avisos estrictos en `core` y `app.js`. La mayoría son parámetros documentados como `object`.
+  - **Propuesta:** corregirlos y sumar `src/core` a `STRICT_FOLDERS`, en `scripts/typecheck.js`. Con `core` ya se puede activar `strict` en `jsconfig.json` para todo `src`.
 
 - [ ] **D63 · Baja · S · Decidir si cada parámetro necesita una descripción.** ESLint la exige, y 109 solo repiten el nombre, como `@param {string} name - Tool name`. La alternativa es pedir solo el tipo, con `require-param-description` y `require-returns-description` apagadas, y activar `informative-docs`, que marca las descripciones que no dicen nada.
 

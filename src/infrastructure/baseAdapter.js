@@ -10,7 +10,7 @@ import { contextSettings, estimateContextTokens, planContext } from "./contextBu
 import TokenUsage from "./tokenUsage.js";
 import { MissingCredentialError } from "../shared/exceptions.js";
 
-/** @import {AdapterOptions, Identity, ModelIdentity} from "../shared/contracts.js" */
+/** @import {AdapterOptions, Identity, Message, ModelIdentity} from "../shared/contracts.js" */
 
 const PROBE_TIMEOUT_MS = 15000;
 /** Requests per minute until the user sets a limit. It fits in most free plans. */
@@ -38,14 +38,17 @@ export default class BaseAdapter {
   /** Provider that it connects to, such as GROQ. */
   providerId = "";
 
+  /** @type {string|null|undefined} System prompt. */
+  systemInstruction = null;
+
   /** Model that answers. */
   currentModel = "";
 
   /** @type {object|null} Last request, without credentials, for /save-payload. */
   lastPayload = null;
 
-  /** @type {import("axios").AxiosInstance} HTTP client created by each provider. */
-  client;
+  /** HTTP client, which each provider creates. */
+  client = /** @type {import("axios").AxiosInstance} */ (/** @type {unknown} */ (undefined));
 
   /** @type {import("../utils/retryHandler.js").default|undefined} */
   retryHandler;
@@ -93,7 +96,7 @@ export default class BaseAdapter {
   /**
    * Replaces the prompt without restarting the model or clearing conversation messages.
    * Adapters that store the prompt in history opt in with systemInstructionInHistory.
-   * @param {string} systemInstruction - The replacement system prompt, or empty to remove it.
+   * @param {string|null|undefined} systemInstruction - The replacement system prompt, or empty to remove it.
    */
   updateSystemInstruction(systemInstruction) {
     this.systemInstruction = systemInstruction;
@@ -138,15 +141,17 @@ export default class BaseAdapter {
   /**
    * Formats text for the API payload based on the current Immersion Mode.
    * @param {string} role - The role of the sender ('user' or 'model'/'assistant').
-   * @param {string|object|Array} text - The raw content.
+   * @param {string|object} text - The raw content.
    * @param {string|null} [timestamp] - Optional timestamp.
-   * @returns {string|Array} The formatted content.
+   * @returns {string|object} The formatted content.
    */
   formatTextForPayload(role, text, timestamp = null) {
     let projected = providerContent(text, this.constructor.name, this.supportsImageParts);
     if (Array.isArray(projected)) {
       return projected.map((block) =>
-        block.type === "text" ? { ...block, text: this.formatTextForPayload(role, block.text, timestamp) } : block,
+        block.type === "text"
+          ? { ...block, text: this.formatTextForPayload(role, block.text ?? "", timestamp) }
+          : block,
       );
     }
     if (role === "assistant" || role === "model" || role === this.model.nickname) {
@@ -223,8 +228,10 @@ export default class BaseAdapter {
     return contextSettings(0, this.configManager.get("max_tokens", 4096), this.getCharsPerToken()).output;
   }
 
+  /** @type {string|null} */
   #contextTurn = null;
 
+  /** @type {Set<Message>|null} */
   #pendingEntries = null;
 
   #contextNotices = new Set();
@@ -260,7 +267,7 @@ export default class BaseAdapter {
   _tagContextEntries() {
     if (!this.#pendingEntries || !this.#contextTurn) return;
     this.getHistory().forEach((message) => {
-      if (!this.#pendingEntries.has(message) && !["system", "developer"].includes(message.role)) {
+      if (!this.#pendingEntries?.has(message) && !["system", "developer"].includes(message.role)) {
         Object.assign(message, { contextTurn: this.#contextTurn });
       }
     });
@@ -310,7 +317,7 @@ export default class BaseAdapter {
 
   /**
    * Applies the same estimator to the actual request, including extra fields.
-   * @param {object} payload - Complete provider payload.
+   * @param {Record<string, unknown>} payload - Complete provider payload.
    */
   _validateContextPayload(payload) {
     const settings = this._contextSettings();
@@ -318,7 +325,7 @@ export default class BaseAdapter {
     const { messages, contents, ...extra } = payload;
     // Include physical system fields and schemas in the soft minimum, never slice them.
     const key = messages ? "messages" : "contents";
-    const original = messages || contents || [];
+    const original = /** @type {Message[]} */ (messages || contents || []);
     const retained = planContext(original, settings, "", extra);
     Object.assign(payload, { [key]: retained });
     if (retained.some((message, index) => message !== original[index]) || retained.length !== original.length) {
@@ -354,9 +361,9 @@ export default class BaseAdapter {
 
   /**
    * Sends a request with atomic history rollback and coherent turn identifiers.
-   * @param {string|object|Array} message - The content to send.
+   * @param {string|object} message - The content to send.
    * @param {string} [role] - Sender role.
-   * @param {object} [options] - Provider options, including cancellation.
+   * @param {{signal?: AbortSignal}} [options] - Provider options, including cancellation.
    * @returns {Promise<string>} Model response.
    */
   async sendMessage(message, role = "user", options = {}) {
@@ -387,7 +394,7 @@ export default class BaseAdapter {
 
   /**
    * Provider implementation, called by the common history transaction.
-   * @param {string|object|Array} _message - Content.
+   * @param {string|object} _message - Content.
    * @param {string} [_role] - Sender role.
    * @param {object} [_options] - Provider options.
    * @returns {Promise<string>} Model response.
@@ -413,7 +420,7 @@ export default class BaseAdapter {
   /**
    * Normalizes and injects a message into the chat history.
    * @param {string} _role - The role of the message sender.
-   * @param {string|object|Array} _content - The content of the message.
+   * @param {string|object} _content - The content of the message.
    * @param {string|null} [_timestamp] - The timestamp of the message.
    * @throws {Error} If the method is not implemented by the subclass.
    */
@@ -432,7 +439,7 @@ export default class BaseAdapter {
   /**
    * Retrieves the current chat history. Subclasses should return an Array.
    * @abstract
-   * @returns {Array} The conversation messages, including the system entry when used.
+   * @returns {Message[]} The conversation messages, including the system entry when used.
    * @throws {Error} If the method is not implemented by the subclass.
    */
   getHistory() {
@@ -441,7 +448,7 @@ export default class BaseAdapter {
 
   /**
    * Starts the conversation again, with the same system prompt.
-   * @param {Array|null} [_history] - Conversation that replaces the current one.
+   * @param {Message[]|null} [_history] - Conversation that replaces the current one.
    * @returns {void}
    * @throws {Error} If the method is not implemented by the subclass.
    */

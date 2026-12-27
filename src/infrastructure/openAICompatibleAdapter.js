@@ -8,7 +8,9 @@ import logger from "../shared/logger.js";
 import IRCFormatter from "../utils/ircFormatter.js";
 import RetryHandler from "../utils/retryHandler.js";
 
-/** @import {AdapterOptions} from "../shared/contracts.js" */
+/** @import {AdapterOptions, Message} from "../shared/contracts.js" */
+/** @typedef {{role: string, content: string|object[]}} WireMessage */
+/** @import {TransportError} from "../shared/exceptions/apiError.js" */
 
 const DEFAULT_TEMPERATURE = 0.7;
 const REQUEST_TIMEOUT_MS = 10 * 60 * 1000;
@@ -44,9 +46,9 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
     if (apiKeyEnv && !this.apiKey) this.missingCredentials = [apiKeyEnv];
     this.currentModel = defaultModel;
     this.fallbackModels = fallbackModels;
+    /** @type {Message[]} */
     this.history = [];
     this.lastPayload = null;
-    this.systemInstruction = null;
     this.temperature = DEFAULT_TEMPERATURE;
     this.client = axios.create({
       baseURL,
@@ -78,7 +80,7 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
 
   /**
    * Performs one exchange, retrying transient failures within the shared budget.
-   * @param {string|object|Array} message - Raw input.
+   * @param {string|object} message - Raw input.
    * @param {string} [role] - Sender role.
    * @param {object} [options] - Shared request budget and cancellation.
    * @param {AbortSignal} [options.signal] - Cancels requests and waits.
@@ -89,7 +91,7 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
     this.injectMessage(role, message);
     this._enforceContextLimit();
     const payload = this._buildPayload();
-    payload.messages = joinConsecutiveRoles(payload.messages);
+    payload.messages = joinConsecutiveRoles(/** @type {WireMessage[]} */ (payload.messages));
     this._validateContextPayload(payload);
     this.lastPayload = payload;
     await this._applyRateLimit(signal);
@@ -113,7 +115,7 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
 
   /**
    * Sends the payload once and records a usable reply.
-   * @param {object} payload - Wire payload.
+   * @param {Record<string, unknown>} payload - Wire payload.
    * @param {AbortSignal} [signal] - Request cancellation.
    * @returns {Promise<string>} Assistant text.
    */
@@ -121,7 +123,7 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
     try {
       const reply = await requestChatText(this, payload, { signal });
       const text = this.normalizeResponseText(reply.text);
-      if (reply.cut) this.#reportCut(text, payload.max_tokens);
+      if (reply.cut) this.#reportCut(text, Number(payload.max_tokens));
       if (!text) throw new Error(`Empty response from ${this.label}`);
       this.injectMessage("assistant", text);
       return text;
@@ -153,14 +155,14 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
 
   /**
    * Projects the session onto the wire format.
-   * @returns {object} Chat-completions payload without the stream flag.
+   * @returns {Record<string, unknown>} Chat-completions payload without the stream flag.
    */
   _buildPayload() {
     return {
       model: this.currentModel,
       messages: this.getHistory().map(({ role, content, timestamp }) => ({
         role,
-        content: this.formatTextForPayload(role, content, timestamp),
+        content: this.formatTextForPayload(role, content ?? "", timestamp),
       })),
       temperature: this.temperature,
       max_tokens: this.getMaxOutputTokens(),
@@ -178,7 +180,7 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
 
   /**
    * Hook for provider-specific error bodies.
-   * @param {object} error - Transport or response failure.
+   * @param {TransportError} error - Transport or response failure.
    * @returns {Error} Public API error.
    */
   _handleApiError(error) {
@@ -188,7 +190,7 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
   /**
    * Appends raw content, including media blocks, to the history.
    * @param {string} role - Sender identity or API role.
-   * @param {string|object|Array} content - Raw content.
+   * @param {string|object} content - Raw content.
    * @param {string|null} [timestamp] - Optional timestamp.
    */
   injectMessage(role, content, timestamp = null) {
@@ -207,7 +209,7 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
 
   /**
    * Resets history with one leading system message and without mutating the replacement.
-   * @param {Array|null} [historyOverride] - Replacement conversation.
+   * @param {Message[]|null} [historyOverride] - Replacement conversation.
    */
   hardReset(historyOverride = null) {
     this.history = structuredClone(historyOverride || []);
@@ -216,7 +218,7 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
   }
 
   /**
-   * @returns {Array} The mutable conversation history.
+   * @returns {Message[]} The mutable conversation history.
    */
   getHistory() {
     return this.history;
@@ -244,7 +246,7 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
    */
   async _readCatalog() {
     const response = await this.client.get("/models", { timeout: this.catalogTimeoutMs });
-    return response.data.data.map(({ id }) => id);
+    return response.data.data.map((/** @type {{id: string}} */ { id }) => id);
   }
 
   /**

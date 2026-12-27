@@ -7,7 +7,7 @@ import { customCredential } from "../../shared/environment.js";
 /**
  * Validates the user-defined endpoint before opening any connection.
  * @param {Settings} configManager - Configuration storage.
- * @returns {object} Connection for OpenAICompatibleAdapter.
+ * @returns {{label: string, baseURL: string, defaultModel: string, apiKey: string|undefined}} Connection for OpenAICompatibleAdapter.
  */
 function endpoint(configManager) {
   const base = configManager.get("compatible_base_url");
@@ -69,7 +69,7 @@ export default class CompatibleAdapter extends OpenAICompatibleAdapter {
   constructor(session) {
     super(session, endpoint(session.configManager));
     // A server of the user has no quota, and waiting four seconds between requests would only slow it down.
-    if (isOwnServer(this.client.defaults.baseURL)) this.defaultRpm = Infinity;
+    if (isOwnServer(String(this.client.defaults.baseURL))) this.defaultRpm = Infinity;
   }
 
   /**

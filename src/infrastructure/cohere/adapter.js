@@ -10,7 +10,7 @@ import RetryHandler from "../../utils/retryHandler.js";
 import { normalizeRole, normalizeContent } from "../historyNormalizer.js";
 import { cohereTokens } from "../tokenUsage.js";
 
-/** @import {AdapterOptions} from "../../shared/contracts.js" */
+/** @import {AdapterOptions, Message} from "../../shared/contracts.js" */
 
 const BASE_URL = "https://api.cohere.com/v2";
 const WIRE_MARKER = "@@call:";
@@ -28,9 +28,9 @@ class CohereAdapter extends BaseAdapter {
     super({ ui, configManager, userNickname, agentNickname });
     this.apiKey = environmentVariable("COHERE_API_KEY");
     if (!this.apiKey) this.missingCredentials = ["COHERE_API_KEY"];
+    /** @type {Message[]} */
     this.history = [];
     this.currentModel = DEFAULT_MODELS.COHERE;
-    this.systemInstruction = null;
     this.temperature = 0.7;
 
     this._configureClient();
@@ -71,7 +71,7 @@ class CohereAdapter extends BaseAdapter {
 
   /**
    * Sends a message to the Cohere API and returns the response text.
-   * @param {string|object|Array} message - The message content to send.
+   * @param {string|object} message - The message content to send.
    * @param {string} [role] - The role of the sender.
    * @param {object} [options] - Request cancellation and shared retry budget.
    * @param {AbortSignal} [options.signal] - Cancels requests and waits.
@@ -138,7 +138,7 @@ class CohereAdapter extends BaseAdapter {
   /**
    * Prepares the payload for the Cohere /chat endpoint.
    * @private
-   * @returns {object} The formatted payload.
+   * @returns {Record<string, unknown>} The formatted payload.
    */
   _preparePayload() {
     const messages = [];
@@ -158,7 +158,10 @@ class CohereAdapter extends BaseAdapter {
       .filter((msg) => msg.content && String(msg.content).trim())
       .map((msg) => ({
         role: msg.role === "assistant" ? "assistant" : "user",
-        content: String(this.formatTextForPayload(msg.role, msg.content, msg.timestamp)).replaceAll(SCHWA, WIRE_MARKER),
+        content: String(this.formatTextForPayload(msg.role, msg.content ?? "", msg.timestamp)).replaceAll(
+          SCHWA,
+          WIRE_MARKER,
+        ),
       }));
 
     const { sanitizedHistory } = mappedHistory.reduce(
@@ -177,7 +180,10 @@ class CohereAdapter extends BaseAdapter {
         }
         return acc;
       },
-      { sanitizedHistory: [], expectedRole: "user" },
+      /** @type {{sanitizedHistory: Array<{role: string, content: string}>, expectedRole: string}} */ ({
+        sanitizedHistory: [],
+        expectedRole: "user",
+      }),
     );
 
     const finalMessages = [...messages, ...sanitizedHistory];
@@ -193,7 +199,7 @@ class CohereAdapter extends BaseAdapter {
 
   /**
    * Processes the API response and injects the assistant's message into history.
-   * @param {object} response - The axios response object.
+   * @param {import("axios").AxiosResponse} response - The axios response object.
    * @private
    * @returns {string} The extracted text content.
    * @throws {Error} If the response text is empty.
@@ -204,11 +210,11 @@ class CohereAdapter extends BaseAdapter {
     let toolCallText = "";
 
     if (Array.isArray(message?.content) && message?.content.length > 0) {
-      textContent = message.content.map((part) => part.text || "").join("\n");
+      textContent = message.content.map((/** @type {{text?: string}} */ { text }) => text || "").join("\n");
     }
 
     if (Array.isArray(message?.tool_calls) && message.tool_calls.length > 0) {
-      const toolNames = message.tool_calls.map((call) => {
+      const toolNames = message.tool_calls.map((/** @type {{function: {name: string, arguments: unknown}}} */ call) => {
         try {
           const args =
             typeof call.function.arguments === "string" ? JSON.parse(call.function.arguments) : call.function.arguments;
@@ -254,7 +260,7 @@ class CohereAdapter extends BaseAdapter {
   /**
    * Normalizes and injects a message into the chat history.
    * @param {string} role - The role of the message sender.
-   * @param {string|object|Array} content - The content of the message.
+   * @param {string|object} content - The content of the message.
    * @param {string|null} [timestamp] - The timestamp of the message.
    */
   injectMessage(role, content, timestamp = null) {
@@ -295,7 +301,7 @@ class CohereAdapter extends BaseAdapter {
 
   /**
    * Performs a hard reset of the chat history.
-   * @param {Array|null} [historyOverride] - Optional array to override the history.
+   * @param {Message[]|null} [historyOverride] - Optional array to override the history.
    */
   hardReset(historyOverride = null) {
     this.history = historyOverride || [];
@@ -304,7 +310,7 @@ class CohereAdapter extends BaseAdapter {
 
   /**
    * Retrieves the current chat history.
-   * @returns {Array} The chat history array.
+   * @returns {Message[]} The chat history array.
    */
   getHistory() {
     return this.history;
@@ -318,7 +324,7 @@ class CohereAdapter extends BaseAdapter {
     try {
       this.assertCredentials();
       const response = await this.client.get("/models", { timeout: this.catalogTimeoutMs });
-      return response.data.models.map((m) => m.name);
+      return response.data.models.map((/** @type {{name: string}} */ { name }) => name);
     } catch (error) {
       logger.error(`[CohereAdapter] Error fetching models: ${error.message}`);
       return [...BUNDLED_MODELS.COHERE];

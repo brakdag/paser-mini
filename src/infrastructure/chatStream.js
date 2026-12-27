@@ -9,7 +9,7 @@ const MAX_EVENT_BYTES = 1024 * 1024;
  * @param {object} event - Parsed event.
  * @returns {object|undefined} Tokens, if this event has them.
  */
-const usageOf = (event) => event.usage ?? event.x_groq?.usage;
+const usageOf = (event) => Object(event).usage ?? Object(event).x_groq?.usage;
 
 /**
  * Interprets the data of one SSE event.
@@ -53,6 +53,7 @@ export default async function readChatStream(stream, options = {}) {
   const decoder = new TextDecoder();
   let pending = "";
   let text = "";
+  /** @type {string[]} */
   let data = [];
   let done = false;
   let finished = false;

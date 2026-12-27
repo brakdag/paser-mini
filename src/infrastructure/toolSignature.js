@@ -1,3 +1,5 @@
+/** @import {JsonSchema} from "../shared/contracts.js" */
+
 /** Longest type of an argument in the prompt. Some MCP servers describe hundreds of values or fields. */
 const MAX_TYPE_CHARS = 200;
 
@@ -53,7 +55,7 @@ function writeParameters(parameters) {
  * @returns {{type: string, optional: boolean}} Its type, and whether it can be left out.
  */
 function readZod(schema) {
-  const { def } = schema;
+  const { def } = Object(schema);
   switch (def.type) {
     case "optional":
     case "default":
@@ -61,7 +63,7 @@ function readZod(schema) {
     case "pipe":
       return readZod(def.in);
     case "union": {
-      const options = def.options.map(readZod);
+      const options = /** @type {object[]} */ (def.options).map(readZod);
       return { type: union(options.map(({ type }) => type)), optional: options.some(({ optional }) => optional) };
     }
     case "enum":
@@ -81,11 +83,11 @@ function readZod(schema) {
  */
 function findDefinition(reference, root) {
   const [, ...keys] = reference.split("/");
-  return keys.reduce((node, key) => node?.[key], root);
+  return keys.reduce((node, key) => Object(node)[key], /** @type {unknown} */ (root));
 }
 
 /**
- * @param {object} schema - JSON Schema.
+ * @param {JsonSchema} schema - JSON Schema.
  * @returns {unknown[]|undefined} The only values that it accepts, if it lists them.
  */
 function literals(schema) {
@@ -94,8 +96,8 @@ function literals(schema) {
 }
 
 /**
- * @param {object} schema - JSON Schema.
- * @returns {object[]|undefined} The schemas that it joins, if there are several.
+ * @param {JsonSchema} schema - JSON Schema.
+ * @returns {JsonSchema[]|undefined} The schemas that it joins, if there are several.
  */
 function alternatives(schema) {
   if (Array.isArray(schema.type)) return schema.type.map((type) => ({ ...schema, type }));
@@ -103,7 +105,7 @@ function alternatives(schema) {
 }
 
 /**
- * @param {object} schema - JSON Schema.
+ * @param {JsonSchema} schema - JSON Schema.
  * @returns {string} Its type, without the details.
  */
 function plainType(schema) {
@@ -113,8 +115,8 @@ function plainType(schema) {
 
 /**
  * Lists the properties of an object. A type that would take too much of the prompt is summarized.
- * @param {object} schema - JSON Schema of the object.
- * @param {(part: object) => string} read - Reads the type of each property.
+ * @param {JsonSchema} schema - JSON Schema of the object.
+ * @param {(part: JsonSchema) => string} read - Reads the type of each property.
  * @returns {Parameter[]} Its properties, in their order.
  */
 function jsonParameters(schema, read) {
@@ -131,18 +133,18 @@ function jsonParameters(schema, read) {
 
 /**
  * Reads what a JSON Schema accepts. It comes from an MCP server, so any part can be missing or wrong.
- * @param {object} schema - Schema of an argument, or of a part of it.
- * @param {object} root - Complete schema of the tool, which holds the definitions.
+ * @param {JsonSchema} schema - Schema of an argument, or of a part of it.
+ * @param {JsonSchema} root - Complete schema of the tool, which holds the definitions.
  * @param {number} depth - Levels left to describe.
  * @returns {string} TypeScript type.
  */
 function readJson(schema, root, depth) {
   if (depth === 0 || typeof schema !== "object" || schema === null) return "any";
   /**
-   * @param {object} part - Schema of a part.
+   * @param {unknown} part - Schema of a part.
    * @returns {string} Its type.
    */
-  const read = (part) => readJson(part, root, depth - 1);
+  const read = (part) => readJson(/** @type {JsonSchema} */ (part), root, depth - 1);
   if (typeof schema.$ref === "string") return read(findDefinition(schema.$ref, root));
   const values = literals(schema);
   if (values) return literalUnion(values);
@@ -172,12 +174,12 @@ export function toolSignature(name, fields, { withTypes = false } = {}) {
 /**
  * Writes the call of an MCP tool.
  * @param {string} name - Tool name.
- * @param {object} schema - JSON Schema of its arguments, given by the server.
+ * @param {JsonSchema} schema - JSON Schema of its arguments, given by the server.
  * @returns {string} Signature.
  */
 export function mcpSignature(name, schema) {
   /**
-   * @param {object} part - Schema of an argument.
+   * @param {JsonSchema} part - Schema of an argument.
    * @returns {string} Its type.
    */
   const read = (part) => readJson(part, schema, MAX_DEPTH);

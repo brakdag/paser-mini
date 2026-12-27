@@ -34,8 +34,8 @@ export default class CloudflareAdapter extends OpenAICompatibleAdapter {
     const headers = { Authorization: `Bearer ${this.apiKey}` };
     const response = await axios.get(this.catalogURL, { headers, timeout: this.catalogTimeoutMs });
     return response.data.result
-      .filter(({ task }) => task?.name === "Text Generation")
-      .map(({ name }) => name)
+      .filter((/** @type {{task?: {name: string}}} */ { task }) => task?.name === "Text Generation")
+      .map((/** @type {{name: string}} */ { name }) => name)
       .sort();
   }
 }

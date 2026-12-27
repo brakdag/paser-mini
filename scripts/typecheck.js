@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 /** Folders where every diagnostic of the strict mode is an error. They do not depend on the others. */
-const STRICT_FOLDERS = ["src/formats", "src/shared", "src/tools", "src/utils"];
+const STRICT_FOLDERS = ["src/formats", "src/infrastructure", "src/shared", "src/tools", "src/utils"];
 
 /**
  * Checks some folders in strict mode, except that the caught errors do not have to be checked before using them.

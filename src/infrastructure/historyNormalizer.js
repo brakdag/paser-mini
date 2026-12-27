@@ -25,38 +25,41 @@ export function normalizeRole(role, userNickname, agentNickname) {
  */
 export function joinConsecutiveRoles(messages) {
   /**
-   * @param {string|Array<object>} content - Wire content.
+   * @param {string|object[]} content - Wire content.
    * @returns {Array<object>} The same content as parts.
    */
   const parts = (content) => (typeof content === "string" ? [{ type: "text", text: content }] : content);
+  /** @type {Array<{role: string, content: string|object[]}>} */
+  const alternating = [];
   return messages.reduce((joined, { role, content }) => {
     const previous = joined.at(-1);
     if (previous?.role !== role) joined.push({ role, content });
     else if (typeof previous.content === "string" && typeof content === "string") previous.content += `\n\n${content}`;
     else previous.content = [...parts(previous.content), ...parts(content)];
     return joined;
-  }, []);
+  }, alternating);
 }
 
 /**
  * Normalizes message content for the API, handling objects, arrays, and thought filtering.
- * @param {string|object|Array} content - The raw content.
+ * @param {string|object} content - The raw content.
  * @param {string} apiRole - The normalized API role.
  * @param {boolean} [preserveLeadingWhitespace] - Preserve code indentation in immersed IRC replies.
- * @returns {string|Array} The normalized content.
+ * @returns {string|object} The normalized content.
  */
 export function normalizeContent(content, apiRole, preserveLeadingWhitespace = false) {
   let finalContent = content;
+  const image = Object(content);
 
-  if (content && typeof content === "object" && content.mime_type && content.data) {
+  if (image.mime_type && image.data) {
     finalContent = [
-      { type: "text", text: `Image resolution: ${content.resolution || "unknown"}` },
-      { type: "image_url", image_url: { url: `data:${content.mime_type};base64,${content.data}` } },
+      { type: "text", text: `Image resolution: ${image.resolution || "unknown"}` },
+      { type: "image_url", image_url: { url: `data:${image.mime_type};base64,${image.data}` } },
     ];
   } else if (Array.isArray(content)) {
     finalContent = contentBlocks(content).map((block) =>
       block.type === "text" && apiRole === "assistant"
-        ? { ...block, text: block.text.replace(/<thought>[\s\S]*?<\/thought>/gi, "").trim() }
+        ? { ...block, text: (block.text ?? "").replace(/<thought>[\s\S]*?<\/thought>/gi, "").trim() }
         : block,
     );
   }

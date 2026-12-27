@@ -156,5 +156,5 @@ test("an MCP schema that is long, incomplete or wrong does not prevent the start
       j: { type: "object", properties: { k: {} }, required: 1 },
     },
   };
-  assert.equal(mcpSignature("mcp_x", wrong), "mcp_x(a?, b?, c?, d?, e?, f?, g?: any[], h?, i?, j?: {k?})");
+  assert.equal(mcpSignature("mcp_x", Object(wrong)), "mcp_x(a?, b?, c?, d?, e?, f?, g?: any[], h?, i?, j?: {k?})");
 });

@@ -4,9 +4,12 @@ import { fileURLToPath } from "url";
 import TOOL_DEFINITIONS from "./toolDefinitions.js";
 import { mcpSignature, toolSignature } from "./toolSignature.js";
 
+/** @import {JsonSchema, Tools} from "../shared/contracts.js" */
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+/** @type {Record<string, string>} */
 const MODULE_MAP = {
   fileTools: "../tools/fileTools.js",
   systemTools: "../tools/systemTools.js",
@@ -28,8 +31,10 @@ const MODULE_MAP = {
   qrTools: "../tools/qrTools.js",
 };
 
+/** @type {Record<string, object>} */
 let toolCache = {};
 const pendingTools = new Map();
+/** @type {Promise<void>|null} */
 let toolShutdown = null;
 
 /**
@@ -72,7 +77,7 @@ export function shutdownTools() {
     const instances = Object.values(toolCache);
     toolCache = {};
     const results = await Promise.allSettled(
-      instances.map((instance) => Promise.resolve().then(() => instance.close?.())),
+      instances.map((instance) => Promise.resolve().then(() => Object(instance).close?.())),
     );
     const errors = results.filter((result) => result.status === "rejected").map((result) => result.reason);
     if (errors.length) throw new AggregateError(errors, "Tool cleanup failed");
@@ -84,7 +89,7 @@ export function shutdownTools() {
  * Creates executable wrappers from the shared contracts. Instance resolution is
  * injectable so contract tests never initialize external clients or sessions.
  * @param {(moduleKey: string) => Promise<object>} [resolveInstance] - Tool instance resolver.
- * @returns {object} Tool functions keyed by public name.
+ * @returns {Tools} Tool functions keyed by public name.
  */
 export function createTools(resolveInstance = getToolInstance) {
   return Object.fromEntries(
@@ -92,7 +97,7 @@ export function createTools(resolveInstance = getToolInstance) {
       name,
       async (...args) => {
         const instance = await resolveInstance(definition.moduleKey);
-        const method = instance[definition.method];
+        const method = Object(instance)[definition.method];
         if (typeof method !== "function")
           throw new Error(`Method ${definition.method} not found in ${definition.moduleKey}.`);
         const implementationArgs = definition.adaptArguments ? definition.adaptArguments(args) : args;
@@ -128,7 +133,7 @@ function permissionLine(names) {
  * Generates system instructions for the LLM agent based on the available tools. Every request includes them, so
  * they have the names of the arguments but not their types, which the parser explains after a mistake.
  * @param {string[]} availableToolNames Array of names of tools that are currently available.
- * @param {object} [mcpSchemas] Optional map of dynamic JSON schemas for MCP tools.
+ * @param {Record<string, JsonSchema>} [mcpSchemas] Optional map of dynamic JSON schemas for MCP tools.
  * @returns {string} The formatted system instruction string containing the tool catalog.
  */
 export function generateSystemInstruction(availableToolNames, mcpSchemas = {}) {

@@ -4,9 +4,15 @@ import { currentSignal } from "../shared/cancellation.js";
 import { environmentVariable } from "../shared/environment.js";
 import logger from "../shared/logger.js";
 
+/** @import {JsonSchema, ServerConfig, Tools} from "../shared/contracts.js" */
+/** @import {Client} from "@modelcontextprotocol/sdk/client/index.js" */
+
+/** @typedef {import("@modelcontextprotocol/sdk/shared/transport.js").Transport & {stderr?: import("node:stream").Stream|null}} Transport */
+/** @typedef {{name: string, description?: string, inputSchema?: object}} RemoteTool */
+
 /**
  * Tells whether a resolved server configuration targets a remote Streamable HTTP endpoint.
- * @param {object} config - Resolved server configuration.
+ * @param {ServerConfig} config - Resolved server configuration.
  * @returns {boolean} Whether the server is reached over HTTP.
  */
 function isHttpConfig(config) {
@@ -20,7 +26,9 @@ function isHttpConfig(config) {
  */
 async function localTransport(options) {
   const { StdioClientTransport } = await import("@modelcontextprotocol/sdk/client/stdio.js");
-  return new StdioClientTransport(options);
+  return new StdioClientTransport(
+    /** @type {import("@modelcontextprotocol/sdk/client/stdio.js").StdioServerParameters} */ (options),
+  );
 }
 
 /**
@@ -33,7 +41,7 @@ class McpManager {
   /**
    * Initializes the McpManager with empty maps for clients, tools, and schemas.
    * @param {object} [options] - Injectable transport dependencies.
-   * @param {(options: object) => object|Promise<object>} [options.createStdioTransport] - Factory for local server transports.
+   * @param {(options: object) => object} [options.createStdioTransport] - Factory for local server transports.
    * @param {string} [options.configPath] - Configuration path for this project.
    */
   constructor({
@@ -42,23 +50,29 @@ class McpManager {
   } = {}) {
     this.createStdioTransport = createStdioTransport;
     this.configPath = configPath;
+    /** @type {Map<string, Client>} */
     this.clients = new Map();
+    /** @type {Map<string, {names: string[], safeName: string, config: string}>} */
     this.registrations = new Map();
+    /** @type {Map<string, string>} */
     this.errors = new Map();
     this.pending = Promise.resolve();
     this.connecting = new Set();
     this.stopping = false;
+    /** @type {Promise<void>|null} */
     this.shutdownPromise = null;
+    /** @type {Tools} */
     this.tools = {};
+    /** @type {Record<string, JsonSchema>} */
     this.schemas = {};
-    /** @type {{allowsServer: (name: string, config: object) => boolean, approveServer: (name: string, config: object) => void}|null} User's decisions about the servers of the project; embedded callers may omit it. */
+    /** @type {{allowsServer: (name: string, config: ServerConfig) => boolean, approveServer: (name: string, config: ServerConfig) => void}|null} User's decisions about the servers of the project; embedded callers may omit it. */
     this.trust = null;
   }
 
   /**
    * Tells whether the user accepted this exact server configuration.
    * @param {string} serverName - Logical server name.
-   * @param {object} serverConfig - Configuration as written in mcp.json.
+   * @param {ServerConfig} serverConfig - Configuration as written in mcp.json.
    * @returns {boolean} Whether it may be started.
    */
   isApproved(serverName, serverConfig) {
@@ -162,8 +176,8 @@ class McpManager {
 
   /**
    * Recursively resolves ${ENV_VAR} patterns in strings from the environment and the approved .env.
-   * @param {string | object | unknown[]} value - Any config value.
-   * @returns {string | object | unknown[]} The resolved value.
+   * @param {unknown} value - Any config value.
+   * @returns {unknown} The resolved value.
    * @private
    */
   _resolveEnvVars(value) {
@@ -181,10 +195,7 @@ class McpManager {
       return value.map((v) => this._resolveEnvVars(v));
     }
     if (value !== null && typeof value === "object") {
-      return Object.entries(value).reduce((acc, [k, v]) => {
-        acc[k] = this._resolveEnvVars(v);
-        return acc;
-      }, {});
+      return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, this._resolveEnvVars(item)]));
     }
     return value;
   }
@@ -193,7 +204,7 @@ class McpManager {
    * Connects to a single MCP server, performs the handshake, and registers its tools.
    * Supports both Stdio (local processes) and Streamable HTTP (remote servers).
    * @param {string} serverName - The logical name of the server from mcp.json.
-   * @param {object} serverConfig - The configuration object.
+   * @param {ServerConfig} serverConfig - The configuration object.
    * @returns {Promise<void>}
    */
   connectServer(serverName, serverConfig) {
@@ -203,7 +214,7 @@ class McpManager {
   /**
    * Checks whether a server is wanted, approved by the user and not connected yet.
    * @param {string} serverName - Logical server name.
-   * @param {object} serverConfig - Configuration as written in mcp.json.
+   * @param {ServerConfig} serverConfig - Configuration as written in mcp.json.
    * @returns {boolean} Whether to connect it.
    * @private
    */
@@ -218,16 +229,18 @@ class McpManager {
   /**
    * Publishes a connection only after complete discovery and collision validation.
    * @param {string} serverName - Logical server name.
-   * @param {object} serverConfig - Transport configuration.
+   * @param {ServerConfig} serverConfig - Transport configuration.
    * @returns {Promise<void>} Completion of connection attempt.
    * @private
    */
   async _connectServer(serverName, serverConfig) {
     if (!this._canConnect(serverName, serverConfig)) return;
+    /** @type {Client|undefined} */
     let client;
+    /** @type {Transport|undefined} */
     let transport;
     try {
-      const resolvedConfig = this._resolveEnvVars(serverConfig);
+      const resolvedConfig = /** @type {ServerConfig} */ (this._resolveEnvVars(serverConfig));
       const safeServerName = serverName.replace(/[^a-zA-Z0-9_]/g, "_");
       this._assertServerNameFree(safeServerName);
       const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
@@ -288,37 +301,36 @@ class McpManager {
   /**
    * Creates the Streamable HTTP or stdio transport for a resolved server configuration.
    * @param {string} serverName - Logical server name.
-   * @param {object} resolvedConfig - Configuration after environment substitution.
-   * @returns {Promise<object>} Unconnected transport.
+   * @param {ServerConfig} resolvedConfig - Configuration after environment substitution.
+   * @returns {Promise<Transport>} Unconnected transport.
    * @private
    */
   async _createTransport(serverName, resolvedConfig) {
     if (isHttpConfig(resolvedConfig)) {
       logger.info(`[McpManager] Connecting to HTTP MCP server: ${serverName} at ${resolvedConfig.url}...`);
-      const requestInit = {};
-      if (resolvedConfig.headers) {
-        requestInit.headers = resolvedConfig.headers;
-      }
+      const { headers } = resolvedConfig;
+      const requestInit = headers ? { headers } : {};
       const { StreamableHTTPClientTransport } = await import("@modelcontextprotocol/sdk/client/streamableHttp.js");
-      return new StreamableHTTPClientTransport(new URL(resolvedConfig.url), { requestInit });
+      return new StreamableHTTPClientTransport(new URL(String(resolvedConfig.url)), { requestInit });
     }
     logger.info(`[McpManager] Spawning stdio MCP server: ${serverName}...`);
-    return this.createStdioTransport({
-      command: resolvedConfig.command,
+    const transport = await this.createStdioTransport({
+      command: String(resolvedConfig.command),
       args: resolvedConfig.args || [],
       env: resolvedConfig.env,
       stderr: "pipe",
     });
+    return /** @type {Transport} */ (transport);
   }
 
   /**
    * Logs non-empty stderr lines from a local server process.
    * @param {string} serverName - Logical server name.
-   * @param {object} transport - Stdio transport with a stderr stream.
+   * @param {Transport} transport - Stdio transport with a stderr stream.
    * @private
    */
   _forwardStderr(serverName, transport) {
-    transport.stderr.on("data", (chunk) => {
+    transport.stderr?.on("data", (chunk) => {
       const msg = chunk.toString().trim();
       if (msg) logger.warn(`[MCP:${serverName}] ${msg}`);
     });
@@ -326,15 +338,17 @@ class McpManager {
 
   /**
    * Lists every tool page, validating cursors and aborting if the connection closes or shutdown begins.
-   * @param {object} client - Connected MCP client.
+   * @param {Client} client - Connected MCP client.
    * @param {() => boolean} isInterrupted - Reports whether discovery must stop.
-   * @returns {Promise<object[]>} Tool descriptors from all pages.
+   * @returns {Promise<RemoteTool[]>} Tool descriptors from all pages.
    * @throws {Error} On an invalid response, repeated cursor, page overflow or interruption.
    * @private
    */
   async _discoverTools(client, isInterrupted) {
+    /** @type {RemoteTool[]} */
     const discovered = [];
     const cursors = new Set();
+    /** @type {string|undefined} */
     let cursor;
     for (let page = 0; ; page += 1) {
       if (isInterrupted()) throw new Error("MCP connection closed during discovery");
@@ -356,14 +370,16 @@ class McpManager {
    * Builds the tool functions and schemas for a discovered catalogue without publishing them.
    * @param {string} serverName - Logical server name.
    * @param {string} safeServerName - Normalized server name used in tool identifiers.
-   * @param {object} client - Connected MCP client that owns the tools.
-   * @param {object[]} discovered - Tool descriptors from discovery.
-   * @returns {{tools: object, schemas: object}} Registrations keyed by normalized tool name.
+   * @param {Client} client - Connected MCP client that owns the tools.
+   * @param {RemoteTool[]} discovered - Tool descriptors from discovery.
+   * @returns {{tools: Tools, schemas: Record<string, JsonSchema>}} Registrations keyed by normalized tool name.
    * @throws {Error} If two tools normalize to the same name or clash with an active tool.
    * @private
    */
   _buildRegistrations(serverName, safeServerName, client, discovered) {
+    /** @type {Tools} */
     const tools = {};
+    /** @type {Record<string, JsonSchema>} */
     const schemas = {};
     discovered.forEach((tool) => {
       const safeToolName = tool.name.replace(/[^a-zA-Z0-9_]/g, "_");
@@ -383,9 +399,9 @@ class McpManager {
   /**
    * Wraps one remote tool so it only runs while the discovering connection remains registered.
    * @param {string} serverName - Logical server name.
-   * @param {object} client - Connected MCP client that discovered the tool.
+   * @param {Client} client - Connected MCP client that discovered the tool.
    * @param {string} remoteName - Original tool name on the server.
-   * @returns {(args: object) => Promise<object>} Tool function.
+   * @returns {(args: unknown) => Promise<object>} Tool function.
    * @private
    */
   _remoteTool(serverName, client, remoteName) {
@@ -393,13 +409,17 @@ class McpManager {
       if (this.clients.get(serverName) !== client) {
         throw new Error(`MCP server '${serverName}' is disconnected`);
       }
-      return client.callTool({ name: remoteName, arguments: args }, undefined, { signal: currentSignal() });
+      return client.callTool(
+        { name: remoteName, arguments: /** @type {Record<string, unknown>} */ (args) },
+        undefined,
+        { signal: currentSignal() },
+      );
     };
   }
 
   /**
    * Retrieves the dynamically discovered tools in the format expected by the registry.
-   * @returns {object} A map of tool names to async functions.
+   * @returns {Tools} A map of tool names to async functions.
    */
   getTools() {
     return this.tools;
@@ -407,7 +427,7 @@ class McpManager {
 
   /**
    * Retrieves the dynamically discovered JSON schemas.
-   * @returns {object} A map of tool names to JSON schemas.
+   * @returns {Record<string, JsonSchema>} A map of tool names to JSON schemas.
    */
   getSchemas() {
     return this.schemas;

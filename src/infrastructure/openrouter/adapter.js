@@ -35,7 +35,7 @@ export default class OpenRouterAdapter extends OpenAICompatibleAdapter {
 
   /**
    * Prepares the payload for the OpenRouter /chat/completions endpoint.
-   * @returns {object} The formatted payload.
+   * @returns {Record<string, unknown>} The formatted payload.
    */
   _buildPayload() {
     // Surgical Extraction: Isolate system messages to enforce strict API structural rules
@@ -44,7 +44,7 @@ export default class OpenRouterAdapter extends OpenAICompatibleAdapter {
 
     const formattedSystem = systemMessages
       .map((m) => {
-        const content = this.formatTextForPayload(m.role, m.content, m.timestamp);
+        const content = this.formatTextForPayload(m.role, m.content ?? "", m.timestamp);
         return typeof content === "string" ? content.trim() : "";
       })
       .filter(Boolean)
@@ -60,7 +60,7 @@ export default class OpenRouterAdapter extends OpenAICompatibleAdapter {
     }
 
     conversationMessages.forEach(({ role: msgRole, content, timestamp }) => {
-      let formattedContent = this.formatTextForPayload(msgRole, content, timestamp);
+      let formattedContent = this.formatTextForPayload(msgRole, content ?? "", timestamp);
 
       // Adaptation: OpenRouter providers throw opaque 500 errors if content is strictly empty
       if (typeof formattedContent === "string" && formattedContent.trim() === "") {
