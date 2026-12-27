@@ -123,7 +123,7 @@ class GitHubUI {
 
   /**
    * Keeps shell access disabled in GitHub mode, regardless of saved configuration.
-   * @param {boolean} _enabled - Ignored configuration value.
+   * @param {import("../shared/contracts.js").ShellAccess} _enabled - Ignored configuration value.
    * @returns {void}
    */
   setBashEnabled(_enabled) {

@@ -32,10 +32,15 @@
  */
 
 /**
+ * Whether the model can run commands with the permissions of the user: always, never, or after asking about each one.
+ * @typedef {boolean|"ask"} ShellAccess
+ */
+
+/**
  * What a session needs to show its work, in a terminal, in a pipeline or in a GitHub issue. The optional members
  * are the ones that only make sense where a person can answer. The commands of the terminal need the whole TerminalUI.
  * @typedef {object} Ui
- * @property {boolean} bashEnabled - Whether the model can run commands.
+ * @property {ShellAccess} bashEnabled - Whether the model can run commands.
  * @property {ModelIdentity} model - Agent that signs its messages.
  * @property {boolean} [streaming] - False if only complete responses are useful.
  * @property {string[]} [inputQueue] - Messages that wait until the turn ends.
@@ -46,7 +51,8 @@
  * @property {(text: string) => void} displayError - Shows a problem.
  * @property {(name: string, detail?: string) => void} startToolMonitoring - Reports a tool that starts.
  * @property {(name: string, success: boolean, detail?: string) => void} endToolMonitoring - Reports a tool that ended.
- * @property {(enabled: boolean) => void} setBashEnabled - Lets the model run commands, or not.
+ * @property {(enabled: ShellAccess) => void} setBashEnabled - Lets the model run commands, or not.
+ * @property {(action: string) => Promise<{isAllowed: boolean, reason?: string}>} [askPermission] - Shows what a tool would run and asks the user, who can write a reason to refuse it.
  * @property {(handler: object) => void} setCommandHandler - Receives who runs the slash commands.
  * @property {(user: Identity, model: ModelIdentity) => void} setIdentities - Receives who takes part.
  * @property {(mode: string) => void} setRenderingMode - Chooses the format of the messages.

@@ -128,7 +128,7 @@ Text shortcuts are only sent when you type them.
 
 Approvals are kept in `~/.paser-mini/config.json` for each project path and exact content. If something
 changes, only that is asked again. What you decline is ignored for the session, except a link out
-of the project, which prevents the start. `/execute on`, `/custom` and `/mcp on <n>` approve what you
+of the project, which prevents the start. `/execute on` or `ask`, `/custom` and `/mcp on <n>` approve what you
 enable with them, and `/reload` asks about files that changed.
 
 Without a terminal there is nobody to ask. `--pipeline` and `--github-mode` ignore what is not approved

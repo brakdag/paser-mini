@@ -44,7 +44,7 @@ Containment depends on the tool; the application as a whole is not sandboxed:
 - **Credentials**: The commands of the agent start without the API keys of Paser Mini (`src/shared/environment.js`). See [files with credentials](local-tools.md#files-with-credentials).
 - **Git Repositories**: `tree`, `diff`, `restore` and `patch` do not run the commands that a repository defines (`src/utils/gitSafety.js`). See the [Git repository policy](local-tools.md#git-repository-policy).
 - **JavaScript Execution**: The `run` tool uses Bubblewrap with separate namespaces, no network, resource limits and a five-second deadline. The project remains writable.
-- **Shell Access**: `execute`, `eslint` and `inspect` are disabled until the user enables them with `/execute`; they run with the user's permissions, outside any sandbox.
+- **Shell Access**: `execute`, `eslint` and `inspect` are disabled until the user enables them with `/execute`, which can also [ask about each call](local-tools.md#local-tool-call-contract); they run with the user's permissions, outside any sandbox.
 - **Other Subprocesses**: TypeScript analysis and JSDoc run as subprocesses with the user's permissions.
 
 See the [path policy](local-tools.md#project-path-policy) and [run execution policy](local-tools.md#run-execution-policy) for details and limits.

@@ -124,6 +124,22 @@ generated prompt use this catalog.
 `execute`, `eslint` and `inspect` can run code with user permissions. The prompt names them
 as requiring `/execute`, and they are rejected until the user enables it.
 
+| Command | What the agent can run |
+| --- | --- |
+| `/execute off` | Nothing. It is the default |
+| `/execute ask` | What you allow. Each call is shown complete, with its hidden characters as escapes such as `\u{202e}`, and waits for your answer |
+| `/execute on` | Everything, without asking |
+
+`/execute` alone changes between `on` and `off`, and the choice is saved. When it asks:
+
+- `y` allows the call, and `a` allows all of them until you exit.
+- Enter refuses it. Anything else that you write also refuses it, and the model receives it as the reason, such as
+  `use npm test instead`.
+- `Ctrl+C`, or a command such as `/exit`, stops the agent. What you were typing before the question comes back later.
+- What you run yourself, with `!` or `/tool`, never asks.
+
+`--pipeline` and `--github-mode` have nobody to ask, so there `ask` is the same as `off`.
+
 The prompt shows the call of each tool, written from its schema (`toolSignature.js`):
 
 | Where | What the model sees |

@@ -258,7 +258,7 @@ test("help: /help shows the exact rows of the help panel", async (t) => {
         ["Custom API path", "Adds /chat/completions automatically"],
         ["Custom API key", "Optional env: CUSTOM_API_KEY; never saved"],
         ["/connect compatible", "Reconnect saved endpoint and model"],
-        ["/execute [on|off]", "Toggle or set shell command access"],
+        ["/execute [on|ask|off]", "Let the agent run commands: always, asking you, or never"],
         ["/trunc <n>", "Context trim budget in tokens (0 disables)"],
         ["/true", "Toggle immersion mode (formatted history)"],
         ["/sp", "Show current system prompt"],

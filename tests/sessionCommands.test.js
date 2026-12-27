@@ -177,7 +177,7 @@ unknownExecuteArguments.forEach(([enabled, command]) => {
 
     assert.equal(await h.manager.commandHandler.handle(command), true);
 
-    assert.match(h.errors.at(-1), /Usage: \/execute \[on\|off\]/);
+    assert.match(h.errors.at(-1), /Usage: \/execute \[on\|ask\|off\]/);
     assert.equal(h.manager.ui.bashEnabled, enabled);
     assert.equal(save.mock.callCount(), 0);
     assert.equal(inject.mock.callCount(), 0);
@@ -193,16 +193,24 @@ test("/execute sets the requested state, toggles without arguments and saves eac
    * @returns {string} The same text, without decoration.
    */
   h.manager.ui.formatSystemMessage = (text) => text;
-  const steps = ["/execute on", "/execute ON", "/execute", "/execute", "/execute Off"];
+  const notices = [];
+  t.mock.method(h.assistant, "injectMessage", (_role, text) => notices.push(text));
+  const steps = ["/execute on", "/execute ON", "/execute", "/execute", "/execute Off", "/execute ask", "/execute"];
   const states = [];
   for (let i = 0; i < steps.length; i += 1) {
     await h.manager.commandHandler.handle(steps[i]);
     states.push(h.manager.ui.bashEnabled);
   }
-  assert.deepEqual(states, [true, true, false, true, false]);
+  assert.deepEqual(states, [true, true, false, true, false, "ask", false]);
+  const changes = [true, false, true, false, "ask", false];
   assert.deepEqual(
     saves,
-    [true, false, true, false].map((value) => ["execute_enabled", value]),
+    changes.map((value) => ["execute_enabled", value]),
+  );
+  // The model has to know what it can do.
+  assert.deepEqual(
+    notices.map((text) => [text.includes("is enabled"), text.includes("may refuse it")]),
+    changes.map((value) => [value !== false, value === "ask"]),
   );
   assert.deepEqual(h.errors, []);
 });

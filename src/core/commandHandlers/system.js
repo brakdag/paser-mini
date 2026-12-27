@@ -9,6 +9,34 @@ import { THINKING_LEVELS, thinkingLevel } from "../../shared/thinkingLevels.js";
 /** @import ChatManager from "../chatManager.js" */
 /** @import TerminalUI from "../terminalUI.js" */
 
+/** @type {Array<[string, import("../../shared/contracts.js").ShellAccess]>} */
+const ACCESS_NAMES = [
+  ["on", true],
+  ["off", false],
+  ["ask", "ask"],
+];
+const SHELL_ACCESS = new Map(ACCESS_NAMES);
+
+/**
+ * @param {import("../../shared/contracts.js").ShellAccess} access - Whether the model can run commands.
+ * @returns {string} The same, for the user.
+ */
+export function describeAccess(access) {
+  if (access === "ask") return "ASKS BEFORE EACH COMMAND";
+  return access ? "ENABLED" : "DISABLED";
+}
+
+/**
+ * @param {import("../../shared/contracts.js").ShellAccess} access - Whether the model can run commands.
+ * @returns {string} The same, for the model.
+ */
+function accessNotice(access) {
+  const tools = "The tools `execute`, `eslint` and `inspect` are";
+  if (!access) return `SYSTEM UPDATE: /execute is disabled. ${tools} not available.`;
+  const asking = access === "ask" ? " The user has to allow each call, and may refuse it." : "";
+  return `SYSTEM UPDATE: /execute is enabled. ${tools} available and run with user permissions.${asking}`;
+}
+
 const THINKING_SCOPE = "Gemini, OpenRouter, Z.AI, GPT-OSS on Groq and NVIDIA Nemotron 3.5 Super use it.";
 
 /**
@@ -53,31 +81,23 @@ class SystemCommands {
    * Other arguments change nothing: a typing mistake must not enable shell access.
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
-   * @param {string} args The arguments ('on', 'off', or empty for toggle).
+   * @param {string} args The arguments ('on', 'ask', 'off', or empty for toggle).
    */
   static async handleExecute(chatManager, ui, args) {
-    const currentStatus = ui.bashEnabled;
-    const action = args.toLowerCase();
-    if (!["", "on", "off"].includes(action)) {
-      ui.displayError("Usage: /execute [on|off]");
+    const current = ui.bashEnabled;
+    const target = args ? SHELL_ACCESS.get(args.toLowerCase()) : !current;
+    if (target === undefined) {
+      ui.displayError("Usage: /execute [on|ask|off]");
       return;
     }
-    const targetStatus = action ? action === "on" : !currentStatus;
-
-    if (targetStatus === currentStatus) {
-      ui.displayInfo(`Bash execution is already ${targetStatus ? "ENABLED" : "DISABLED"}.`);
+    if (target === current) {
+      ui.displayInfo(`Bash execution is already ${describeAccess(target)}.`);
       return;
     }
-
-    ui.setBashEnabled(targetStatus);
-    chatManager.configManager.save("execute_enabled", targetStatus);
-    ui.displayInfo(`Bash execution ${targetStatus ? "ENABLED" : "DISABLED"}.`);
-
-    const stateChangeMsg = targetStatus
-      ? "SYSTEM UPDATE: /execute is enabled. The tools `execute`, `eslint` and `inspect` are available and run with user permissions."
-      : "SYSTEM UPDATE: /execute is disabled. The tools `execute`, `eslint` and `inspect` are not available.";
-
-    chatManager.assistant.injectMessage("server", ui.formatSystemMessage(stateChangeMsg));
+    ui.setBashEnabled(target);
+    chatManager.configManager.save("execute_enabled", target);
+    ui.displayInfo(`Bash execution ${describeAccess(target)}.`);
+    chatManager.assistant.injectMessage("server", ui.formatSystemMessage(accessNotice(target)));
   }
 
   /**
@@ -221,7 +241,9 @@ class SystemCommands {
 
     try {
       ui.displayInfo(`Executing tool: ${data.name}`);
-      const execution = await chatManager.engine.executeToolCall(data.name, data.args, currentSignal());
+      const execution = await chatManager.engine.executeToolCall(data.name, data.args, currentSignal(), {
+        isOwn: true,
+      });
 
       const output = toolResultText(execution.outcome);
       ui.displayMessage(`\n[Tool Output]\n${output}\n`);

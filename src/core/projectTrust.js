@@ -5,6 +5,7 @@ import { parse } from "dotenv";
 import { INSTRUCTIONS_FILE, readInstructions } from "./projectInstructions.js";
 import { KNOWN_VARIABLES, setProjectVariables } from "../shared/environment.js";
 import PathValidator from "../utils/pathValidator.js";
+import visibleText from "../utils/visibleText.js";
 
 /** @import {CliOptions} from "./cliOptions.js" */
 /** @import {ServerConfig} from "../shared/contracts.js" */
@@ -35,15 +36,12 @@ const COMMAND_KEYS = new Set(["execute_enabled", "compatible_base_url", "compati
  */
 
 /**
- * Shows untrusted text on one line. Invisible characters and changes of direction are written as
- * escapes, and a long text says how much is missing: the user decides by reading it.
+ * Shows untrusted text on one line. A long text says how much is missing: the user decides by reading it.
  * @param {unknown} text - Text from a project file.
  * @returns {string} Faithful printable text.
  */
 function visible(text) {
-  const line = String(text)
-    .replace(/\s+/g, " ")
-    .replace(/\p{C}/gu, (char) => `\\u{${Number(char.codePointAt(0)).toString(16)}}`);
+  const line = visibleText(String(text).replace(/\s+/g, " "));
   if (line.length <= MAX_DETAIL) return line;
   return `${line.slice(0, MAX_DETAIL)} [... ${line.length - MAX_DETAIL} more characters]`;
 }
@@ -114,6 +112,17 @@ function zaiRequest(url, uses) {
 }
 
 /**
+ * @param {boolean} isAsking - Whether the user decides about each command.
+ * @returns {TrustRequest} Request to let the agent run commands.
+ */
+function shellRequest(isAsking) {
+  // Accepting that it asks is not accepting that it stops asking.
+  const identity = isAsking ? ["shell", "ask"] : ["shell"];
+  const detail = `the agent can run commands with your permissions${isAsking ? ", asking about each one" : ""}`;
+  return request(identity, "Shell access", detail, { keys: ["execute_enabled"], tools: true });
+}
+
+/**
  * Lists the settings of the project that give access to something. The others, such as the model
  * or the colours, only affect this project and need no approval.
  * @param {Record<string, unknown>} config - Project configuration.
@@ -121,13 +130,8 @@ function zaiRequest(url, uses) {
  */
 function settingsRequests(config) {
   const requests = [];
-  if (config.execute_enabled === true) {
-    requests.push(
-      request(["shell"], "Shell access", "the agent can run commands with your permissions", {
-        keys: ["execute_enabled"],
-        tools: true,
-      }),
-    );
+  if (["ask", true].includes(/** @type {boolean} */ (config.execute_enabled))) {
+    requests.push(shellRequest(config.execute_enabled === "ask"));
   }
   const { compatible_base_url: url, compatible_api_key_env: keyVariable } = config;
   if (url != null || keyVariable != null) {

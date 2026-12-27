@@ -3,6 +3,7 @@ import ResponsePreview from "./responsePreview.js";
 import renderer from "./terminalRenderer.js";
 import IRCFormatter from "../utils/ircFormatter.js";
 import terminalText from "../utils/terminalText.js";
+import visibleText from "../utils/visibleText.js";
 import { TerminalInput } from "./terminalInput.js";
 import sessionLogger from "./sessionLogger.js";
 import IRCFormat from "../formats/ircFormat.js";
@@ -10,12 +11,14 @@ import CleanFormat from "../formats/cleanFormat.js";
 import FountainFormat from "../formats/fountainFormat.js";
 
 /** @import ChatManager from "./chatManager.js" */
-/** @import {Identity, ModelIdentity, Ui} from "../shared/contracts.js" */
+/** @import {Identity, ModelIdentity, ShellAccess, Ui} from "../shared/contracts.js" */
 /** @import CommandHandler from "./commandHandler.js" */
 /** @import {SshResult} from "./sshSession.js" */
 
 /** Characters of the arguments of a tool that are shown while it runs, to take a single row. */
 const MAX_ACTIVITY_DETAIL = 40;
+
+const PERMISSION_ANSWERS = "y: yes · a: always in this session · Enter: no · or write what to do instead";
 
 /**
  * Manages the terminal user interface, including message display,
@@ -50,6 +53,7 @@ class TerminalUI {
       FOUNTAIN: new FountainFormat(),
     };
     this.activePlugin = this.formatPlugins.IRC;
+    /** @type {ShellAccess} */
     this.bashEnabled = false;
   }
 
@@ -72,7 +76,7 @@ class TerminalUI {
 
   /**
    * Enables or disables bash mode.
-   * @param {boolean} enabled The bash enablement state.
+   * @param {ShellAccess} enabled The bash enablement state.
    */
   setBashEnabled(enabled) {
     this.bashEnabled = enabled;
@@ -357,6 +361,27 @@ class TerminalUI {
    */
   async getConfirmation(message) {
     return this.input.getConfirmation(terminalText(message));
+  }
+
+  /**
+   * Shows what a tool would run, complete, and asks the user.
+   * @param {string} action - Command, or call of a tool.
+   * @returns {Promise<{isAllowed: boolean, reason?: string}>} Decision, with what the user wrote instead of it.
+   */
+  async askPermission(action) {
+    this._prepareOutput();
+    const command = visibleText(action);
+    const answer = await this.input.ask(
+      `${chalk.yellow("⚠ The agent wants to run:")}\n${command.replace(/^/gm, "    ")}\n${PERMISSION_ANSWERS}`,
+    );
+    const isAlways = /^(a|always)$/i.test(answer ?? "");
+    const isAllowed = isAlways || /^(y|yes|s|si|sí)$/i.test(answer ?? "");
+    this.writeToLog(this.activePlugin.formatSystem(`${isAllowed ? "ALLOWED" : "NOT ALLOWED"}: ${command}`));
+    if (isAlways) {
+      this.setBashEnabled(true);
+      this.displayInfo("The agent runs commands without asking until you exit. /execute ask changes it.");
+    }
+    return isAllowed || !answer || /^no?$/i.test(answer) ? { isAllowed } : { isAllowed, reason: answer };
   }
 
   /**
