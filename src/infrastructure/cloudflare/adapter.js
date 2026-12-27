@@ -1,15 +1,7 @@
 import axios from "axios";
-import DEFAULT_MODELS from "../providerDefaults.js";
+import DEFAULT_MODELS, { BUNDLED_MODELS } from "../providerDefaults.js";
 import OpenAICompatibleAdapter from "../openAICompatibleAdapter.js";
 import { environmentVariable } from "../../shared/environment.js";
-
-const FALLBACK_MODELS = [
-  DEFAULT_MODELS.CLOUDFLARE,
-  "@cf/openai/gpt-oss-120b",
-  "@cf/openai/gpt-oss-20b",
-  "@cf/zai-org/glm-4.7-flash",
-  "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-];
 
 /** Adapter for Cloudflare Workers AI, whose routes belong to an account. */
 export default class CloudflareAdapter extends OpenAICompatibleAdapter {
@@ -28,7 +20,7 @@ export default class CloudflareAdapter extends OpenAICompatibleAdapter {
       baseURL: `${accountURL}/v1`,
       apiKeyEnv: "CLOUDFLARE_API_KEY",
       defaultModel: DEFAULT_MODELS.CLOUDFLARE,
-      fallbackModels: FALLBACK_MODELS,
+      fallbackModels: BUNDLED_MODELS.CLOUDFLARE,
     });
     if (!accountId) this.missingCredentials.push("CLOUDFLARE_ACCOUNT_ID");
     this.catalogURL = `${accountURL}/models/search`;

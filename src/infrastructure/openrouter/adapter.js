@@ -1,4 +1,4 @@
-import DEFAULT_MODELS from "../providerDefaults.js";
+import DEFAULT_MODELS, { BUNDLED_MODELS } from "../providerDefaults.js";
 import OpenAICompatibleAdapter from "../openAICompatibleAdapter.js";
 import logger from "../../shared/logger.js";
 import { ApiError } from "../../shared/exceptions.js";
@@ -27,7 +27,7 @@ export default class OpenRouterAdapter extends OpenAICompatibleAdapter {
       baseURL: "https://openrouter.ai/api/v1",
       apiKeyEnv: "OPENROUTER_API_KEY",
       defaultModel: DEFAULT_MODELS.OPENROUTER,
-      fallbackModels: [DEFAULT_MODELS.OPENROUTER, "nvidia/nemotron-3.5-lightning:free"],
+      fallbackModels: BUNDLED_MODELS.OPENROUTER,
       headers: {
         "HTTP-Referer": "https://brakdag.github.io/paser-mini/",
         "X-Title": "Paser Mini",

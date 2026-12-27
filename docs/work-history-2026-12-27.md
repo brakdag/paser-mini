@@ -60,6 +60,17 @@
 - **Pruebas:** se rompieron a propósito 41 protecciones, y las pruebas las detectaron todas. En la aplicación real, contra un modelo simulado, el agente encontró con `grep` un renglón que había quedado afuera, y al salir no quedó ningún archivo.
 - **Sin cubrir:** el tope es por resultado. Un modelo que lee muchos archivos en una sola respuesta todavía puede superar el contexto. Al medir apareció que `url` puede agotar la memoria del equipo con una página grande, que pasó a D60.
 
+**D59 · Avisar cuando un modelo predeterminado deja de existir.** Terminada, con más alcance que la propuesta.
+
+- **Qué hace:** `npm run check:models` busca en catálogos públicos los 23 modelos que nombra el código. Tarda unos 3 segundos, no usa claves y no instala nada. Falla si un modelo no está, si tiene el retiro anunciado o si un catálogo no se puede leer.
+- **Probado con el pasado:** con los nombres de antes de D54 detecta justo los cuatro que ya no existían.
+- **Los diez proveedores, no seis:** Gemini, Groq, Cohere y Z.AI solo muestran su catálogo con una clave. Para ellos se usa [models.dev](https://models.dev), una base comunitaria. De doce modelos retirados que se buscaron ahí, once ya no estaban y el otro figuraba como `deprecated`.
+- **Gemini:** la documentación de Google no nombra `gemini-flash-lite-latest`. En models.dev consta que responde como `gemini-3.5-flash-lite`, comprobado contra la API el 24 de noviembre.
+- **Pruebas:** se rompieron a propósito 19 protecciones, y las pruebas las detectaron todas, con catálogos simulados.
+- **Un solo lugar para los nombres:** los predeterminados y las listas de respaldo están en `providerDefaults.js`. Antes, cada adaptador tenía su lista.
+- **Cuándo corre:** los lunes, y en los pull requests que cambian esos nombres. Está separado de los otros controles para que un proveedor no bloquee cambios ajenos. Si falla, GitHub manda un correo a quien modificó por última vez el horario, y lo desactiva tras 60 días sin actividad en el repositorio.
+- **Sin cubrir:** que el modelo exista no asegura que responda, sobre todo en los planes gratuitos, que se recortan sin aviso. Pasó a D62. Al buscar los de Z.AI apareció que el plan para programadores no incluye el predeterminado, que pasó a D61.
+
 **Pruebas que fallaban con el equipo en uso.** Con el navegador abierto, dos corridas completas seguidas fallaron en tres pruebas que solas pasaban. El defecto estaba en las pruebas, no en la aplicación.
 
 - **`Ctrl+Z` y `fg`:** la señal que reanuda el programa llegaba antes de que `readline` empezara a escucharla, y se perdía. Ahora se repite.

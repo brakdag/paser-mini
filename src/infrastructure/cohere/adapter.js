@@ -1,7 +1,7 @@
 import axios from "axios";
 import { ApiError } from "../../shared/exceptions.js";
 import { environmentVariable } from "../../shared/environment.js";
-import DEFAULT_MODELS from "../providerDefaults.js";
+import DEFAULT_MODELS, { BUNDLED_MODELS } from "../providerDefaults.js";
 import { contentBlocks } from "../contentBlocks.js";
 import BaseAdapter from "../baseAdapter.js";
 import logger from "../../shared/logger.js";
@@ -321,7 +321,7 @@ class CohereAdapter extends BaseAdapter {
       return response.data.models.map((m) => m.name);
     } catch (error) {
       logger.error(`[CohereAdapter] Error fetching models: ${error.message}`);
-      return [DEFAULT_MODELS.COHERE, "command-r-plus-08-2024"];
+      return [...BUNDLED_MODELS.COHERE];
     }
   }
 
