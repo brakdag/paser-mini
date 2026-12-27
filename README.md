@@ -9,7 +9,7 @@
 Paser Mini is a terminal AI agent for Debian/Linux. It uses the ReAct
 (Reasoning and Acting) loop to work with local files, tools and MCP servers,
 with Gemini and other model providers. Its focus is efficient token use and
-a minimal terminal interface with Markdown and NerdFonts.
+a minimal terminal interface with Markdown.
 
 ## Quick start
 

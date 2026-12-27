@@ -30,6 +30,16 @@
 
 **D30 · Un error de tipeo en `/execute` activa la shell.** Terminada. Solo acepta `on`, `off` o nada; con otro texto muestra el uso y no cambia ni guarda nada.
 
+**D31 · La terminal cambia el código y los comandos que muestra.** Terminada.
+
+- **Alcance real:** de 26 textos comunes, 23 no se veían como fueron escritos. No era solo el código: también cambiaban la prosa, como `a * b * c`, y los mensajes de la persona. Además, el nombre del lenguaje aparecía como primera línea de cada bloque.
+- **Código:** `src/core/markdown.js` lo separa antes que nada, en bloques y en línea, y ningún otro formato lo toca. Sin colores, el código en línea conserva sus comillas invertidas, que son la única señal de dónde empieza.
+- **Énfasis:** `*` y `**` solo cuentan si están pegados al texto y al lado de un espacio o un signo.
+- **Qué se formatea:** solo las respuestas del modelo. La salida de `!` y `/tool`, y lo que escribe la persona, se ven tal cual.
+- **Tablas:** necesitan su renglón separador, así que `git log --graph` ya no parece una. Quedan alineadas con emojis, aceptan `\|` y entran en el ancho de la terminal.
+- **Íconos, un dato que el TODO tenía mal:** `[file]` no se reemplazaba por un ícono. Los caracteres se habían perdido del código, así que 18 palabras de ese tipo se borraban. Se quitaron, junto con la mención en el README.
+- **Pruebas:** todos los archivos de `src/` se muestran como código y tienen que salir iguales. Se rompieron a propósito 21 protecciones, y las pruebas las detectaron todas. También se probó la aplicación real con un modelo simulado.
+
 **D33 · `replace` y `sed` dañan los archivos que no están en UTF-8.** Terminada.
 
 - **Edición:** `src/utils/textFile.js` rechaza la edición sin tocar el archivo. Vale también para `update`, que tenía la misma falla con los JSON.

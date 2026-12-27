@@ -2,7 +2,7 @@
 
 ## Tareas pendientes
 
-Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D30, D33, D36, D37, D54, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md).
+Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, D33, D36, D37, D54, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md).
 
 **Estado general al revisar:** `npm run check` pasa, con 1.118 pruebas aprobadas y 93,85 % de líneas cubiertas. La base es sólida. Los problemas están en los bordes, donde hay pocas pruebas: lo que se muestra en la terminal, lo que recibe el modelo y lo que se acepta de un proyecto ajeno.
 
@@ -20,11 +20,6 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D30, 
   - **Propuesta:** aceptar un índice de afuera solo si reconoce al proyecto, como ocurre en los worktrees enlazados y en los submódulos. Probarlo con contenedores, donde cambian las rutas absolutas.
 
 ### Fallas comprobadas
-
-- [ ] **D31 · Alta · M · La terminal cambia el código y los comandos que muestra.**
-  - **Problema:** el formato de Markdown se aplica también dentro del código y a la salida de `!` y `/tool`. `rm *.log *.tmp` se ve `rm .log .tmp`, `a * b * c` pierde los asteriscos, `cache[file]` se ve `cache` más un ícono y `! git log --graph` sale como una tabla. Es grave porque esos comandos se copian y se ejecutan.
-  - **Dónde:** `formatMarkdown` y `_translateSymbols` en `src/core/terminalRenderer.js`, sin pruebas directas y con 59,6 % de cobertura; `displayMessage` en `src/core/terminalUI.js`.
-  - **Propuesta:** separar primero el código y no tocarlo; dar formato solo al texto restante; mostrar tal cual la salida de comandos y herramientas. Medir el ancho con `string-width`, que ya es dependencia: hoy los emojis desalinean las tablas. Empezar por las pruebas.
 
 - [ ] **D32 · Alta · M · `grep` y `glob` responden «no hay» cuando sí hay.**
   - **Problema:** `grep` se anuncia como búsqueda de texto, pero usa expresiones regulares básicas: `items[0]`, `foo|bar` y `\d+` devuelven `[]`. También omite toda carpeta llamada `log`, sin avisar. `glob` devuelve `[]` con `**/*.{js,ts}`, y `src/*.js` trae archivos de subcarpetas. Ninguno respeta `.gitignore`, así que `dist/` ocupa parte de los 10 resultados.
@@ -160,7 +155,7 @@ Son funciones nuevas, no fallas. Falta elegir cuáles valen la pena.
 
 Los trabajos completados y sus verificaciones se conservan en:
 
-- [D27 a D30, D33, D36, D37, D54, D56 y D58, confianza por proyecto, credenciales, repositorios git, cabeceras web, modelos predeterminados, terminal, `/execute`, codificación, interrupciones y respuestas cortadas — 2026-12-26](docs/work-history-2026-12-26.md).
+- [D27 a D31, D33, D36, D37, D54, D56 y D58, confianza por proyecto, credenciales, repositorios git, cabeceras web, modelos predeterminados, terminal, formato de las respuestas, `/execute`, codificación, interrupciones y respuestas cortadas — 2026-12-26](docs/work-history-2026-12-26.md).
 - [D25 y D26, respuestas vacías, llamadas rechazadas y límite de salida — 2026-12-25](docs/work-history-2026-12-25.md).
 - [Correcciones, diagnóstico D01–D24 y versión 4.0.0 — 2026-12-23](docs/work-history-2026-12-23.md).
 - [Comando `/paste` y estabilización de pruebas — 2026-12-20](docs/work-history-2026-12-20.md).
