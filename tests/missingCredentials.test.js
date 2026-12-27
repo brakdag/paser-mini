@@ -126,6 +126,13 @@ providers.forEach(({ id, defaultModel }) => {
     // Nvidia offers no list. The others start with the default, so that both change together.
     if (id !== "NVIDIA") assert.equal(models[0].replace(/^models\//, ""), defaultModel);
     assert.equal(new Set(models).size, models.length);
+    // The user has to know that this list is not the one of the provider.
+    const known = models.length ? " Showing the ones that Paser Mini knows\\." : "";
+    assert.equal(fixture.info.length, 1);
+    assert.match(
+      fixture.info[0],
+      new RegExp(`^Could not fetch the list of [\\w. ]+ models: Missing credentials: .+ and restart\\.${known}$`),
+    );
   });
 });
 

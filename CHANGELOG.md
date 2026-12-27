@@ -89,6 +89,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - The terminal says which MCP server it is connecting, and why one cannot be used. With one that did not answer, Paser Mini showed nothing for a minute when it started, and a missing server was only noticed in the log.
 - `/mcp` shows the servers that are not connected as `[NOT CONNECTED]`, with the reason, instead of `[ON]`, and `/mcp on <n>` tries again with them.
 - `/models` waits up to 15 seconds for a catalog. With some providers it could wait ten minutes, or forever.
+- With Gemini and Cohere, `/models` says when the list is not the one of the provider, for example without a key.
 - `url` no longer takes up to 890 MB of memory with a page of 5 MB. Beyond 1 MB, it removes what the page does not show and reads its beginning.
 - Downloads, MCP tools and the code of `run` also stop when you interrupt the agent.
 - An interrupted message stays in the history, also after changing the model, and `/rewrite` can replace it.

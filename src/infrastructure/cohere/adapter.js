@@ -4,7 +4,6 @@ import { environmentVariable } from "../../shared/environment.js";
 import DEFAULT_MODELS, { BUNDLED_MODELS } from "../providerDefaults.js";
 import { contentBlocks } from "../contentBlocks.js";
 import BaseAdapter from "../baseAdapter.js";
-import { currentSignal } from "../../shared/cancellation.js";
 import logger from "../../shared/logger.js";
 import IRCFormatter from "../../utils/ircFormatter.js";
 import RetryHandler from "../../utils/retryHandler.js";
@@ -22,6 +21,10 @@ const SCHWA = String.fromCharCode(399); // Uso el codigo Unicode para evitar que
  * @augments BaseAdapter
  */
 class CohereAdapter extends BaseAdapter {
+  label = "Cohere";
+
+  fallbackModels = BUNDLED_MODELS.COHERE;
+
   /**
    * @param {AdapterOptions} params - What it receives from the session.
    */
@@ -318,19 +321,11 @@ class CohereAdapter extends BaseAdapter {
   }
 
   /**
-   * Fetches the list of available models from the Cohere API.
-   * @returns {Promise<Array<string>>} A list of available model names.
+   * @returns {Promise<string[]>} Model identifiers, in the order of the catalog.
    */
-  async getAvailableModels() {
-    try {
-      this.assertCredentials();
-      const response = await this.client.get("/models", this.catalogOptions);
-      return response.data.models.map((/** @type {{name: string}} */ { name }) => name);
-    } catch (error) {
-      currentSignal()?.throwIfAborted();
-      logger.error(`[CohereAdapter] Error fetching models: ${error.message}`);
-      return [...BUNDLED_MODELS.COHERE];
-    }
+  async _fetchModels() {
+    const { data } = await this.client.get("/models", this.catalogOptions);
+    return data.models.map((/** @type {{name: string}} */ { name }) => name);
   }
 
   /**
