@@ -50,6 +50,19 @@
 - **Límite de salida:** solo subió el de OpenRouter, de 4096 a 8192, que aceptan sus 14 modelos gratuitos. En los demás sigue en 4096: [Cerebras descuenta del cupo](https://inference-docs.cerebras.ai/support/rate-limits) el límite completo, y el modelo predeterminado de HuggingFace tiene 8.000 tokens de contexto. El aviso indica dónde cambiar `max_tokens`, que Z.AI antes ignoraba.
 - **`/think`:** ahora vale para OpenRouter, Z.AI y los modelos GPT-OSS de Groq, con los valores que documenta cada uno. Z.AI sigue en `low` hasta que se elija un nivel.
 
+**D54 · Cambiar los modelos predeterminados que ya no existen.** Terminada, sin pedidos reales a los proveedores.
+
+- **Alcance real:** la propuesta nombraba a Cerebras y Cloudflare. Tampoco existían los de HuggingFace y OpenRouter, que apuntaba a un modelo temporal. Los otros seis siguen vigentes.
+- **Criterio:** modelos estables, gratuitos o baratos, y que no gasten en razonar los 4.096 tokens de salida. Por eso no se eligió Qwen 3.8 en Cerebras, que razona al máximo por omisión, aunque admite más pedidos.
+- **Cerebras:** `gpt-oss-120b`, el [reemplazo que recomienda](https://inference-docs.cerebras.ai/support/deprecation).
+- **Cloudflare:** `@cf/google/gemma-4-26b-a4b-it`, también [recomendado como reemplazo](https://developers.cloudflare.com/changelog/product/workers-ai/) y disponible en el plan gratuito.
+- **HuggingFace:** `google/gemma-4-31B-it`, que ofrecen 16 proveedores.
+- **OpenRouter:** `google/gemma-4-31b-it:free`, disponible desde abril y sin fecha de vencimiento.
+- **Listas de respaldo:** toman el predeterminado de `providerDefaults.js`, y una prueba lo controla. Las de OpenRouter ahora son gratuitas, y en Z.AI se quitó `glm-5-turbo`, que ya no figura en su documentación.
+- **Fuentes:** los catálogos públicos y la documentación de cada proveedor, consultados el mismo día sin usar claves.
+- **Límites:** la prueba gratuita de Cerebras admite 5 pedidos por minuto y la aplicación manda hasta 15, así que puede haber esperas. En Cloudflare, Gemma 4 razona por omisión; si una respuesta se corta, el aviso indica cómo subir `max_tokens`.
+- **Sin cubrir:** enterarse la próxima vez que un proveedor retire un modelo, que pasó a D59.
+
 **D56 · No ejecutar los comandos que define el `.git` del proyecto.** Terminada, con más alcance que la propuesta.
 
 - **Alcance real:** la propuesta nombraba `tree` y `diff`. Al probar 19 vías aparecieron 46 combinaciones que ejecutaban algo, también en `patch` y `restore`: filtros, hooks, clones parciales y submódulos. En septiembre [se informó la misma falla en otros agentes](https://labs.cloudsecurityalliance.org/wp-content/uploads/2026/09/CSA_research_note_gitspawn_ai_coding_agent_rce_20260903-csa-styled.pdf).

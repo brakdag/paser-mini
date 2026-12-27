@@ -85,7 +85,7 @@ function countRequests(adapter) {
 
 const providers = new ProviderManager().getProviders().filter(({ id }) => id !== "COMPATIBLE");
 
-providers.forEach(({ id }) => {
+providers.forEach(({ id, defaultModel }) => {
   /**
    * Checks one provider with its credentials removed.
    * @param {import("node:test").TestContext} t - Test context.
@@ -122,6 +122,9 @@ providers.forEach(({ id }) => {
     const models = await adapter.getAvailableModels();
     assert.ok(Array.isArray(models));
     assert.equal(requests(), 0);
+    // Nvidia offers no list. The others start with the default, so that both change together.
+    if (id !== "NVIDIA") assert.equal(models[0].replace(/^models\//, ""), defaultModel);
+    assert.equal(new Set(models).size, models.length);
   });
 });
 

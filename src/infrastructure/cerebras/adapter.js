@@ -16,7 +16,7 @@ export default class CerebrasAdapter extends OpenAICompatibleAdapter {
       baseURL: "https://api.cerebras.ai/v1",
       apiKeyEnv: "CEREBRAS_API_KEY",
       defaultModel: DEFAULT_MODELS.CEREBRAS,
-      fallbackModels: ["llama3.1-8b", "llama3.1-70b"],
+      fallbackModels: [DEFAULT_MODELS.CEREBRAS, "qwen-3.8-27b"],
     });
   }
 }

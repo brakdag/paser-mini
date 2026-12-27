@@ -2,7 +2,7 @@
 
 ## Tareas pendientes
 
-Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D30, D33, D36, D37, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md).
+Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D30, D33, D36, D37, D54, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md).
 
 **Estado general al revisar:** `npm run check` pasa, con 1.118 pruebas aprobadas y 93,85 % de líneas cubiertas. La base es sólida. Los problemas están en los bordes, donde hay pocas pruebas: lo que se muestra en la terminal, lo que recibe el modelo y lo que se acepta de un proyecto ajeno.
 
@@ -51,11 +51,6 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D30, 
   - **Dónde:** `src/core/turnControl.js`, `src/core/sessionFactory.js` y `reset` en `src/tools/systemTools.js`.
   - **Propuesta:** límites predeterminados solo en esos modos, por ejemplo 100 pedidos y 10 errores seguidos, ajustables con `--max-requests`. No ofrecer `reset` en ellos. Las sesiones interactivas siguen sin límite.
 
-- [ ] **D54 · Alta · S · Cambiar los modelos predeterminados que ya no existen.**
-  - **Problema:** [Cerebras retiró](https://inference-docs.cerebras.ai/support/deprecation) `llama3.1-8b` en mayo de 2026 y `llama3.1-70b` en enero de 2025, que son el modelo predeterminado y los de respaldo. En Cloudflare, `qwq-32b` y `deepseek-r1-distill-qwen-32b` se [retiraron en noviembre](https://developers.cloudflare.com/changelog/product/workers-ai/), y el predeterminado no figura en su catálogo. Es lo mismo que D03 corrigió en Groq.
-  - **Dónde:** `src/infrastructure/providerDefaults.js` y la lista de respaldo de cada adaptador.
-  - **Propuesta:** elegir modelos vigentes en la documentación de cada proveedor y revisar también los demás, que no se verificaron.
-
 - [ ] **D55 · Media · S · Conservar los resultados si el proveedor falla después de una herramienta.**
   - **Problema:** D36 cubre las interrupciones del usuario. Si el pedido que lleva los resultados falla, por ejemplo con un 429, se descartan igual que antes, y el modelo puede repetir una escritura o un comentario ya publicado.
   - **Dónde:** `process` en `src/core/turnProcessor.js`.
@@ -87,6 +82,11 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D30, 
   - **Propuesta:** entre 10 y 15 tareas chicas con verificación automática, corridas a mano contra modelos reales y fuera de la CI, que informen éxito, pedidos, tokens y tiempo. Con esos datos, decidir si conviene ofrecer llamadas nativas por proveedor.
 
 ### Mantenimiento
+
+- [ ] **D59 · Media · S · Avisar cuando un modelo predeterminado deja de existir.**
+  - **Problema:** los nombres están fijos en el código y los proveedores los retiran seguido. En D03 había fallado Groq, y al revisar D54 fallaban cuatro de diez. Nadie se entera hasta que el primer mensaje da error.
+  - **Dónde:** `src/infrastructure/providerDefaults.js` y la lista de respaldo de cada adaptador.
+  - **Propuesta:** `npm run check:models`, que compare esos nombres con los catálogos públicos, y correrlo una vez por semana en la CI. OpenRouter, HuggingFace, NVIDIA, ZenMux y Cerebras los publican sin pedir una clave, y Cloudflare los tiene en su [repositorio de documentación](https://github.com/cloudflare/cloudflare-docs/tree/production/src/content/workers-ai-models).
 
 - [ ] **D45 · Media · S · Quitar la caché del prompt.**
   - **Problema:** no ahorra tiempo y puede servir un prompt viejo. Usarla tarda unos 5 ms y armar el prompt, 4 ms. `registry.js`, que genera el texto, no está entre sus dependencias: después de modificarlo siguió saliendo el anterior.
@@ -160,7 +160,7 @@ Son funciones nuevas, no fallas. Falta elegir cuáles valen la pena.
 
 Los trabajos completados y sus verificaciones se conservan en:
 
-- [D27 a D30, D33, D36, D37, D56 y D58, confianza por proyecto, credenciales, repositorios git, cabeceras web, terminal, `/execute`, codificación, interrupciones y respuestas cortadas — 2026-12-26](docs/work-history-2026-12-26.md).
+- [D27 a D30, D33, D36, D37, D54, D56 y D58, confianza por proyecto, credenciales, repositorios git, cabeceras web, modelos predeterminados, terminal, `/execute`, codificación, interrupciones y respuestas cortadas — 2026-12-26](docs/work-history-2026-12-26.md).
 - [D25 y D26, respuestas vacías, llamadas rechazadas y límite de salida — 2026-12-25](docs/work-history-2026-12-25.md).
 - [Correcciones, diagnóstico D01–D24 y versión 4.0.0 — 2026-12-23](docs/work-history-2026-12-23.md).
 - [Comando `/paste` y estabilización de pruebas — 2026-12-20](docs/work-history-2026-12-20.md).

@@ -20,7 +20,7 @@ export default class GroqAdapter extends OpenAICompatibleAdapter {
       baseURL: "https://api.groq.com/openai/v1",
       apiKeyEnv: "GROQ_API_KEY",
       defaultModel: DEFAULT_MODELS.GROQ,
-      fallbackModels: ["openai/gpt-oss-20b", "openai/gpt-oss-120b"],
+      fallbackModels: [DEFAULT_MODELS.GROQ, "openai/gpt-oss-120b"],
     });
   }
 

@@ -289,8 +289,9 @@ subclass declares its connection and overrides only its differences. Consecutive
 messages of one role stay separate in the history and are joined in the request,
 because some models only accept alternating roles. Gemini and
 Cohere have their own protocols and mapping. Local default model choices live in
-`providerDefaults.js` and are shared by the factory and adapters. They are local
-fallbacks, not a check that those models remain remotely available.
+`providerDefaults.js`, are shared by the factory and adapters, and start the list offered
+when a catalog is unavailable. That file says when they were last compared with the
+catalogs; it is not a check that those models remain remotely available.
 
 ## Generated files and quality configuration
 

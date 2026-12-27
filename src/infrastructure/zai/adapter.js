@@ -50,7 +50,7 @@ export default class ZaiAdapter extends OpenAICompatibleAdapter {
       baseURL: resolveBaseURL(session.configManager),
       apiKeyEnv: "ZAI_API_KEY",
       defaultModel: DEFAULT_MODELS.ZAI,
-      fallbackModels: ["glm-5.2", "glm-5.1", "glm-5", "glm-5-turbo"],
+      fallbackModels: [DEFAULT_MODELS.ZAI, "glm-5.3-flash", "glm-5.3", "glm-5.2"],
     });
   }
 
