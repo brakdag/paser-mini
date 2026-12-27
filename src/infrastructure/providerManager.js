@@ -96,7 +96,7 @@ class ProviderManager {
    * @throws {Error} If the providerId is not supported.
    */
   async createAdapter({ providerId, ui, configManager, userNickname = "user", agentNickname = "assistant" }) {
-    const provider = this.providers[providerId];
+    const provider = Object(this.providers)[providerId];
     if (!provider) {
       throw new Error(`Unsupported provider: ${providerId}`);
     }

@@ -53,12 +53,13 @@ export default class ZaiAdapter extends OpenAICompatibleAdapter {
   }
 
   /**
-   * @returns {object} Payload with the system prompt as its first message.
+   * @returns {Record<string, unknown>} Payload with the system prompt as its first message.
    */
   _buildPayload() {
     const payload = super._buildPayload();
-    if (this.systemInstruction && payload.messages[0]?.role !== "system") {
-      payload.messages.unshift({ role: "system", content: this.systemInstruction });
+    const { messages } = /** @type {{messages: object[]}} */ (payload);
+    if (this.systemInstruction && Object(messages[0]).role !== "system") {
+      messages.unshift({ role: "system", content: this.systemInstruction });
     }
     return payload;
   }

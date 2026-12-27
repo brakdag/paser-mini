@@ -222,7 +222,7 @@ test("/mcp with an unknown action falls through to the server list", async (t) =
     );
     t.mock.method(fsp, "writeFile", async () => {});
     t.mock.method(mcpManager, "connectServer", async () => {
-      if (connected) mcpManager.clients.set("demo", {});
+      if (connected) mcpManager.clients.set("demo", stub({}));
       else mcpManager.errors.set("demo", "spawn fake ENOENT");
     });
     t.mock.method(promptManager, "rebuildPrompt", async () => ({

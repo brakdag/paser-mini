@@ -150,7 +150,7 @@ test("disconnect removes exact ownership and invalidates tools copied into an en
   await manager.disconnectServer("a");
   assert.deepEqual(Object.keys(manager.getTools()), ["mcp_a_child_other"]);
   assert.deepEqual(Object.keys(manager.getSchemas()), ["mcp_a_child_other"]);
-  await assert.rejects(copied({}), /disconnected/);
+  await assert.rejects(async () => copied({}), /disconnected/);
   assert.deepEqual(await manager.getTools().mcp_a_child_other({}), { content: [{ text: "other" }] });
   await manager.shutdown();
 });
@@ -168,7 +168,7 @@ test("shutdown clears catalog even on close errors and remains idempotent", asyn
   assert.equal(manager.clients.size, 0);
   assert.deepEqual(manager.getTools(), {});
   assert.deepEqual(manager.getSchemas(), {});
-  await assert.rejects(copied({}), /disconnected/);
+  await assert.rejects(async () => copied({}), /disconnected/);
   assert.equal(Client.prototype.close.mock.callCount(), 1);
 });
 
@@ -182,10 +182,10 @@ test("unexpected close removes tools and a stale close cannot retire a replaceme
   assert.equal(manager.clients.size, 0);
   assert.deepEqual(manager.getTools(), {});
   assert.deepEqual(manager.getSchemas(), {});
-  await assert.rejects(copied({}), /disconnected/);
+  await assert.rejects(async () => copied({}), /disconnected/);
   await manager.connectServer("fixture", { command: "fake" });
   oldClient.onclose();
-  await assert.rejects(copied({}), /disconnected/);
+  await assert.rejects(async () => copied({}), /disconnected/);
   assert.deepEqual(await manager.getTools().mcp_fixture_echo({}), { content: [{ text: "echo" }] });
   await manager.shutdown();
 });
@@ -282,7 +282,7 @@ test("configuration reload reconciles changed, disabled, removed and missing ser
   assert.equal(refreshed.filteredTools.mcp_second_echo, undefined);
   assert.equal(refreshed.filteredTools.mcp_third_echo, undefined);
   assert.doesNotMatch(refreshed.systemInstruction, /mcp_second_echo|mcp_third_echo/);
-  await assert.rejects(copied({}), /disconnected/);
+  await assert.rejects(async () => copied({}), /disconnected/);
   await fs.unlink(manager.configPath);
   await manager.initialize();
   assert.equal(manager.clients.size, 0);
@@ -355,13 +355,8 @@ test("normalized tool identifiers still invoke the original remote tool name", a
     await manager.connectServer("fixture", { command: "fake" });
     if (failure === "none") {
       assert.deepEqual(cursors, [null, "two"]);
-      assert.equal(
-        await manager
-          .getTools()
-          .mcp_fixture_last2({})
-          .then((result) => result.content[0].text),
-        "last2",
-      );
+      const result = Object(await manager.getTools().mcp_fixture_last2({}));
+      assert.equal(result.content[0].text, "last2");
       assert.deepEqual(manager.getSchemas().mcp_fixture_last2.properties, { value: { type: "string" } });
     } else {
       assert.equal(manager.clients.size, 0);

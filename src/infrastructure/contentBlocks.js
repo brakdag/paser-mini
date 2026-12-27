@@ -1,7 +1,9 @@
+/** @import {ContentBlock} from "../shared/contracts.js" */
+
 /**
  * Converts legacy values and provider parts to ordered, lossless content blocks.
  * @param {unknown} value - Raw content.
- * @returns {Array<object>} Neutral content blocks.
+ * @returns {ContentBlock[]} Neutral content blocks.
  */
 export function contentBlocks(value) {
   if (Array.isArray(value)) return value.flatMap(contentBlocks);
@@ -10,22 +12,22 @@ export function contentBlocks(value) {
     if ("mime_type" in value && "data" in value) {
       return [
         { type: "text", text: `Image resolution: ${("resolution" in value && value.resolution) || "unknown"}` },
-        { type: "image", mimeType: value.mime_type, data: value.data },
+        { type: "image", mimeType: String(value.mime_type), data: String(value.data) },
       ];
     }
-    if ("type" in value) return [structuredClone(value)];
+    if ("type" in value) return [structuredClone(/** @type {ContentBlock} */ (value))];
   }
   return [{ type: "text", text: JSON.stringify(value) ?? "" }];
 }
 
 /**
  * Describes terminal or provider limitations without dumping binary data.
- * @param {object} block - Content block.
+ * @param {ContentBlock} block - Content block.
  * @param {string} target - Consumer name.
  * @returns {string} Explicit representation or explanation.
  */
 export function describeBlock(block, target) {
-  if (block.type === "text") return block.text;
+  if (block.type === "text") return block.text ?? "";
   if (block.type === "resource" && typeof block.resource?.text === "string") {
     return `[Resource ${block.resource.uri || ""}]\n${block.resource.text}`;
   }
@@ -44,7 +46,7 @@ export function describeBlock(block, target) {
  * @param {unknown} content - Neutral or legacy content.
  * @param {string} target - Adapter name.
  * @param {boolean} [images] - Whether OpenAI image parts are supported by this adapter.
- * @returns {string|Array<object>} Provider content.
+ * @returns {string|ContentBlock[]} Provider content.
  */
 export function providerContent(content, target, images = false) {
   if (typeof content === "string") return content;

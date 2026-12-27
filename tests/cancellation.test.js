@@ -197,7 +197,7 @@ test("interrupting a turn stops downloads, remote tools and sandboxed code", { t
     Object.entries(operations).map(async ([name, operation]) => {
       const controller = new AbortController();
       setTimeout(() => controller.abort(), 200);
-      const { message } = await runCancellable(operation, controller.signal, 2000).catch((error) => error);
+      const { message } = Object(await runCancellable(operation, controller.signal, 2000).catch((error) => error));
       return [name, message];
     }),
   );

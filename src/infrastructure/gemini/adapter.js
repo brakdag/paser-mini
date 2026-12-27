@@ -19,7 +19,8 @@ import {
   ApiError,
 } from "../../shared/exceptions.js";
 
-/** @import {AdapterOptions} from "../../shared/contracts.js" */
+/** @import {AdapterOptions, Message} from "../../shared/contracts.js" */
+/** @typedef {Message & {parts: Array<{text?: string, inline_data?: object}>}} GeminiMessage */
 
 const BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 
@@ -33,7 +34,7 @@ const CONTENT_REASONS = new Set(["RECITATION", "PROHIBITED_CONTENT", "BLOCKLIST"
  * @throws {ModelSafetyError|ModelEmptyResponseError} If there is no response to read.
  */
 function answeredCandidate(data) {
-  const { promptFeedback, candidates } = data;
+  const { promptFeedback, candidates } = Object(data);
   const blockReason = promptFeedback?.blockReason;
   if (blockReason) throw new ModelSafetyError(`Gemini blocked the message (${blockReason})`);
   if (!candidates?.length) throw new ModelEmptyResponseError("Gemini returned no response.");
@@ -51,7 +52,7 @@ function answeredCandidate(data) {
  */
 function emptyResponse(finishReason) {
   const explanation = `Gemini returned an empty response (${finishReason ?? "without a reason"})`;
-  return CONTENT_REASONS.has(finishReason)
+  return CONTENT_REASONS.has(String(finishReason))
     ? new ModelSafetyError(explanation)
     : new ModelEmptyResponseError(`${explanation}.`);
 }
@@ -69,9 +70,9 @@ class GeminiAdapter extends BaseAdapter {
     super({ ui, configManager, userNickname, agentNickname });
     this.apiKey = environmentVariable("GEMINI_API_KEY") || environmentVariable("GOOGLE_API_KEY");
     if (!this.apiKey) this.missingCredentials = ["GEMINI_API_KEY or GOOGLE_API_KEY"];
+    /** @type {GeminiMessage[]} */
     this.history = [];
     this.currentModel = DEFAULT_MODELS.GEMINI;
-    this.systemInstruction = null;
     this.temperature = 0.7;
     this.lastPayload = null;
 
@@ -98,7 +99,7 @@ class GeminiAdapter extends BaseAdapter {
   /**
    * Builds the final payload for the Gemini API request based on conversation history.
    * @private
-   * @returns {object} The constructed payload.
+   * @returns {Record<string, unknown>} The constructed payload.
    */
   _buildPayload() {
     const contents = this.history.map((entry) => {
@@ -128,6 +129,7 @@ class GeminiAdapter extends BaseAdapter {
       return { role, parts };
     });
 
+    /** @type {Record<string, unknown>} */
     const payload = {
       contents,
       generationConfig: {
@@ -165,7 +167,7 @@ class GeminiAdapter extends BaseAdapter {
   /**
    * Converts various content types into Gemini API compatible parts.
    * @private
-   * @param {string|Array|object} content - The content to convert.
+   * @param {string|object} content - The content to convert.
    * @returns {Array<object>} An array of Gemini API parts.
    */
   _createParts(content) {
@@ -185,7 +187,7 @@ class GeminiAdapter extends BaseAdapter {
    * Records a message in the conversation history.
    * @private
    * @param {string} role - The role of the message sender.
-   * @param {string|Array|object} content - The content of the message.
+   * @param {string|object} content - The content of the message.
    * @param {string|null} [timestamp] - The timestamp of the message.
    */
   _recordMessage(role, content, timestamp = null) {
@@ -203,7 +205,7 @@ class GeminiAdapter extends BaseAdapter {
 
   /**
    * Sends a message to the Gemini API and returns the response.
-   * @param {string|Array|object} message - The message to send.
+   * @param {string|object} message - The message to send.
    * @param {string} [role] - The role of the sender.
    * @param {object} [options] - Request options.
    * @param {AbortSignal} [options.signal] - Cancels the request and retry waits.
@@ -285,7 +287,9 @@ class GeminiAdapter extends BaseAdapter {
    * @returns {string} Its visible text, with the tool calls that Gemini rejected.
    */
   #textOf(candidate) {
-    const generated = (candidate.content?.parts ?? []).map((p) => p.text).join("");
+    const generated = (Object(candidate).content?.parts ?? [])
+      .map((/** @type {{text?: string}} */ { text }) => text)
+      .join("");
     const recovered = recoverRejectedCalls(candidate);
     const complete = recovered ? `${generated.trimEnd()}\n${recovered}` : generated;
     return this.normalizeResponseText(this._filterThoughts(complete));
@@ -300,11 +304,11 @@ class GeminiAdapter extends BaseAdapter {
    */
   _processApiResponse(data) {
     const candidate = answeredCandidate(data);
-    const { finishReason } = candidate;
-    if (finishReason === "MAX_TOKENS") this._reportCut(data.usageMetadata);
+    const { finishReason } = Object(candidate);
+    if (finishReason === "MAX_TOKENS") this._reportCut(Object(data).usageMetadata);
     const textContent = this.#textOf(candidate);
     if (!textContent) throw emptyResponse(finishReason);
-    if (CONTENT_REASONS.has(finishReason)) {
+    if (CONTENT_REASONS.has(String(finishReason))) {
       this.ui?.displayError?.(`Gemini stopped in the middle of the response (${finishReason}).`);
     }
     this._recordMessage("model", textContent);
@@ -340,7 +344,7 @@ class GeminiAdapter extends BaseAdapter {
   /**
    * Manually injects a message into the conversation history.
    * @param {string} role - The role of the message sender.
-   * @param {string|Array|object} content - The content of the message.
+   * @param {string|object} content - The content of the message.
    * @param {string|null} [timestamp] - The timestamp of the message.
    */
   injectMessage(role, content, timestamp = null) {
@@ -349,7 +353,7 @@ class GeminiAdapter extends BaseAdapter {
 
   /**
    * Resets the conversation history.
-   * @param {Array|null} [historyOverride] - Optional new history to initialize with.
+   * @param {GeminiMessage[]|null} [historyOverride] - Optional new history to initialize with.
    */
   hardReset(historyOverride = null) {
     this.history = historyOverride || [];
@@ -357,7 +361,7 @@ class GeminiAdapter extends BaseAdapter {
 
   /**
    * Retrieves the current conversation history.
-   * @returns {Array} The conversation history.
+   * @returns {Message[]} The conversation history.
    */
   getHistory() {
     return this.history;
@@ -382,7 +386,7 @@ class GeminiAdapter extends BaseAdapter {
       const url = `${BASE_URL}/models`;
       const response = await this.client.get(url, { timeout: this.catalogTimeoutMs });
       const { data } = response;
-      return data.models.map((m) => m.name);
+      return data.models.map((/** @type {{name: string}} */ { name }) => name);
     } catch (error) {
       logger.error(`Error fetching models: ${error.message}`);
       return BUNDLED_MODELS.GEMINI.map((name) => `models/${name}`);

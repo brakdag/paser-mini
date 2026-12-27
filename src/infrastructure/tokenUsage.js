@@ -26,11 +26,12 @@ const emptyTotal = () => ({ requests: 0, unreported: 0, input: 0, cached: 0, out
  */
 export function compatibleTokens(usage) {
   if (!usage) return null;
+  const { prompt_tokens: input, completion_tokens: output, ...details } = Object(usage);
   return {
-    input: usage.prompt_tokens,
-    cached: usage.prompt_tokens_details?.cached_tokens,
-    output: usage.completion_tokens,
-    thinking: usage.completion_tokens_details?.reasoning_tokens,
+    input,
+    cached: details.prompt_tokens_details?.cached_tokens,
+    output,
+    thinking: details.completion_tokens_details?.reasoning_tokens,
   };
 }
 
@@ -40,7 +41,12 @@ export function compatibleTokens(usage) {
  */
 export function geminiTokens(metadata) {
   if (!metadata) return null;
-  const { promptTokenCount, cachedContentTokenCount, candidatesTokenCount = 0, thoughtsTokenCount = 0 } = metadata;
+  const {
+    promptTokenCount,
+    cachedContentTokenCount,
+    candidatesTokenCount = 0,
+    thoughtsTokenCount = 0,
+  } = Object(metadata);
   return {
     input: promptTokenCount,
     cached: cachedContentTokenCount,
@@ -54,8 +60,8 @@ export function geminiTokens(metadata) {
  * @returns {RequestTokens|null} Tokens, or null if there is no data.
  */
 export function cohereTokens(usage) {
-  if (!usage?.tokens) return null;
-  return { input: usage.tokens.input_tokens, cached: usage.cached_tokens, output: usage.tokens.output_tokens };
+  const { tokens, cached_tokens: cached } = Object(usage);
+  return tokens ? { input: tokens.input_tokens, cached, output: tokens.output_tokens } : null;
 }
 
 /**
@@ -65,7 +71,12 @@ export function cohereTokens(usage) {
  */
 function addRequest(total, tokens) {
   const isReported = Number.isFinite(tokens?.input) && Number.isFinite(tokens?.output);
-  const { input = 0, cached = 0, output = 0, thinking = 0 } = isReported ? tokens : {};
+  const {
+    input = 0,
+    cached = 0,
+    output = 0,
+    thinking = 0,
+  } = /** @type {Partial<RequestTokens>} */ (isReported ? tokens : {});
   return {
     requests: total.requests + 1,
     unreported: total.unreported + (isReported ? 0 : 1),

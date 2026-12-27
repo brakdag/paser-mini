@@ -1,6 +1,21 @@
 import SCHEMAS, { BINARY_FIELDS } from "../shared/schemas.js";
 
 /**
+ * Tool as the model sees it, and what runs when it calls it.
+ * @typedef {object} ToolDefinition
+ * @property {string} description - What the signature does not say.
+ * @property {string} moduleKey - Module with the implementation.
+ * @property {string} method - Method that runs.
+ * @property {import("zod").ZodType} schema - Arguments.
+ * @property {Record<string, object>} fields - Schema of each argument, in the order of the call.
+ * @property {readonly string[]} parameters - Names of the arguments, in the order of the call.
+ * @property {((args: unknown[]) => unknown[])|null} adaptArguments - Changes the arguments for the method.
+ * @property {Record<string, string>} aliases - Old names of the arguments.
+ * @property {boolean} requiresBash - Whether it can run code, so it needs /execute.
+ * @property {boolean} ownLimit - Whether it limits its own results.
+ */
+
+/**
  * Adapts the public flat binary signature to the implementation options object.
  * @param {unknown[]} args - Public positional arguments.
  * @returns {unknown[]} Implementation arguments.
@@ -16,21 +31,21 @@ function binaryArguments(args) {
  * @param {string} description - What the signature does not tell the model. Every request includes it.
  * @param {string} moduleKey - Tool implementation module.
  * @param {string} method - Implementation method.
- * @param {object} schema - Zod argument schema.
+ * @param {import("zod").ZodType} schema - Zod argument schema.
  * @param {object} [options] - Ordering, signature adaptation and compatibility.
  * @param {Record<string, object>} [options.fields] - Schema of each argument in the order of the call, for a union.
  * @param {((args: unknown[]) => unknown[])|null} [options.adaptArguments] - Implementation signature adapter.
  * @param {Record<string, string>} [options.aliases] - Legacy argument names.
  * @param {boolean} [options.requiresBash] - Whether the tool can run code with user permissions and needs /execute.
  * @param {boolean} [options.ownLimit] - Whether it returns files chosen on purpose, up to a size of its own, so the common limit does not cut them.
- * @returns {object} Shared tool contract.
+ * @returns {ToolDefinition} Shared tool contract.
  */
 function define(
   description,
   moduleKey,
   method,
   schema,
-  { fields = schema.shape, adaptArguments = null, aliases = {}, requiresBash = false, ownLimit = false } = {},
+  { fields = Object(schema).shape, adaptArguments = null, aliases = {}, requiresBash = false, ownLimit = false } = {},
 ) {
   return Object.freeze({
     description,
@@ -48,6 +63,7 @@ function define(
 
 // Parser, validator, prompt and executable registry all consume these contracts. The prompt lists the tools in
 // this order.
+/** @type {Record<string, ToolDefinition>} */
 const TOOL_DEFINITIONS = {
   // Files
   read: define("Read a file, or only those lines. Long files come in parts", "fileTools", "read", SCHEMAS.read, {
