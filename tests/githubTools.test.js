@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { normalizeToolResult } from "../src/core/toolResult.js";
 import { createTools } from "../src/infrastructure/registry.js";
 import GithubTools from "../src/tools/githubTools.js";
+import stub from "./stub.js";
 
 ["issues", "comments"].forEach((resource) => {
   test(`GitHub ${resource} lists every page using a fixed resource URL`, async (t) => {
@@ -14,14 +15,14 @@ import GithubTools from "../src/tools/githubTools.js";
     });
     const calls = [];
     const tool = new GithubTools({
-      client: {
+      client: stub({
         async get(url, options) {
           calls.push([url, options.params]);
           return options.params.page === 1
             ? { data: [{ id: 1 }], headers: { link: '<https://api.github.com/next>; rel="next"' } }
             : { data: [{ id: 2 }], headers: {} };
         },
-      },
+      }),
     });
     const result =
       resource === "issues" ? await tool.listIssues("owner/repo") : await tool.getIssueComments(7, "owner/repo");
@@ -70,11 +71,11 @@ test("the model receives what matters of each issue, as text", async (t) => {
     pull_request: {},
   };
   const github = new GithubTools({
-    client: {
+    client: stub({
       async get() {
         return { data: [issue, pull] };
       },
-    },
+    }),
   });
   const { issues } = createTools(async () => github);
   const outcome = normalizeToolResult(await issues("owner/repo"));
@@ -106,11 +107,11 @@ test("GitHub pagination also handles full pages without Link headers", async (t)
     else process.env.GITHUB_TOKEN = previous;
   });
   const tool = new GithubTools({
-    client: {
+    client: stub({
       async get(_url, { params }) {
         return { data: params.page === 1 ? Array.from({ length: 100 }, (_, id) => ({ id })) : [{ id: 100 }] };
       },
-    },
+    }),
   });
   assert.equal((await tool.listIssues("owner/repo")).length, 101);
 });
@@ -123,21 +124,21 @@ test("GitHub pagination refuses malformed and unbounded responses", async (t) =>
     else process.env.GITHUB_TOKEN = previous;
   });
   const invalid = new GithubTools({
-    client: {
+    client: stub({
       async get() {
         return { data: {} };
       },
-    },
+    }),
   });
   await assert.rejects(invalid.listIssues("owner/repo"), /Invalid GitHub list response/);
   let calls = 0;
   const endless = new GithubTools({
-    client: {
+    client: stub({
       async get() {
         calls += 1;
         return { data: [], headers: { link: '<next>; rel="next"' } };
       },
-    },
+    }),
   });
   await assert.rejects(endless.getIssueComments(1, "owner/repo"), /exceeded 1000 pages/);
   assert.equal(calls, 1000);

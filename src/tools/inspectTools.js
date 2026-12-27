@@ -6,16 +6,20 @@ const PROMPT = "debug> ";
 const TIMEOUT_MS = 5000;
 const POLL_INTERVAL_MS = 50;
 
+/** @typedef {import("node:child_process").ChildProcessWithoutNullStreams} Inspector */
+
 /**
  * Manages a stateful NodeJS inspect session.
  */
 export default class InspectTools {
+  /** @type {Inspector|null} */
   #inspectProcess = null;
 
   #buffer = "";
 
   #waiters = new Set();
 
+  /** @type {Promise<void>|null} */
   #closing = null;
 
   #generation = 0;
@@ -38,8 +42,11 @@ export default class InspectTools {
   #waitForPrompt() {
     return new Promise((resolve) => {
       let resolved = false;
+      /** @type {ReturnType<typeof setInterval>} */
       let interval;
+      /** @type {ReturnType<typeof setTimeout>} */
       let timeout;
+      /** @type {() => void} */
       let cancel;
 
       /**
@@ -112,7 +119,7 @@ export default class InspectTools {
         if (error.code !== "ESRCH") throw error;
       }
     };
-    this.#closing = new Promise((resolve) => {
+    this.#closing = new Promise((/** @type {(value?: void) => void} */ resolve) => {
       if (!child.pid || child.exitCode !== null) {
         kill("SIGKILL");
         resolve();
@@ -141,7 +148,7 @@ export default class InspectTools {
       throw new Error("Either 'path' to start or 'command' to interact must be provided.");
     }
     // A running session takes the command; the path is ignored (or used as the command when none is given).
-    if (this.#inspectProcess) return this.#sendCommand(command || path);
+    if (this.#inspectProcess) return this.#sendCommand(String(command || path));
     if (path) return this.#startSession(path, command);
     throw new Error("No active node inspect session. Provide a 'path' to start a new session.");
   }
@@ -179,14 +186,15 @@ export default class InspectTools {
   /**
    * Launches the node inspector and wires its output and lifecycle events into the session state.
    * @param {string} safePath - Validated path to inspect.
-   * @returns {object} The spawned child process, now the active inspector.
+   * @returns {Inspector} The spawned child process, now the active inspector.
    */
   #spawnInspector(safePath) {
-    this.#inspectProcess = this.#spawnProcess("node", ["inspect", safePath], {
+    const options = {
       detached: process.platform !== "win32",
       env: commandEnvironment(),
-    });
-    const child = this.#inspectProcess;
+    };
+    const child = /** @type {Inspector} */ (this.#spawnProcess("node", ["inspect", safePath], options));
+    this.#inspectProcess = child;
 
     /**
      * Handles incoming data from stdout/stderr.
@@ -225,17 +233,18 @@ export default class InspectTools {
       await this.close();
       return "Node inspect session terminated.";
     }
-    if (this.#inspectProcess.killed) {
+    const child = this.#inspectProcess;
+    if (!child || child.killed) {
       this.#inspectProcess = null;
       this.#buffer = "";
       throw new Error("Inspect process has terminated. Start a new session with a 'path'.");
     }
-    return this.#writeCommand(this.#inspectProcess, command);
+    return this.#writeCommand(child, command);
   }
 
   /**
    * Writes one command to the debugger and returns the output up to the next prompt.
-   * @param {object} child - Active inspector process.
+   * @param {Inspector} child - Active inspector process.
    * @param {string} command - Command text.
    * @returns {Promise<string>} The command output, annotated when the process ended.
    */

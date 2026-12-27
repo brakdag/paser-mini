@@ -159,6 +159,7 @@ export default class EvalTools {
         env: {},
         stdio: ["pipe", "pipe", "pipe"],
       });
+      /** @type {Error|undefined} */
       let failure;
       let stdout = "";
       let stderr = "";

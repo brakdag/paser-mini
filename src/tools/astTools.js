@@ -3,33 +3,40 @@ import * as acorn from "acorn";
 import PathValidator from "../utils/pathValidator.js";
 
 /**
+ * Node of any kind. Each one also has its own fields.
+ * @typedef {{type: string}} AstNode
+ */
+
+/**
  * Provides utilities for analyzing JavaScript Abstract Syntax Trees (AST).
  */
 export class AstTools {
   /**
    * Simplifies an AST node into a minimal representation.
-   * @param {object} node - The AST node to simplify.
-   * @returns {object} The simplified node object.
+   * @param {AstNode} node - The AST node to simplify.
+   * @returns {AstNode} The simplified node object.
    */
   simplifyNode(node) {
+    const { name, regex, value, callee, id } = Object(node);
+    /** @type {AstNode & Record<string, unknown>} */
     const simplified = { type: node.type };
     switch (node.type) {
       case "Identifier":
-        simplified.name = node.name;
+        simplified.name = name;
         break;
       case "Literal":
         // JSON has no bigint or RegExp value; retain their source information.
-        if (node.regex) simplified.value = { pattern: node.regex.pattern, flags: node.regex.flags };
-        else simplified.value = typeof node.value === "bigint" ? node.value.toString() : node.value;
+        if (regex) simplified.value = { pattern: regex.pattern, flags: regex.flags };
+        else simplified.value = typeof value === "bigint" ? value.toString() : value;
         break;
       case "CallExpression":
-        simplified.callee = node.callee.name || (node.callee.property ? node.callee.property.name : "complex");
+        simplified.callee = callee.name || (callee.property ? callee.property.name : "complex");
         break;
       case "VariableDeclarator":
-        simplified.id = node.id.name;
+        simplified.id = id.name;
         break;
       case "FunctionDeclaration":
-        simplified.id = node.id ? node.id.name : "anonymous";
+        simplified.id = id ? id.name : "anonymous";
         break;
       default:
         // No additional properties for this type
@@ -40,9 +47,9 @@ export class AstTools {
 
   /**
    * Recursively walks the AST to find nodes matching the query.
-   * @param {object} node - The current node being visited.
+   * @param {AstNode} node - The current node being visited.
    * @param {string} query - The node type to search for.
-   * @param {Array<object>} results - The accumulator for found nodes.
+   * @param {AstNode[]} results - The accumulator for found nodes.
    * @param {number} limit - The maximum number of results to find.
    */
   walk(node, query, results, limit) {
@@ -54,8 +61,7 @@ export class AstTools {
 
     if (results.length >= limit) return;
 
-    Object.keys(node).forEach((key) => {
-      const child = node[key];
+    Object.values(Object(node)).forEach((child) => {
       if (child && typeof child === "object") {
         if (Array.isArray(child)) {
           child.forEach((item) => {
@@ -78,6 +84,7 @@ export class AstTools {
    * @returns {object} The analysis results.
    */
   #analyzeWithAST(code, query, limit) {
+    /** @type {AstNode[]} */
     const results = [];
     const ast = acorn.parse(code, {
       ecmaVersion: "latest",

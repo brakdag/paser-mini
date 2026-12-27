@@ -46,9 +46,9 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
 - [ ] **D48 · Baja · S · Decidir qué hacer con `github_instruction`.** Está en `systemInstruction.json` y nunca llega al modelo: pide un plan de trabajo antes de los cambios y avances en los comentarios. Conectarla al modo GitHub o borrarla.
 
 - [ ] **D49 · Media · M · Extender el modo estricto de los tipos.**
-  - **Hecho:** los contratos están en `src/shared/contracts.js`, y `formats`, `shared` y `utils` se controlan en modo estricto, sin excepciones.
-  - **Falta:** 786 avisos estrictos: 328 en `core`, 259 en `infrastructure`, 178 en `tools` y 21 en `app.js`. La mayoría son parámetros documentados como `object`.
-  - **Propuesta:** seguir por `tools`, que solo depende de lo que ya está, después `infrastructure` y al final `core`. Al terminar una carpeta, sumarla a `STRICT_FOLDERS` en `scripts/typecheck.js`.
+  - **Hecho:** los contratos están en `src/shared/contracts.js`, y `formats`, `shared`, `tools` y `utils` se controlan en modo estricto, sin excepciones.
+  - **Falta:** unos 600 avisos estrictos: 328 en `core`, 259 en `infrastructure` y 21 en `app.js`. La mayoría son parámetros documentados como `object`.
+  - **Propuesta:** seguir por `infrastructure`, que solo depende de lo que ya está, y al final `core`. Al terminar una carpeta, sumarla a `STRICT_FOLDERS` en `scripts/typecheck.js`.
 
 - [ ] **D50 · Baja · M · Menos comentarios y más útiles.**
   - **Problema:** un tercio de `src/` son comentarios, porque ESLint exige JSDoc hasta en las funciones flecha. Hay 71 líneas que dicen «Always true» o «True if the operation succeeded» en comandos que devuelven `true` incluso cuando fallan.

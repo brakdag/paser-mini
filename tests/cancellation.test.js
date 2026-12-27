@@ -115,13 +115,13 @@ test("an interruption does not cut a write in GitHub, whose outcome would be unk
   t.after(() => delete process.env.GITHUB_TOKEN);
   const signals = [];
   const github = new GithubTools({
-    client: {
+    client: stub({
       async post(_url, _data, options) {
         signals.push(options.signal);
         await cancelled();
         return { data: {} };
       },
-    },
+    }),
   });
   const controller = new AbortController();
   const running = runCancellable(() => github.postComment(1, "text", "owner/repo"), controller.signal);
@@ -161,11 +161,11 @@ test("interrupting a turn stops downloads, remote tools and sandboxed code", { t
   process.env.GITHUB_TOKEN = "test-credential";
   t.after(() => delete process.env.GITHUB_TOKEN);
   const github = new GithubTools({
-    client: {
+    client: stub({
       get(_url, options) {
         return request(options);
       },
-    },
+    }),
   });
   t.mock.method(Client.prototype, "connect", async () => {});
   t.mock.method(Client.prototype, "listTools", async () => ({ tools: [{ name: "slow", inputSchema: {} }] }));

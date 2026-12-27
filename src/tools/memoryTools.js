@@ -6,11 +6,12 @@ import MementoManager from "./mementoManager.js";
 export default class MemoryTools {
   #memento = new MementoManager();
 
+  /** @type {{getTokenCount: () => string}|null} */
   #currentChatManager = null;
 
   /**
    * Set the operational context for memory tools.
-   * @param {object} chatManager The chat manager instance.
+   * @param {{getTokenCount: () => string}} chatManager The chat manager instance.
    */
   setMemoryContext(chatManager) {
     this.#currentChatManager = chatManager;

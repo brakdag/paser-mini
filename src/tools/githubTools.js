@@ -5,12 +5,41 @@ import { currentSignal } from "../shared/cancellation.js";
 import { environmentVariable } from "../shared/environment.js";
 
 /**
+ * Issue or comment, as GitHub describes it. The API gives many more fields.
+ * @typedef {object} ApiEntry
+ * @property {number} id - Identifier.
+ * @property {number} [number] - Number of the issue.
+ * @property {string} [title] - Title of the issue.
+ * @property {string|null} [body] - Text.
+ * @property {{login: string}} [user] - Author.
+ * @property {string} [author_association] - Relation of the author with the repository.
+ * @property {Array<string|{name: string}>} [labels] - Labels of the issue.
+ * @property {Array<{login: string}>} [assignees] - Who takes care of the issue.
+ * @property {number} [comments] - How many comments the issue has.
+ * @property {object} [pull_request] - Present if the issue is a pull request.
+ * @property {string} [created_at] - Date.
+ * @property {string} [updated_at] - Date of the last change.
+ */
+
+/**
+ * What these tools use from an HTTP client such as Axios.
+ * @typedef {object} ApiClient
+ * @property {(url: string, options?: object) => Promise<{data: unknown, headers?: {link?: unknown}}>} get - Reads.
+ * @property {(url: string, data?: object, options?: object) => Promise<unknown>} post - Creates.
+ * @property {(url: string, data?: object, options?: object) => Promise<unknown>} patch - Changes.
+ * @property {(url: string, options?: object) => Promise<unknown>} delete - Deletes.
+ */
+
+/**
  * Retries idempotent requests and rate limits, never a write with an unknown outcome.
- * @param {object} error - The Axios error.
+ * @param {{code?: string, config?: {method?: string}, response?: {status?: number}}} error - The Axios error.
  * @returns {boolean} Whether the request can be repeated safely.
  */
 export function shouldRetryRequest(error) {
-  return axiosRetry.isIdempotentRequestError(error) || error.response?.status === 429;
+  return (
+    axiosRetry.isIdempotentRequestError(/** @type {import("axios").AxiosError} */ (error)) ||
+    error.response?.status === 429
+  );
 }
 
 /**
@@ -19,6 +48,7 @@ export function shouldRetryRequest(error) {
 export default class GithubTools {
   #GITHUB_API_URL = "https://api.github.com";
 
+  /** @type {ApiClient} */
   #client;
 
   #gitTools;
@@ -26,8 +56,8 @@ export default class GithubTools {
   /**
    * Initializes a GitHub client with finite request timeouts.
    * @param {object} [options] - Injectable transport and repository resolver.
-   * @param {object} [options.client] - Offline or custom HTTP transport.
-   * @param {object} [options.gitTools] - Repository resolver.
+   * @param {ApiClient} [options.client] - Offline or custom HTTP transport.
+   * @param {{getCurrentRepo: () => Promise<string>}} [options.gitTools] - Repository resolver.
    */
   constructor({ client, gitTools } = {}) {
     this.#client =
@@ -41,7 +71,7 @@ export default class GithubTools {
       });
 
     if (!client)
-      axiosRetry(this.#client, {
+      axiosRetry(/** @type {import("axios").AxiosInstance} */ (this.#client), {
         retries: 3,
         retryDelay: axiosRetry.exponentialDelay,
         retryCondition: shouldRetryRequest,
@@ -94,18 +124,18 @@ export default class GithubTools {
 
   /**
    * Gets the details of the currently authenticated user.
-   * @returns {Promise<object>} The user data.
+   * @returns {Promise<{login: string}>} The user data.
    */
   async getAuthenticatedUser() {
     const headers = await this.#getHeaders();
-    const response = await this.#client.get("/user", { headers });
-    return response.data;
+    const { data } = await this.#client.get("/user", { headers });
+    return /** @type {{login: string}} */ (data);
   }
 
   /**
    * Lists issues for a given repository.
    * @param {string} [repo] The repository identifier.
-   * @returns {Promise<Array>} A list of issues.
+   * @returns {Promise<ApiEntry[]>} A list of issues.
    */
   async listIssues(repo) {
     const { targetRepo, headers } = await this.#prepareRequest(repo);
@@ -126,7 +156,7 @@ export default class GithubTools {
       // GitHub lists pull requests as issues.
       pull_request: issue.pull_request ? true : undefined,
       author: issue.user?.login,
-      labels: issue.labels?.map((label) => label.name ?? label),
+      labels: issue.labels?.map((label) => (typeof label === "string" ? label : label.name)),
       assignees: issue.assignees?.map(({ login }) => login),
       comments: issue.comments,
       created: issue.created_at,
@@ -140,7 +170,7 @@ export default class GithubTools {
    * @param {string} url - The fixed API resource path.
    * @param {object} headers - Authentication headers.
    * @param {object} [params] - Additional list parameters.
-   * @returns {Promise<Array>} All entries from the finite traversal.
+   * @returns {Promise<ApiEntry[]>} All entries from the finite traversal.
    */
   async #getPages(url, headers, params = {}) {
     const entries = [];
@@ -151,7 +181,7 @@ export default class GithubTools {
       if (!Array.isArray(response.data)) throw new Error("Invalid GitHub list response");
       entries.push(...response.data);
       const link = response.headers?.link;
-      if (link ? !/rel="next"/.test(link) : response.data.length < 100) return entries;
+      if (link ? !/rel="next"/.test(String(link)) : response.data.length < 100) return entries;
     }
     throw new Error("GitHub pagination exceeded 1000 pages");
   }
@@ -165,8 +195,8 @@ export default class GithubTools {
    */
   async createIssue(title, body, repo) {
     const { targetRepo, headers } = await this.#prepareRequest(repo);
-    const response = await this.#client.post(`/repos/${targetRepo}/issues`, { title, body }, { headers });
-    return `Issue #${response.data.number} created successfully.`;
+    const { data } = Object(await this.#client.post(`/repos/${targetRepo}/issues`, { title, body }, { headers }));
+    return `Issue #${data.number} created successfully.`;
   }
 
   /**
@@ -262,7 +292,7 @@ export default class GithubTools {
    * Retrieves comments for a specific issue.
    * @param {number|string} issueNumber The issue number.
    * @param {string} [repo] The repository identifier.
-   * @returns {Promise<Array>} A list of comments.
+   * @returns {Promise<ApiEntry[]>} A list of comments.
    */
   async getIssueComments(issueNumber, repo) {
     const { targetRepo, headers } = await this.#prepareRequest(repo);

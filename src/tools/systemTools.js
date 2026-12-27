@@ -9,6 +9,14 @@ const EXEC_TIMEOUT_MS = 60000;
 const require = createRequire(import.meta.url);
 
 /**
+ * What these tools use from the session.
+ * @typedef {object} OwnSession
+ * @property {{hardReset: () => void}} assistant - Owner of the conversation.
+ * @property {{inputQueue?: string[]}} ui - Messages that wait for the end of the turn.
+ * @property {{toolTracker: {reset: () => void}}} engine - Record of the calls.
+ */
+
+/**
  * System tools for environment management, code analysis, and system control.
  */
 export class SystemTools {
@@ -17,8 +25,10 @@ export class SystemTools {
 
   #execFilePromise;
 
+  /** @type {object|null} */
   #assistant = null;
 
+  /** @type {OwnSession|null} */
   #chatManager = null;
 
   /**
@@ -40,7 +50,7 @@ export class SystemTools {
    * @param {string} packageName - Declared dependency to resolve.
    * @param {string} entry - CLI path within its package.
    * @param {string[]} args - Arguments passed without a shell.
-   * @returns {Promise<object>} Captured subprocess output.
+   * @returns {Promise<{stdout: string}>} Captured subprocess output.
    */
   #runTool(packageName, entry, args) {
     const cli = path.join(path.dirname(require.resolve(`${packageName}/package.json`)), entry);
@@ -54,7 +64,7 @@ export class SystemTools {
   /**
    * Sets the assistant and chat manager context.
    * @param {object} assistant The assistant instance.
-   * @param {object} chatManager The chat manager instance.
+   * @param {OwnSession} chatManager The chat manager instance.
    */
   setContext(assistant, chatManager) {
     this.#assistant = assistant;
@@ -73,7 +83,7 @@ export class SystemTools {
     }
 
     this.#chatManager.assistant.hardReset();
-    this.#chatManager.ui.inputQueue.push(userMessage);
+    this.#chatManager.ui.inputQueue?.push(userMessage);
     this.#chatManager.engine.toolTracker.reset();
 
     return `Context reset successfully. New session started with message: "${userMessage}"`;

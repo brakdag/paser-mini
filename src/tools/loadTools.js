@@ -16,6 +16,7 @@ const DEFAULT_LIMITS = {
   // One file of the maximum size must fit, with its headers.
   maxBatchBytes: 128 * 1024,
 };
+/** @type {Record<string, string>} */
 const MIME_TYPES = {
   js: "text/javascript",
   json: "application/json",
@@ -28,14 +29,40 @@ const MIME_TYPES = {
   yaml: "text/yaml",
 };
 
+/** @import {Stats} from "node:fs" */
+/** @import {IgnoreLayer} from "../utils/ignoreRules.js" */
+
+/** Metadata that changes if somebody replaces or edits a file. */
+const FILE_IDENTITY = /** @type {const} */ (["dev", "ino", "size", "mtimeMs", "ctimeMs"]);
+
+/**
+ * File that the model can load by its number.
+ * @typedef {{id: number, path: string, size: number}} IndexedFile
+ */
+
+/**
+ * What an index operation has found, and how much it can still return.
+ * @typedef {object} IndexState
+ * @property {string} root - Real path of the project.
+ * @property {IndexedFile[]} files - Files for the model.
+ * @property {Array<IndexedFile & {stats: Stats}>} snapshots - The same files, to notice if they change.
+ * @property {object[]} diagnostics - Paths that could not be read.
+ * @property {number} omittedDiagnostics - How many of them did not fit.
+ * @property {number} remaining - Bytes that are left for the answer.
+ * @property {number} visited - Entries seen.
+ * @property {boolean} stopped - Whether a limit ended the operation.
+ * @property {boolean} truncated - Whether something is missing.
+ * @property {string[]|null} extensions - Wanted extensions, or null for all.
+ */
+
 /**
  * Compares the identity and modification metadata captured around a read.
- * @param {object} left Earlier file stats.
- * @param {object} right Later file stats.
+ * @param {Stats} left Earlier file stats.
+ * @param {Stats} right Later file stats.
  * @returns {boolean} Whether both describe the same unchanged regular file.
  */
 function sameFile(left, right) {
-  return right.isFile() && ["dev", "ino", "size", "mtimeMs", "ctimeMs"].every((key) => left[key] === right[key]);
+  return right.isFile() && FILE_IDENTITY.every((key) => left[key] === right[key]);
 }
 
 /**
@@ -50,6 +77,7 @@ function loadError(code, message) {
 
 /** Provides bounded file indexing and batch loading within one project. */
 class LoadTools {
+  /** @type {IndexState["snapshots"]|null} */
   #cachedIndex = null;
 
   #paths;
@@ -62,8 +90,8 @@ class LoadTools {
    * Binds indexing and loading to one stable project root.
    * @param {object} [options] Tool dependencies and resource limits.
    * @param {PathValidator|typeof PathValidator} [options.pathValidator] Project policy.
-   * @param {object} [options.fileSystem] Promise-based filesystem implementation.
-   * @param {object} [options.limits] Overrides of the documented index/batch limits.
+   * @param {typeof fs} [options.fileSystem] Promise-based filesystem implementation.
+   * @param {Partial<typeof DEFAULT_LIMITS>} [options.limits] Overrides of the documented index/batch limits.
    */
   constructor({ pathValidator = PathValidator, fileSystem = fs, limits = {} } = {}) {
     this.#paths = pathValidator;
@@ -83,7 +111,7 @@ class LoadTools {
    * Reads at most limit + 1 bytes from a regular file, closing on every outcome.
    * @param {string} filePath Validated path to open without following its final link.
    * @param {number} limit Maximum accepted input bytes.
-   * @param {object|null} [expected] Optional indexed metadata to validate before reading.
+   * @param {Stats|null} [expected] Optional indexed metadata to validate before reading.
    * @returns {Promise<Buffer>} Complete bytes of an unchanged file.
    */
   async #readBounded(filePath, limit, expected = null) {
@@ -119,9 +147,9 @@ class LoadTools {
   /**
    * Adds this directory's .gitignore rules to the inherited layers.
    * @param {string} directory Canonical directory within the project.
-   * @param {Array} layers Ancestor rule layers.
+   * @param {IgnoreLayer[]} layers Ancestor rule layers.
    * @param {string} root Canonical project root, including when its policy uses an alias.
-   * @returns {Promise<Array>} Layers with this directory's rules, if present.
+   * @returns {Promise<IgnoreLayer[]>} Layers with this directory's rules, if present.
    */
   async #rules(directory, layers, root) {
     if (layers.at(-1)?.directory === directory) return layers;
@@ -141,7 +169,7 @@ class LoadTools {
 
   /**
    * Records a bounded diagnostic without letting error output bypass index limits.
-   * @param {object} operation Mutable state for this index operation.
+   * @param {IndexState} operation Mutable state for this index operation.
    * @param {string} relative Project-relative path.
    * @param {Error & {code?: string}} error Failure to report.
    * @returns {void}
@@ -162,8 +190,8 @@ class LoadTools {
   /**
    * Traverses with bounded directory handles, output size, file count and entries.
    * @param {string} directory Validated directory.
-   * @param {Array} inherited Ancestor ignore rules.
-   * @param {object} operation Shared traversal limits, records and diagnostics.
+   * @param {IgnoreLayer[]} inherited Ancestor ignore rules.
+   * @param {IndexState} operation Shared traversal limits, records and diagnostics.
    * @param {number} depth Depth relative to the project root.
    * @returns {Promise<void>} Resolves after scanning or reaching a limit.
    */
@@ -211,7 +239,7 @@ class LoadTools {
   /**
    * Captures one file's metadata, with independent handling of disappearing files.
    * @param {string} fullPath Candidate absolute path.
-   * @param {object} operation Index operation state.
+   * @param {IndexState} operation Index operation state.
    * @returns {Promise<void>} Resolves after recording or skipping the candidate.
    */
   async #indexFile(fullPath, operation) {
@@ -254,6 +282,7 @@ class LoadTools {
     if (!(await this.#fs.stat(directory)).isDirectory()) throw loadError("ENOTDIR", "Index path must be a directory.");
     const root = await this.#fs.realpath(this.#paths.getRoot());
     const segments = path.relative(root, directory).split(path.sep).filter(Boolean);
+    /** @type {IndexState} */
     const state = {
       root,
       files: [],
@@ -271,6 +300,7 @@ class LoadTools {
             .filter(Boolean)
         : null,
     };
+    /** @type {IgnoreLayer[]} */
     let layers = [];
     let current = root;
     let excluded = false;
