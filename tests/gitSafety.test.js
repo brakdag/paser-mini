@@ -235,7 +235,18 @@ describe("Git safety", () => {
         const mark = path.join(base, "ran");
         await write(root, files, `touch '${mark}'`);
         if (remove) await fs.rm(path.join(root, remove));
+        let date = 0;
+        /**
+         * Sets the trap again. Git only reads a file of the submodule if its date is not the one of the last time,
+         * or if it is of the same second, so without a new date the trap worked by chance.
+         */
+        const arm = async () => {
+          await fs.rm(mark, { force: true });
+          date += 1;
+          if (submodule) await fs.utimes(path.join(root, submodule, "b.txt"), date, date);
+        };
 
+        await arm();
         await git(root, ...trigger).catch(() => {});
         assert.ok(await exists(mark), "the trap does not work");
         await write(root, { "a.txt": "changed\n" });
@@ -244,7 +255,7 @@ describe("Git safety", () => {
         const ran = [];
         for (let i = 0; i < OPERATIONS.length; i += 1) {
           const [operation, method, ...args] = OPERATIONS[i];
-          await fs.rm(mark, { force: true });
+          await arm();
           await tools[method](...args).catch(() => failed.push(operation));
           if (await exists(mark)) ran.push(operation);
         }
