@@ -76,6 +76,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - The default models of Cerebras, Cloudflare, HuggingFace and OpenRouter had been retired. They are now `gpt-oss-120b`, `@cf/google/gemma-4-26b-a4b-it`, `google/gemma-4-31B-it` and `google/gemma-4-31b-it:free`. A model saved in the configuration does not change; use `/models` to choose another.
 - The models offered when a catalog is unavailable are current again. In OpenRouter all of them are free, like the rest of its list.
 - Pasting several lines sends one message. Each line used to interrupt the previous one, and only the last one reached the model.
+- Cerebras, Cloudflare and some servers of HuggingFace: a rejected request says why. It used to say only `Request failed with status code 400`, and in Cerebras `/trunc` was not suggested when the conversation did not fit.
 - A message sent while the model answers cancels that request at once. It used to wait for the complete response, which was never shown.
 - `/exit` and a new message stop the command in progress, with every process that it started. `/exit` used to wait for it up to a minute.
 - A command that exceeds 60 seconds no longer leaves processes running.

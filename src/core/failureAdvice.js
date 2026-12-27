@@ -1,5 +1,6 @@
 /** Ways of saying that the request does not fit in the model. Most providers do it in a 400. */
-const TOO_LONG = /context.{0,20}(length|window|limit)|too (long|large|many tokens)|(exceed|maximum).{0,60}tokens/i;
+const TOO_LONG =
+  /context.{0,20}(length|window|limit)|too (long|large|many tokens)|(exceed|maximum).{0,60}tokens|reduce the length/i;
 
 /** What to do about each status. */
 const ADVICE = new Map([

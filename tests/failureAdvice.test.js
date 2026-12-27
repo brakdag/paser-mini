@@ -9,6 +9,11 @@ const cases = [
   [400, "The input token count (1200000) exceeds the maximum number of tokens allowed (1048576).", /\/trunc/],
   [400, "Please reduce the length of the messages or completion: context_length_exceeded", /\/trunc/],
   [400, "prompt is too long: 210000 tokens > 200000 maximum", /\/trunc/],
+  [
+    400,
+    "Please reduce the length of the messages or completion. Current length is 70000 while limit is 65536",
+    /\/trunc/,
+  ],
   [400, "Invalid value for temperature", /^change the message, or choose another model/],
   [401, "Invalid API Key", /^check the key of the provider$/],
   [403, "Forbidden", /key.*\/models/],

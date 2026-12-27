@@ -389,3 +389,10 @@
 - **Antes,** con `/nick assistant` el modelo recibía toda la conversación como un solo mensaje de la persona. Si el agente se llamaba `user`, pasaba al revés.
 - **Ahora** los roles que escribe la aplicación se reconocen primero, y el apodo no cambia quién habla.
 - **Una prueba inestable menos:** en una corrida con cobertura, dos comandos de `runCommand` no habían impreso nada al medio segundo, que era todo su tiempo. Sola pasa siempre. Ahora tienen dos segundos.
+
+**D75 · El motivo de los errores de Cerebras y Cloudflare.** Terminada. Apareció al buscar cómo dice cada proveedor que un pedido no entra.
+
+- **Antes,** cualquier error de esos dos se veía como `Request failed with status code 400`, también una clave inválida o la cuota agotada. El código solo leía `error.message`, que es como lo escribe OpenAI. Cerebras lo manda en `message`, Cloudflare en una lista `errors`, y algunos servidores de HuggingFace como un texto en `error`.
+- **Ahora** se lee en las cinco formas. En Cerebras, además, se sugiere `/trunc` cuando la conversación no entra.
+- **De dónde salen los formatos:** de respuestas reales que otros proyectos publicaron: la de [Cloudflare](https://github.com/UKGovernmentBEIS/inspect_ai/issues/7550), grabada el 2026-12-22, y la de [Cerebras](https://github.com/dcdpr/jp/pull/1079). No se probaron con una clave.
+- **Sirve para D62:** `npm run check:models -- --live` muestra ese mismo motivo.
