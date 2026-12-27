@@ -55,6 +55,7 @@ Paser Mini asks before using them. See [project trust](docs/operations.md#projec
 | `/models <index>` | Select a listed model |
 | `/rewrite <message>` | Replace the latest turn, even while it is being answered; tool effects persist |
 | `/reload` | Rebuild the prompt and tool catalog, including MCP configuration |
+| `/usage` | Tokens of the last turn and of the session, as the provider counts them |
 | `/execute` | Enable shell access |
 | `! <command>` | Run your own shell command and share output with the AI for guidance; always available (alias: `/run`) |
 | `/ssh connect [user@]host` | Open a persistent remote terminal using SSH (also accepts SSH config aliases) |

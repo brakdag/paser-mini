@@ -38,6 +38,8 @@ function endpoint(configManager) {
 
 /** Adapter for a user-configured endpoint. */
 export default class CompatibleAdapter extends OpenAICompatibleAdapter {
+  asksForUsage = true;
+
   /**
    * @param {object} session - Session dependencies; see OpenAICompatibleAdapter.
    * @param {object} session.ui - The UI interface.

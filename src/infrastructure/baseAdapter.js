@@ -7,6 +7,7 @@ import logger from "../shared/logger.js";
 import IRCFormatter from "../utils/ircFormatter.js";
 import RequestBudget from "../utils/requestBudget.js";
 import { contextSettings, estimateContextTokens, planContext } from "./contextBudget.js";
+import TokenUsage from "./tokenUsage.js";
 import { MissingCredentialError } from "../shared/exceptions.js";
 
 const PROBE_TIMEOUT_MS = 15000;
@@ -29,6 +30,9 @@ export default class BaseAdapter {
 
   /** @type {import("../utils/retryHandler.js").default|undefined} */
   retryHandler;
+
+  /** Tokens that the provider counts. A session uses the same counter with every provider. */
+  usage = new TokenUsage();
 
   /**
    * @param {object} config - Configuration object for the adapter.

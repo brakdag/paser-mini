@@ -6,6 +6,7 @@ import logger from "../../shared/logger.js";
 import { environmentVariable } from "../../shared/environment.js";
 import { thinkingLevel } from "../../shared/thinkingLevels.js";
 import BaseAdapter from "../baseAdapter.js";
+import { geminiTokens } from "../tokenUsage.js";
 import IRCFormatter from "../../utils/ircFormatter.js";
 import RetryHandler from "../../utils/retryHandler.js";
 import quotaDetails from "./quota.js";
@@ -232,6 +233,7 @@ class GeminiAdapter extends BaseAdapter {
             const url = `${BASE_URL}/models/${modelName}:generateContent`;
 
             const response = await this.client.post(url, payload, { signal });
+            this.usage.add(geminiTokens(response.data?.usageMetadata));
             signal?.throwIfAborted();
             return response.data;
           } catch (error) {

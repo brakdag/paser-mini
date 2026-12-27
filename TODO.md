@@ -37,10 +37,6 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
 
 ### Menos tokens
 
-- [ ] **D43 · Media · M · Medir los tokens reales.**
-  - **Problema:** el lema es «Cada token cuenta», pero no se cuentan: se descarta el `usage` que informan los proveedores y se muestra una estimación por caracteres.
-  - **Propuesta:** guardar entrada, salida, razonamiento y caché de cada pedido, y mostrar el total del turno y de la sesión con `/usage`. Sirve de base para D44.
-
 - [ ] **D44 · Media · M · Medir si el agente completa tareas.**
   - **Problema:** las pruebas verifican el código, no al agente. Cambiar el prompt, el catálogo o el protocolo de la Ə es hoy una apuesta, y D25 mostró que ese protocolo choca con las llamadas nativas de Gemini.
   - **Propuesta:** entre 10 y 15 tareas chicas con verificación automática, corridas a mano contra modelos reales y fuera de la CI, que informen éxito, pedidos, tokens y tiempo. Con esos datos, decidir si conviene ofrecer llamadas nativas por proveedor.

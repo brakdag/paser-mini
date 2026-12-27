@@ -5,6 +5,8 @@ import { environmentVariable } from "../../shared/environment.js";
 
 /** Adapter for Cloudflare Workers AI, whose routes belong to an account. */
 export default class CloudflareAdapter extends OpenAICompatibleAdapter {
+  asksForUsage = true;
+
   /**
    * @param {object} session - Session dependencies; see OpenAICompatibleAdapter.
    * @param {object} session.ui - The UI interface.
