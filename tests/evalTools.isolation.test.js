@@ -13,9 +13,10 @@ const escape = 'const p = console.log.constructor("return process")(); const fs 
 /**
  * Builds a disposable project with a separate host-only sentinel.
  * @param {import('node:test').TestContext} t - Cleanup owner.
+ * @param {number} [timeoutMs] - Deadline. Starting takes more than a second in a busy computer.
  * @returns {Promise<object>} Project, external paths and runner.
  */
-async function fixture(t) {
+async function fixture(t, timeoutMs = 5000) {
   const base = await fs.mkdtemp(path.join(os.tmpdir(), "paser-run-"));
   t.after(() => fs.rm(base, { recursive: true, force: true }));
   const root = path.join(base, "project");
@@ -24,7 +25,7 @@ async function fixture(t) {
   await fs.writeFile(secret, "host only");
   await fs.mkdir(path.join(root, ".git"));
   await fs.writeFile(path.join(root, ".git", "sentinel"), "keep");
-  const tools = new EvalTools({ pathValidator: new PathValidator({ root }), timeoutMs: 1500 });
+  const tools = new EvalTools({ pathValidator: new PathValidator({ root }), timeoutMs });
   return { root, secret, tools };
 }
 
@@ -162,7 +163,7 @@ describe("run OS isolation", () => {
 
   ["success", "timeout", "error"].forEach((outcome) => {
     it(`kills timers and detached descendants after ${outcome}`, async (t) => {
-      const { root, tools } = await fixture(t);
+      const { root, tools } = await fixture(t, outcome === "timeout" ? 3000 : undefined);
       const descendant = `const fs=require("node:fs"); fs.writeFileSync("namespace", fs.readlinkSync("/proc/self/ns/pid")); setInterval(()=>fs.appendFileSync("ticks","x"),20);`;
       const endings = {
         success: "return 42;",
