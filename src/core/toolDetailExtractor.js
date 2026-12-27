@@ -46,9 +46,7 @@ function getToolDetail(toolName, args = {}) {
   // 2. Dynamic argument inspection
   const match = Object.entries(args).find(([key, value]) => {
     if (value === undefined || value === null) return false;
-    return (
-      PATH_KEYS.includes(key) || TRUNCATED_KEYS.includes(key) || key === "json_string" || PASSTHROUGH_KEYS.includes(key)
-    );
+    return PATH_KEYS.includes(key) || TRUNCATED_KEYS.includes(key) || PASSTHROUGH_KEYS.includes(key);
   });
 
   if (match) {
@@ -60,7 +58,6 @@ function getToolDetail(toolName, args = {}) {
     if (TRUNCATED_KEYS.includes(key)) {
       return String(value).substring(0, MAX_DETAIL_LENGTH);
     }
-    if (key === "json_string") return `len: ${String(value).length}`;
     if (PASSTHROUGH_KEYS.includes(key)) {
       return String(value);
     }

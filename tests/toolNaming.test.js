@@ -15,7 +15,8 @@ const cases = [
     canonical: { action: "inspect", path: "a.bin" },
     call: 'bin("inspect","a.bin")',
   },
-  ...["structure", "node", "arrange", "update"].map((name) => ({
+  { name: "tail", legacy: { path: "a.txt", tail: 5 }, canonical: { path: "a.txt", lines: 5 }, call: 'tail("a.txt",5)' },
+  ...["structure", "node", "update"].map((name) => ({
     name,
     legacy: { file_path: "a.json", path: "items", ...(name === "update" ? { value: 7 } : {}) },
     canonical: { filePath: "a.json", nodePath: "items", ...(name === "update" ? { value: 7 } : {}) },
@@ -70,9 +71,9 @@ test("conflicting destinations and unknown fields are rejected before tool execu
 
 test("generated catalog advertises canonical path names and accurate execution limits", () => {
   const prompt = generateSystemInstruction(["restore", "zip", "bin", "node", "token", "run"]);
-  ["restore(path)", "zip(path)", "bin(action,path,", "node(filePath,nodePath)"].forEach((signature) => {
+  ["restore(path)", "zip(path)", "bin(action, path?, ", "node(filePath, nodePath?)"].forEach((signature) => {
     assert.ok(prompt.includes(signature), signature);
   });
-  assert.match(prompt, /Estimated token usage/);
-  assert.match(prompt, /disposable Linux sandbox/);
+  assert.match(prompt, /token\(\) Estimate/);
+  assert.match(prompt, /run\(code\) .*sandbox.*no network, 5 s/);
 });

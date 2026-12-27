@@ -10,7 +10,7 @@ const IMAGE_RESIZE_DIMENSION = "512x512";
 const IMAGE_QUALITY = "75";
 
 /**
- * Utility tools for system operations and data validation.
+ * Tools for the identity of the agent and for images.
  */
 export default class UtilTools {
   #model = null;
@@ -36,28 +36,6 @@ export default class UtilTools {
   setIdentityContext(model, saveConfig = null) {
     this.#model = model;
     this.#saveConfig = saveConfig;
-  }
-
-  /**
-   * Validates if a string is a valid JSON.
-   * @param {string|object} arg1 - The JSON string or an object containing jsonString.
-   * @returns {Promise<string>} Validation result message.
-   * @throws {Error} If the JSON is invalid.
-   */
-  async validateJson(arg1) {
-    let jsonString = arg1;
-    if (typeof arg1 === "object" && arg1 !== null) {
-      jsonString = arg1.jsonString;
-    }
-    if (!jsonString) {
-      throw new Error("Missing required argument: jsonString");
-    }
-    try {
-      JSON.parse(jsonString);
-      return "The JSON is valid.";
-    } catch (e) {
-      throw new Error(`Invalid JSON: ${e.message}`);
-    }
   }
 
   /**

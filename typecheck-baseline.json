@@ -296,13 +296,6 @@
       "count": 3
     },
     {
-      "file": "tests/toolCatalog.test.js",
-      "code": 2345,
-      "message": "Argument of type 'unknown' is not assignable to parameter of type 'string'.",
-      "source": "result.result",
-      "count": 1
-    },
-    {
       "file": "tests/turnRecovery.test.js",
       "code": 2339,
       "message": "Property 'cause' does not exist on type 'unknown'.",

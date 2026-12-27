@@ -128,7 +128,7 @@ async function runSession(lifecycle, { options, configManager, ui, prompt }) {
 export default async function main(lifecycle) {
   const options = parseCliOptions();
   lifecycle.own(() => mcpManager.shutdown());
-  lifecycle.own(() => shutdownTools(true));
+  lifecycle.own(() => shutdownTools());
   lifecycle.own(() => savedResults.close());
   const configManager = new ConfigManager();
   const ui = options.pipeline ? new PipelineUI() : new TerminalUI();

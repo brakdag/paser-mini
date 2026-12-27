@@ -106,7 +106,6 @@ describe("no tool reads or changes a file with credentials", () => {
     [SearchTools, "searchText", "token", "SECRET"],
     [JsonTools, "getJsonStructure", "SECRET", "a"],
     [JsonTools, "getJsonNode", "SECRET", "a"],
-    [JsonTools, "getJsonArrayInfo", "SECRET", "a"],
     [JsonTools, "updateJsonNode", "SECRET", "a", 1],
     [BinaryTools, "handleHexCommand", "inspect", "SECRET"],
     [BinaryTools, "handleHexCommand", "search", "SECRET", 0, 9, 9, "LE", { pattern: "74" }],

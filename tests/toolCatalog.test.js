@@ -8,7 +8,6 @@ import SmartToolParser from "../src/core/smartParser.js";
 import ExecutionEngine from "../src/core/executionEngine.js";
 import BinaryTools from "../src/tools/binaryTools.js";
 import FileTools from "../src/tools/fileTools.js";
-import { SystemTools } from "../src/tools/systemTools.js";
 
 const values = {
   path: "fixture.txt",
@@ -27,7 +26,7 @@ const values = {
   issue_number: 1,
   crop: [0, 0, 1, 1],
   limit: 10,
-  tail: 5,
+  lines: 5,
   from: 2,
   to: 4,
   headers: "{}",
@@ -51,7 +50,6 @@ describe("shared tool catalog contracts", () => {
     const calls = [];
     const instances = {};
     Object.values(TOOL_DEFINITIONS).forEach((definition) => {
-      if (!definition.moduleKey) return;
       instances[definition.moduleKey] ||= {};
       /**
        * Records calls without running tool side effects.
@@ -70,13 +68,13 @@ describe("shared tool catalog contracts", () => {
     const entries = Object.entries(TOOL_DEFINITIONS);
     for (let i = 0; i < entries.length; i += 1) {
       const [name, definition] = entries[i];
-      if (!definition.requiresBash) assert.ok(prompt.includes(`${name}(`), name);
+      assert.ok(prompt.includes(`\n${name}(`), name);
       const args = definition.parameters.map((key) => JSON.stringify(values[key] ?? "value"));
       const [{ data, error }] = parser.extractToolCalls(`Ə${name}(${args.join(",")})ə`);
       assert.equal(error, null, name);
       const result = await engine.executeToolCall(data.name, data.args);
       assert.equal(result.success, true, `${name}: ${result.result}`);
-      if (definition.moduleKey) assert.equal(calls.at(-1).method, definition.method, name);
+      assert.equal(calls.at(-1).method, definition.method, name);
     }
   });
 
@@ -84,14 +82,12 @@ describe("shared tool catalog contracts", () => {
     const entries = Object.entries(TOOL_DEFINITIONS);
     for (let i = 0; i < entries.length; i += 1) {
       const [name, definition] = entries[i];
-      if (definition.moduleKey) {
-        const module = await import(`../src/tools/${definition.moduleKey}.js`);
-        const implementations = Object.values(module).filter((value) => typeof value === "function");
-        assert.ok(
-          implementations.some((implementation) => typeof implementation.prototype?.[definition.method] === "function"),
-          name,
-        );
-      }
+      const module = await import(`../src/tools/${definition.moduleKey}.js`);
+      const implementations = Object.values(module).filter((value) => typeof value === "function");
+      assert.ok(
+        implementations.some((implementation) => typeof implementation.prototype?.[definition.method] === "function"),
+        name,
+      );
     }
   });
 
@@ -149,14 +145,29 @@ describe("shared tool catalog contracts", () => {
     }
   });
 
-  test("schema reload invokes the real implementation without external effects", async () => {
-    const { parser, engine } = pipeline(createTools(async () => new SystemTools()));
-    const { data, error } = parser.parseCall("reloadSchemas()");
-    assert.equal(error, null);
-    const result = await engine.executeToolCall(data.name, data.args);
-    assert.equal(result.success, true);
-    assert.match(result.result, /re-registered/);
-    assert.equal(parser.parseCall("eslint()").data.args.path, ".");
+  test("arguments with an obvious value can be left out", () => {
+    const parser = new SmartToolParser();
+    const root = { filePath: "a.json", nodePath: "" };
+    assert.deepEqual(parser.parseCall("eslint()").data.args, { path: "." });
+    assert.deepEqual(parser.parseCall("list()").data.args, { path: "." });
+    assert.deepEqual(parser.parseCall("diff()").data.args, {});
+    assert.deepEqual(parser.parseCall('structure("a.json")').data.args, root);
+    assert.deepEqual(parser.parseCall('node("a.json")').data.args, root);
+    assert.deepEqual(parser.parseCall('post(5, "Done")').data.args, { issue_number: 5, body: "Done" });
+    // Changing the whole file by mistake would be worse than an error.
+    assert.match(parser.parseCall('update("a.json", undefined, 5)').error, /nodePath: Required/);
+    // It would delete the node.
+    assert.match(parser.parseCall('update("a.json", "node", undefined)').error, /value: Required/);
+    assert.equal(parser.parseCall('update("a.json", "node", null)').data.args.value, null);
+  });
+
+  test("the number of lines of tail can be a text, as before, but not another thing", () => {
+    const parser = new SmartToolParser();
+    assert.deepEqual(parser.parseCall('tail("a.txt", 5)').data.args, { path: "a.txt", lines: 5 });
+    assert.deepEqual(parser.parseCall('tail("a.txt", "5")').data.args, { path: "a.txt", lines: 5 });
+    ['tail("a.txt")', 'tail("a.txt", "all")', 'tail("a.txt", 0)', 'tail("a.txt", 1.5)'].forEach((raw) => {
+      assert.match(parser.parseCall(raw).error, /^Validation: lines: .+\. Use tail\(path, lines: number\)$/, raw);
+    });
   });
 
   test("empty filesystem paths fail validation", () => {

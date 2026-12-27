@@ -1,25 +1,10 @@
 import SchemaValidator from "../shared/schemaValidator.js";
 import TOOL_DEFINITIONS from "./toolDefinitions.js";
-import logger from "../shared/logger.js";
 
+/** Validates the arguments of every bundled tool. */
 const validator = new SchemaValidator();
+Object.entries(TOOL_DEFINITIONS).forEach(([toolName, { schema, aliases }]) => {
+  validator.registerSchema(toolName, schema, aliases);
+});
 
-/**
- * Registers all schemas from the schemas module into the validator.
- * @returns {Promise<void>}
- */
-async function registerSchemas() {
-  try {
-    Object.entries(TOOL_DEFINITIONS).forEach(([toolName, definition]) => {
-      validator.registerSchema(toolName, definition.schema, definition.aliases);
-    });
-  } catch (e) {
-    logger.error(`[SchemaRegistry] Critical error registering schemas: ${e.message}`);
-    throw e;
-  }
-}
-
-await registerSchemas();
-
-export { registerSchemas };
 export default validator;

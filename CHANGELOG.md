@@ -22,6 +22,9 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - `read` can take only some lines, as in `read("src/main.js", 20, 40)`. Files of more than 30,000 characters come in parts that say how to go on, instead of failing beyond 100 KiB.
 - `grep` answers with lines such as `src/main.js:20: text` instead of JSON, which took a quarter more and escaped the quotes.
 - `index` and `load` return up to 128 KiB instead of 512.
+- The system prompt is 17 % shorter, and says which arguments of each tool are optional. For MCP tools it also says what they accept, from the schema of the server.
+- A rejected tool call tells the model which one it was and how to write it. It used to say `repo: Required` without the name of the tool.
+- `post` uses the repository of the project if none is given, like the other GitHub tools. `list`, `diff`, `structure` and `node` can also be called without the argument that has an obvious value.
 - `/help`, `/tools`, `/sp`, `/clear`, `/think` and `/rpm` no longer interrupt the agent, like `/config`.
 - The standard input of commands is empty. The ones that read it used to wait until their time ran out.
 - Pasted text waits until you press Enter. Several lines are shown as `[Pasted #1: 12 lines]` and never run as commands.
@@ -38,6 +41,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - GNU grep is no longer needed.
 - The saved copy of the system prompt, in `.paser-mini/cache/`, which took as long to read as building the prompt. After updating Paser Mini, the model could still receive the old one. That folder can be deleted. `/cache` still works, as another name for `/reload`.
 - The `snapshot` tool, because a heap snapshot contains every API key in memory.
+- Five tools that added nothing: `reloadTools`, which left `token`, `reset` and `nickname` failing until the next start; `reloadSchemas`, which changed nothing; `metrics`, about the memory of Paser Mini; `validate`, for a JSON text that the model had to write again; and `arrange`, whose answer `structure` also gives.
 
 ### Fixed
 
@@ -60,6 +64,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - Results are not repeated to the model. The output of a failed command was sent two or three times, and the result of `run` and of many MCP tools, twice.
 - `issues` sends what matters of each issue, a quarter of the text. Each one used to arrive after a notice that said that it could not be shown.
 - `run` no longer fails when the result is a `BigInt`.
+- `update` with `undefined` as the value is refused. It deleted the node without saying so.
 - `url` no longer takes up to 890 MB of memory with a page of 5 MB. Beyond 1 MB, it removes what the page does not show and reads its beginning.
 - Downloads, MCP tools and the code of `run` also stop when you interrupt the agent.
 - An interrupted message stays in the history, also after changing the model, and `/rewrite` can replace it.
