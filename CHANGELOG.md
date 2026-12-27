@@ -66,6 +66,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - What you were typing when a response arrives is shown again next to the prompt.
 - Interrupting a turn no longer loses the results of the tools that already ran: the model receives them with the next message, along with the calls that did not run.
 - `--github-mode` and `--pipeline` do not offer the `reset` tool, which erased the issue or the document before failing.
+- `/trunc` no longer leaves half an emoji where it shortens a text, which is not valid.
 - Gemini: a request waits what the provider asks for when the limit is per minute. If the daily quota is used up, it fails at once and says when it resets, instead of trying five times.
 - Gemini: a message or a response blocked for its content gives the reason, such as `PROHIBITED_CONTENT`, and is not sent again unchanged.
 - If a request fails after the agent used tools, the model still learns what they did, so it does not repeat a change or a published comment. The same happens after a safety block. `/rewrite` can replace that turn.

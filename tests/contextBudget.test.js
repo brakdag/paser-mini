@@ -347,6 +347,16 @@ test("small budgets are saved without changing history during validation", async
   assert.deepEqual(adapter.getHistory(), before);
 });
 
+test("shortening a text never leaves half an emoji", () => {
+  // With some of these lengths, a cut falls inside a pair.
+  ["", "a", "ab", "abc"].forEach((prefix) => {
+    const message = { role: "user", content: `${prefix}${"🦉".repeat(20_000)}` };
+    const [{ content }] = planContext([message], contextSettings(6000, 1000, 4), "");
+    assert.match(content, /\[Context truncated\]/);
+    assert.ok(content.isWellFormed(), JSON.stringify(prefix));
+  });
+});
+
 providers.forEach((provider) => {
   test(`${provider}: tiny budget and large system prompt never block sending`, async (t) => {
     const { adapter, settings, payloads } = await fixture(t, provider);
