@@ -139,3 +139,16 @@
 - **Lo que queda en disco:** los `.paser-mini/cache/startup.json` que ya existen no se leen ni se borran.
 - **Tamaño:** 166 líneas menos en `systemPromptManager.js`.
 - **Pruebas:** se rompieron a propósito 9 protecciones, y las pruebas las detectaron todas.
+
+**D41 · Un catálogo más corto y más claro.** Terminada, con más alcance que la propuesta.
+
+- **Tamaño:** el prompt pasa de 4.634 a 3.868 caracteres, y con solo las diez herramientas que se usan en este repositorio, de 1.744 a 1.430. Una prueba no deja que pase de 4.000.
+- **Firmas generadas desde Zod:** `grep(query, path?)`. El primer intento también mostraba los tipos, y el prompt quedó tan largo como antes. Ahora los tipos aparecen cuando hacen falta, en el error de una llamada mal escrita.
+- **El error dice qué llamada falló, que no estaba en la propuesta:** en un lote de siete, el modelo recibía `ERR: Validation: repo: Required` sin saber de cuál era. Ahora termina con `Use post(issue_number: number, body, repo?)`.
+- **MCP:** la firma sale del esquema del servidor, con tipos, valores posibles, objetos anidados y referencias. Antes solo tenía los nombres. Un esquema incompleto o mal formado no impide arrancar.
+- **Descripciones corregidas:** `remove` decía «Remove file» y borra carpetas enteras; `replace` no avisaba que el texto tiene que aparecer una sola vez; y la lista de carpetas protegidas no incluía `.claude`, `.cursor` ni `.gemini`. Una prueba compara ahora esa lista con la real.
+- **Reglas:** el prompt decía que las herramientas devuelven `undefined`. Ahora explica lo que el modelo recibe, `[write] ✓ OK`, y cómo escribir la Ə dentro de un argumento.
+- **Herramientas que se quitaron:** `reloadTools`, `reloadSchemas` y `metrics`, como decía la propuesta, y además `validate`, que obligaba al modelo a copiar el JSON, y `arrange`, porque `structure` responde lo mismo. Se conservan `scene`, `qr` y `notify`: ninguna otra hace eso, y ahora cuestan pocos caracteres.
+- **Una falla que no estaba anotada:** `update` con `undefined` como valor borraba el nodo sin avisar. La encontró la prueba que compara el prompt con el validador.
+- **Pruebas:** se rompieron a propósito 28 protecciones. Dos no se notaban: una sobraba y se quitó, y a la otra le faltaba una prueba.
+- **Sin cubrir:** no se midió con modelos reales si entienden mejor el catálogo nuevo, que es para lo que está D44.

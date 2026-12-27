@@ -3,6 +3,7 @@ import validator from "../infrastructure/schemaRegistry.js";
 import mcpManager from "../infrastructure/mcpManager.js";
 
 import TOOL_DEFINITIONS from "../infrastructure/toolDefinitions.js";
+import { mcpSignature, toolSignature } from "../infrastructure/toolSignature.js";
 import normalizeArgumentNames from "../shared/toolArguments.js";
 
 const OPEN = "\u018f"; // Latin Capital Schwa
@@ -244,9 +245,24 @@ class SmartToolParser {
       const { name, args } = this._parseInvocation(rawContent);
       return this._bindInvocation(name, args);
     } catch (e) {
-      if (e[EXPECTED_REJECTION]) return { data: null, error: e.message };
-      return { data: null, error: `Parse error: ${e.message}` };
+      const reason = e[EXPECTED_REJECTION] ? e.message : `Parse error: ${e.message}`;
+      return { data: null, error: `${reason}${this._usage(rawContent)}` };
     }
+  }
+
+  /**
+   * Reminds how to call a tool after a mistake. It also says which call failed, when there are several.
+   * @param {string} rawContent - Raw call source, which may not be valid.
+   * @returns {string} Correct call, or an empty text if the tool does not exist.
+   * @private
+   */
+  _usage(rawContent) {
+    const [, name = ""] = /^\s*([\p{ID_Start}$_][\p{ID_Continue}$]*)/u.exec(rawContent) ?? [];
+    const mcpSchemas = mcpManager.getSchemas();
+    if (Object.hasOwn(this.toolMap, name)) {
+      return `. Use ${toolSignature(name, this.toolMap[name].fields, { withTypes: true })}`;
+    }
+    return Object.hasOwn(mcpSchemas, name) ? `. Use ${mcpSignature(name, mcpSchemas[name])}` : "";
   }
 
   /**

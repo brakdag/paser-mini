@@ -48,9 +48,14 @@ const binarySchema = z.discriminatedUnion("action", [
     .strict(),
 ]);
 
+/** Any JSON value. A call can write undefined to skip an argument, and saving that would delete the node. */
+const ANY_VALUE = z.any().refine((value) => value !== undefined, "Required");
+
+/** Node of a JSON file. An empty path is the whole file. */
+const ROOT_NODE = z.string().optional().default("");
+
 const SCHEMAS = {
   analysis: z.object({ path: z.string().min(1) }).strict(),
-  arrange: z.object({ filePath: z.string().min(1), nodePath: z.string() }).strict(),
   ast: z
     .object({ path: z.string().min(1), query: z.string().min(1), limit: z.number().int().min(1).max(10000).optional() })
     .strict(),
@@ -59,7 +64,7 @@ const SCHEMAS = {
   concat: z.object({ destination: z.string().min(1), source: z.string().min(1) }).strict(),
   copy: z.object({ origin: z.string().min(1), destination: z.string().min(1) }).strict(),
   create: z.object({ title: z.string(), body: z.string(), repo: z.string().optional() }).strict(),
-  diff: z.object({ path: z.string().min(1) }).strict(),
+  diff: z.object({ path: z.string().min(1).optional() }).strict(),
   doc: z.object({
     path: z.string().min(1).optional().default("."),
     outputDir: z.string().min(1).optional().default("docs/api"),
@@ -79,15 +84,14 @@ const SCHEMAS = {
   img: z.object({ path: z.string().min(1), crop: z.array(z.number()).length(4).optional() }).strict(),
   inspect: z.object({ path: z.string().min(1).optional().or(z.null()), command: z.string().optional() }).strict(),
   issues: z.object({ repo: z.string().optional() }).strict(),
-  list: z.object({ path: z.string().min(1) }).strict(),
-  metrics: z.object({}).strict(),
+  list: z.object({ path: z.string().min(1).optional().default(".") }).strict(),
   mkdir: z.object({ path: z.string().min(1) }).strict(),
   nickname: z.object({ newNickname: z.string().min(1).max(32) }).strict(),
-  node: z.object({ filePath: z.string().min(1), nodePath: z.string() }).strict(),
+  node: z.object({ filePath: z.string().min(1), nodePath: ROOT_NODE }).strict(),
   notify: z.object({ message: z.string() }).strict(),
   patch: z.object({ patch: z.string() }).strict(),
-  post: z.object({ issue_number: z.number().int(), body: z.string(), repo: z.string() }).strict(),
-  push: z.object({ data: z.any() }).strict(),
+  post: z.object({ issue_number: z.number().int(), body: z.string(), repo: z.string().optional() }).strict(),
+  push: z.object({ data: ANY_VALUE }).strict(),
   read: z
     .object({
       path: z.string().min(1),
@@ -95,9 +99,7 @@ const SCHEMAS = {
       to: z.number().int().min(1).optional(),
     })
     .strict(),
-  tail: z.object({ path: z.string().min(1), tail: z.union([z.number(), z.string()]) }).strict(),
-  reloadSchemas: z.object({}).strict(),
-  reloadTools: z.object({}).strict(),
+  tail: z.object({ path: z.string().min(1), lines: z.coerce.number().int().min(1) }).strict(),
   remote: z.object({}).strict(),
   remove: z.object({ path: z.string().min(1) }).strict(),
   rename: z.object({ origin: z.string().min(1), destination: z.string().min(1) }).strict(),
@@ -115,10 +117,10 @@ const SCHEMAS = {
     })
     .strict(),
   search: z.object({ query: z.string().min(1, "Search query cannot be empty") }),
-  structure: z.object({ filePath: z.string().min(1), nodePath: z.string() }).strict(),
+  structure: z.object({ filePath: z.string().min(1), nodePath: ROOT_NODE }).strict(),
   token: z.object({}).strict(),
   tree: z.object({}).strict(),
-  update: z.object({ filePath: z.string().min(1), nodePath: z.string(), value: z.any() }).strict(),
+  update: z.object({ filePath: z.string().min(1), nodePath: z.string(), value: ANY_VALUE }).strict(),
   url: z.object({
     url: z
       .string()
@@ -135,7 +137,6 @@ const SCHEMAS = {
       headers: z.string().optional(),
     })
     .strict(),
-  validate: z.object({ json_string: z.string() }).strict(),
   write: z.object({ path: z.string().min(1), content: z.string() }).strict(),
   zip: z.object({ path: z.string().min(1) }).strict(),
   index: z

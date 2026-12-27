@@ -18,7 +18,8 @@ test("JSON tools read nested nodes and describe objects and arrays", async (t) =
     type: "object",
     keys: ["name", "active"],
   });
-  assert.deepEqual(JSON.parse(await tools.getJsonArrayInfo(file, "users")), {
+  assert.deepEqual(JSON.parse(await tools.getJsonStructure(file, "users")), {
+    type: "array",
     length: 1,
     itemType: "object",
   });
@@ -44,7 +45,6 @@ test("JSON updates persist nested values and reject missing intermediate paths",
   await assert.rejects(tools.updateJsonNode(file, "missing.child", 1), /not found/);
   assert.equal(await fs.readFile(file, "utf8"), before);
   await assert.rejects(tools.getJsonNode(file, "users.9"), /not found/);
-  await assert.rejects(tools.getJsonArrayInfo(file, "users.0"), /not point to an array/);
   await tools.updateJsonNode(file, "", [1, null]);
   assert.deepEqual(JSON.parse(await fs.readFile(file, "utf8")), [1, null]);
 });

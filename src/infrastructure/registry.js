@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import TOOL_DEFINITIONS from "./toolDefinitions.js";
+import { mcpSignature, toolSignature } from "./toolSignature.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -22,7 +23,6 @@ const MODULE_MAP = {
   webTools: "../tools/webTools.js",
   evalTools: "../tools/evalTools.js",
   astTools: "../tools/astTools.js",
-  perfTools: "../tools/perfTools.js",
   inspectTools: "../tools/inspectTools.js",
   loadTools: "../tools/loadTools.js",
   qrTools: "../tools/qrTools.js",
@@ -30,8 +30,6 @@ const MODULE_MAP = {
 
 let toolCache = {};
 const pendingTools = new Map();
-let toolsStopping = false;
-let toolsPermanentlyStopped = false;
 let toolShutdown = null;
 
 /**
@@ -40,7 +38,7 @@ let toolShutdown = null;
  * @returns {Promise<object>} The instantiated tool object.
  */
 export async function getToolInstance(moduleKey) {
-  if (toolsStopping) throw new Error("Tool registry is shutting down");
+  if (toolShutdown) throw new Error("Tool registry is shutting down");
   if (toolCache[moduleKey]) return toolCache[moduleKey];
   if (!pendingTools.has(moduleKey)) {
     const pending = (async () => {
@@ -51,7 +49,7 @@ export async function getToolInstance(moduleKey) {
       if (moduleKey === "githubTools") className = "GithubTools";
       const ToolClass = module[className] || module.default;
       if (!ToolClass) throw new Error(`Class ${className} not found in ${modulePath}`);
-      if (toolsStopping) throw new Error("Tool registry is shutting down");
+      if (toolShutdown) throw new Error("Tool registry is shutting down");
       toolCache[moduleKey] = new ToolClass();
       return toolCache[moduleKey];
     })();
@@ -65,31 +63,20 @@ export async function getToolInstance(moduleKey) {
 }
 
 /**
- * Closes tools, including imports in flight, before releasing their cache.
- * @param {boolean} [permanent] - Reject future tool acquisitions during application shutdown.
+ * Closes the tools when the application ends, including the ones that are still loading. No other can start.
  * @returns {Promise<void>} Shared completion for concurrent cleanup requests.
  */
-export function shutdownTools(permanent = false) {
-  toolsPermanentlyStopped ||= permanent;
-  if (toolShutdown) return toolShutdown;
-  toolsStopping = true;
-  toolShutdown = Promise.resolve()
-    .then(async () => {
-      await Promise.allSettled(pendingTools.values());
-      const instances = Object.values(toolCache);
-      toolCache = {};
-      const results = await Promise.allSettled(
-        instances.map((instance) => Promise.resolve().then(() => instance.close?.())),
-      );
-      const errors = results.filter((result) => result.status === "rejected").map((result) => result.reason);
-      if (errors.length) throw new AggregateError(errors, "Tool cleanup failed");
-    })
-    .finally(() => {
-      if (!toolsPermanentlyStopped) {
-        toolsStopping = false;
-        toolShutdown = null;
-      }
-    });
+export function shutdownTools() {
+  toolShutdown ??= (async () => {
+    await Promise.allSettled(pendingTools.values());
+    const instances = Object.values(toolCache);
+    toolCache = {};
+    const results = await Promise.allSettled(
+      instances.map((instance) => Promise.resolve().then(() => instance.close?.())),
+    );
+    const errors = results.filter((result) => result.status === "rejected").map((result) => result.reason);
+    if (errors.length) throw new AggregateError(errors, "Tool cleanup failed");
+  })();
   return toolShutdown;
 }
 
@@ -104,10 +91,6 @@ export function createTools(resolveInstance = getToolInstance) {
     Object.entries(TOOL_DEFINITIONS).map(([name, definition]) => [
       name,
       async (...args) => {
-        if (name === "reloadTools") {
-          await shutdownTools();
-          return "Tool cache purged.";
-        }
         const instance = await resolveInstance(definition.moduleKey);
         const method = instance[definition.method];
         if (typeof method !== "function")
@@ -126,36 +109,40 @@ const _E = "ə";
 const systemInstrData = JSON.parse(fs.readFileSync(path.join(__dirname, "systemInstruction.json"), "utf8"));
 
 /**
- * Generates system instructions for the LLM agent based on the available tools.
+ * @param {string} [description] - Description that an MCP server gives, which can take several paragraphs.
+ * @returns {string} Its first sentence, on one line.
+ */
+const firstSentence = (description = "") => description.replace(/\s+/g, " ").trim().split(". ")[0];
+
+/**
+ * Names the tools that depend on a permission of the user.
+ * @param {string[]} names - Available tools.
+ * @returns {string[]} A line for the prompt, or none.
+ */
+function permissionLine(names) {
+  const restricted = names.filter((name) => TOOL_DEFINITIONS[name]?.requiresBash);
+  return restricted.length ? [`Only if the user enabled /execute: ${restricted.join(", ")}`] : [];
+}
+
+/**
+ * Generates system instructions for the LLM agent based on the available tools. Every request includes them, so
+ * they have the names of the arguments but not their types, which the parser explains after a mistake.
  * @param {string[]} availableToolNames Array of names of tools that are currently available.
  * @param {object} [mcpSchemas] Optional map of dynamic JSON schemas for MCP tools.
  * @returns {string} The formatted system instruction string containing the tool catalog.
  */
 export function generateSystemInstruction(availableToolNames, mcpSchemas = {}) {
-  const filteredCatalog = Object.entries(TOOL_DEFINITIONS)
+  const native = Object.entries(TOOL_DEFINITIONS)
     .filter(([name]) => availableToolNames.includes(name))
-    .map(
-      ([name, definition]) =>
-        `${name}(${definition.parameters.join(",")}) ${definition.description}${definition.requiresBash ? " [requires user to enable /execute]" : ""}`,
-    )
-    .join("\n");
-
-  const mcpCatalog = availableToolNames
-    .filter((name) => name.startsWith("mcp_"))
-    .map((name) => {
-      const schema = mcpSchemas[name];
-      if (!schema) return "";
-      const args = Object.keys(schema.properties || {}).join(",");
-      const desc = schema.description ? schema.description.replace(/\s+/g, " ").trim().split(". ")[0] : "status";
-      return `${name}(${args}) ${desc}`;
-    })
-    .filter(Boolean)
-    .join("\n");
-
-  const combinedCatalog = [filteredCatalog, mcpCatalog].filter(Boolean).join("\n");
+    .map(([name, { fields, description }]) => `${toolSignature(name, fields)} ${description}`.trim());
+  const remote = availableToolNames
+    .filter((name) => name.startsWith("mcp_") && mcpSchemas[name])
+    .map((name) => `${mcpSignature(name, mcpSchemas[name])} ${firstSentence(mcpSchemas[name].description)}`.trim());
+  const catalog = [...native, ...permissionLine(availableToolNames), ...remote].join("\n");
+  if (!catalog) return "No tools available.";
 
   return systemInstrData.instruction
-    .replace("{TOOL_CATALOG}", () => (combinedCatalog ? ` ${combinedCatalog} ` : "No tools available."))
+    .replace("{TOOL_CATALOG}", () => catalog)
     .replaceAll("[[S]]", _S)
     .replaceAll("[[E]]", _E);
 }

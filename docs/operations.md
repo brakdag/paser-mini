@@ -145,8 +145,9 @@ positional builder also accepts these names for existing engine callers.
 | Tool | Canonical arguments | Supported legacy named arguments |
 | --- | --- | --- |
 | `restore`, `zip` | `path` | `restore.filepath`, `zip.filePath` |
+| `tail` | `path, lines` | `tail` → `lines` |
 | `bin` | `action, path, offset, length, end, endianness, outputFile, pattern, hexString, type` | `filePath` → `path` |
-| `structure`, `node`, `arrange` | `filePath, nodePath` | `file_path` → `filePath`, `path` → `nodePath` |
+| `structure`, `node` | `filePath, nodePath` | `file_path` → `filePath`, `path` → `nodePath` |
 | `update` | `filePath, nodePath, value` | Same JSON aliases |
 
 For example, `node("config.json", "items.0")` is unchanged. Named input
@@ -255,8 +256,6 @@ projections and explicit unsupported-content responses.
 | `push` | Appends to memory and may update ranks of referenced entries |
 | `/s [file]` | Saves the last request payload, including conversation content, to JSON; defaults to `last_request.json` |
 | `/reload` | Rebuild prompt/catalog from startup options and role/MCP files; preserve conversation; no JS module reload |
-| `reloadSchemas()` | Re-register schemas from already loaded modules; edited JS requires a restart |
-| `reloadTools()` | Close cached tool resources before clearing instances; it does not reload ESM modules or automatically rebind session contexts |
 
 Only `/execute` controls the shell tool; it does not gate every tool that can
 execute code or modify files. Completed effects persist when a turn fails or

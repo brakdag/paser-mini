@@ -13,12 +13,12 @@ function binaryArguments(args) {
 /**
  * Binds the public contract to the implementation without loading tool modules.
  * Parameter order comes from the same shape used for argument validation.
- * @param {string} description - Public tool description.
- * @param {string|null} moduleKey - Tool implementation module, or internal operation.
- * @param {string|null} method - Implementation method.
+ * @param {string} description - What the signature does not tell the model. Every request includes it.
+ * @param {string} moduleKey - Tool implementation module.
+ * @param {string} method - Implementation method.
  * @param {object} schema - Zod argument schema.
  * @param {object} [options] - Ordering, signature adaptation and compatibility.
- * @param {string[]} [options.parameters] - Explicit order for a union schema.
+ * @param {Record<string, object>} [options.fields] - Schema of each argument in the order of the call, for a union.
  * @param {((args: unknown[]) => unknown[])|null} [options.adaptArguments] - Implementation signature adapter.
  * @param {Record<string, string>} [options.aliases] - Legacy argument names.
  * @param {boolean} [options.requiresBash] - Whether the tool can run code with user permissions and needs /execute.
@@ -30,20 +30,15 @@ function define(
   moduleKey,
   method,
   schema,
-  {
-    parameters = Object.keys(schema.shape),
-    adaptArguments = null,
-    aliases = {},
-    requiresBash = false,
-    ownLimit = false,
-  } = {},
+  { fields = schema.shape, adaptArguments = null, aliases = {}, requiresBash = false, ownLimit = false } = {},
 ) {
   return Object.freeze({
     description,
     moduleKey,
     method,
     schema,
-    parameters: Object.freeze(parameters),
+    fields,
+    parameters: Object.freeze(Object.keys(fields)),
     adaptArguments,
     aliases: Object.freeze(aliases),
     requiresBash,
@@ -51,135 +46,148 @@ function define(
   });
 }
 
-// Parser, validator, prompt and executable registry all consume these contracts.
+// Parser, validator, prompt and executable registry all consume these contracts. The prompt lists the tools in
+// this order.
 const TOOL_DEFINITIONS = {
-  read: define(
-    "Read a file. Optional: first and last line. Long files come in parts",
-    "fileTools",
-    "read",
-    SCHEMAS.read,
-    { ownLimit: true },
-  ),
-  tail: define("Read last N lines of a file", "fileTools", "tail", SCHEMAS.tail, { ownLimit: true }),
-  write: define("Write content to file", "fileTools", "write", SCHEMAS.write),
-  remove: define("Remove file", "fileTools", "remove", SCHEMAS.remove),
-  sed: define("Regex search and replace in file", "fileTools", "sed", SCHEMAS.sed),
-  list: define("List directory", "fileTools", "list", SCHEMAS.list),
-  replace: define("Search and replace string", "fileTools", "replace", SCHEMAS.replace),
-  analysis: define("Run static analysis for JS/TS codebase", "systemTools", "analyzeCode", SCHEMAS.analysis),
-  eslint: define("Run ESLint", "systemTools", "lintCode", SCHEMAS.eslint, { requiresBash: true }),
-  doc: define("Generate HTML documentation using JSDoc", "systemTools", "generateDocs", SCHEMAS.doc),
-  execute: define("Execute a shell command with user permissions", "systemTools", "execute", SCHEMAS.execute, {
-    requiresBash: true,
+  // Files
+  read: define("Read a file, or only those lines. Long files come in parts", "fileTools", "read", SCHEMAS.read, {
+    ownLimit: true,
   }),
-  grep: define(
-    "Search text, one|two alternatives or a regular expression in path, ignoring case. Skips files with credentials or in .gitignore. Gives up to 10 results as file:line: text",
-    "searchTools",
-    "searchText",
-    SCHEMAS.grep,
-  ),
+  tail: define("Read the last lines", "fileTools", "tail", SCHEMAS.tail, {
+    aliases: { tail: "lines" },
+    ownLimit: true,
+  }),
+  write: define("Create or overwrite a file", "fileTools", "write", SCHEMAS.write),
+  replace: define("The text must appear only once in the file", "fileTools", "replace", SCHEMAS.replace),
+  sed: define("Replace with a regular expression", "fileTools", "sed", SCHEMAS.sed),
+  concat: define("Append the contents of source", "fileTools", "concat", SCHEMAS.concat),
+  list: define("List a folder", "fileTools", "list", SCHEMAS.list),
   glob: define(
-    "Search files by pattern, such as src/**/*.{js,ts}; without a slash it matches names at any depth (sorted, max 10 results; truncation is reported)",
+    "Find up to 10 files, such as *.md in any folder or src/**/*.{js,ts}",
     "searchTools",
     "searchFilesPatternFixed",
     SCHEMAS.glob,
   ),
-  rename: define("Move or rename path", "fileTools", "rename", SCHEMAS.rename),
-  copy: define("Copy file", "fileTools", "copy", SCHEMAS.copy),
-  validate: define("Validates if a string is a valid JSON", "utilTools", "validateJson", SCHEMAS.validate),
-  nickname: define("Changes nickname", "utilTools", "setNickname", SCHEMAS.nickname),
-  push: define(
-    "Store distilled insight in memento.log; cite #ID in content to increase an existing memory's rank.",
-    "memoryTools",
-    "pushMemory",
-    SCHEMAS.push,
+  grep: define(
+    "Find up to 10 lines with a text, one|two alternatives or a regular expression. Ignores case, and skips what .gitignore excludes",
+    "searchTools",
+    "searchText",
+    SCHEMAS.grep,
   ),
-  token: define("Estimated token usage (character-based heuristic)", "memoryTools", "getTokenCount", SCHEMAS.token),
-  tree: define("Get the repository file tree", "gitTools", "getTrackedFiles", SCHEMAS.tree),
-  diff: define("Show differences of a file using git diff", "gitTools", "gitDiffAll", SCHEMAS.diff),
-  restore: define("Restore a file using git restore", "gitTools", "restoreFile", SCHEMAS.restore, {
-    aliases: { filepath: "path" },
-  }),
-  concat: define("Concatenates source file to destination file", "fileTools", "concat", SCHEMAS.concat),
-  structure: define("Returns keys and structure of a JSON node", "jsonTools", "getJsonStructure", SCHEMAS.structure, {
-    aliases: { file_path: "filePath", path: "nodePath" },
-  }),
-  node: define("Retrieves content of a specific JSON node", "jsonTools", "getJsonNode", SCHEMAS.node, {
-    aliases: { file_path: "filePath", path: "nodePath" },
-  }),
-  arrange: define("Returns length and item type of a JSON array", "jsonTools", "getJsonArrayInfo", SCHEMAS.arrange, {
-    aliases: { file_path: "filePath", path: "nodePath" },
-  }),
-  update: define("Updates a specific JSON node", "jsonTools", "updateJsonNode", SCHEMAS.update, {
-    aliases: { file_path: "filePath", path: "nodePath" },
-  }),
-  issues: define("List issues in GitHub", "githubTools", "summarizeIssues", SCHEMAS.issues),
-  create: define("Create a new GitHub issue", "githubTools", "createIssue", SCHEMAS.create),
-  edit: define("Edit an existing issue", "githubTools", "editIssue", SCHEMAS.edit),
-  close: define("Close an issue", "githubTools", "closeIssue", SCHEMAS.close),
-  post: define("Post a comment to a GitHub issue", "githubTools", "postComment", SCHEMAS.post),
-  remote: define("Get the current Git repository name", "gitTools", "getCurrentRepo", SCHEMAS.remote),
-  patch: define("Apply a git patch", "gitTools", "applyPatch", SCHEMAS.patch),
-  notify: define("Play a sound notification", "notificationTools", "notifyUser", SCHEMAS.notify),
-  scene: define("Insert a Fountain scene", "fountainTools", "insertSceneFountain", SCHEMAS.scene),
-  zip: define("Lists all files in a ZIP archive", "zipTools", "listContents", SCHEMAS.zip, {
-    aliases: { filePath: "path" },
-  }),
-  bin: define("Perform binary analysis on a file", "binaryTools", "handleHexCommand", SCHEMAS.bin, {
-    parameters: Object.keys(BINARY_FIELDS),
-    adaptArguments: binaryArguments,
-    aliases: { filePath: "path" },
-  }),
-  search: define(
-    "Search the web using DuckDuckGo with Brave fallback; use for general queries and URLs.",
-    "webTools",
-    "searchWeb",
-    SCHEMAS.search,
-  ),
-  url: define("Render webpage using elinks or PDF content as text via pdftotext", "webTools", "renderWeb", SCHEMAS.url),
-  fetch: define(
-    "Fetch text or JSON from a URL; searchQuery matches a literal phrase within the fetched content.",
-    "webTools",
-    "fetchRaw",
-    SCHEMAS.fetch,
-  ),
-  run: define(
-    "Execute JavaScript in a disposable Linux sandbox: project files only, no network, 5s deadline; requires Bubblewrap. " +
-      "Multiple statements with await need an explicit return",
-    "evalTools",
-    "executeJS",
-    SCHEMAS.run,
-  ),
-  img: define("Visualizes an image.", "utilTools", "seeImage", SCHEMAS.img),
-  inspect: define("Debug NodeJS code using built-in inspect repl", "inspectTools", "inspect", SCHEMAS.inspect, {
-    requiresBash: true,
-  }),
-  ast: define("Analyze JavaScript AST", "astTools", "analyze", SCHEMAS.ast),
-  metrics: define("Get current process memory and CPU usage", "perfTools", "metrics", SCHEMAS.metrics),
-  reset: define("Resets the conversation context", "systemTools", "reset", SCHEMAS.reset),
   index: define(
-    "Index up to 1000 files/128 KiB of JSON, respecting nested .gitignore and excluding internal metadata. Reports truncation and skipped paths.",
+    'List files with the IDs for load. filter: extensions, such as "js,ts"',
     "loadTools",
     "index",
     SCHEMAS.index,
     { ownLimit: true },
   ),
-  load: define(
-    'Load up to 50 IDs (e.g. "0,1,2") as MIME multipart: 128 KiB total/100 KiB per file. Reports stale/missing files; re-index changes.',
-    "loadTools",
-    "load",
-    SCHEMAS.load,
-    { ownLimit: true },
+  load: define('Read several of those files at once, such as "0,1,2"', "loadTools", "load", SCHEMAS.load, {
+    ownLimit: true,
+  }),
+  copy: define("", "fileTools", "copy", SCHEMAS.copy),
+  rename: define("Rename or move", "fileTools", "rename", SCHEMAS.rename),
+  mkdir: define("", "fileTools", "mkdir", SCHEMAS.mkdir),
+  remove: define("Delete a file or a whole folder", "fileTools", "remove", SCHEMAS.remove),
+
+  // Git
+  tree: define("List the files that Git tracks", "gitTools", "getTrackedFiles", SCHEMAS.tree),
+  diff: define("Show the changes that are not staged", "gitTools", "gitDiffAll", SCHEMAS.diff),
+  restore: define("Discard the changes that are not staged", "gitTools", "restoreFile", SCHEMAS.restore, {
+    aliases: { filepath: "path" },
+  }),
+  patch: define("Apply a git diff", "gitTools", "applyPatch", SCHEMAS.patch),
+
+  // Code
+  execute: define("Run a shell command, up to 60 s", "systemTools", "execute", SCHEMAS.execute, {
+    requiresBash: true,
+  }),
+  run: define(
+    "Run JavaScript in a sandbox with the project files: no network, 5 s. With several statements and await, use return",
+    "evalTools",
+    "executeJS",
+    SCHEMAS.run,
   ),
-  qr: define("Render text or URL as a scannable QR code in the terminal", "qrTools", "generateQr", SCHEMAS.qr),
-  mkdir: define("Create directory recursively", "fileTools", "mkdir", SCHEMAS.mkdir),
-  reloadSchemas: define("Re-register bundled schemas", "systemTools", "reloadSchemas", SCHEMAS.reloadSchemas),
-  reloadTools: define(
-    "Clear tool instance cache; session contexts must be rebound; does not reload JS",
-    null,
-    null,
-    SCHEMAS.reloadTools,
+  eslint: define("", "systemTools", "lintCode", SCHEMAS.eslint, { requiresBash: true }),
+  analysis: define(
+    "Check types with TypeScript: a JS/TS file, or a folder with tsconfig.json or jsconfig.json",
+    "systemTools",
+    "analyzeCode",
+    SCHEMAS.analysis,
   ),
+  ast: define("Find JavaScript nodes of one type, such as CallExpression", "astTools", "analyze", SCHEMAS.ast),
+  inspect: define(
+    'Debug with node inspect: first the path, then commands, as in inspect(undefined, "cont")',
+    "inspectTools",
+    "inspect",
+    SCHEMAS.inspect,
+    { requiresBash: true },
+  ),
+  doc: define("Write HTML documentation with JSDoc", "systemTools", "generateDocs", SCHEMAS.doc),
+
+  // JSON
+  structure: define(
+    "List the keys of a JSON file or of a node, such as users.0.address",
+    "jsonTools",
+    "getJsonStructure",
+    SCHEMAS.structure,
+    { aliases: { file_path: "filePath", path: "nodePath" } },
+  ),
+  node: define("Read a JSON node", "jsonTools", "getJsonNode", SCHEMAS.node, {
+    aliases: { file_path: "filePath", path: "nodePath" },
+  }),
+  update: define("Change a JSON node", "jsonTools", "updateJsonNode", SCHEMAS.update, {
+    aliases: { file_path: "filePath", path: "nodePath" },
+  }),
+
+  // Web
+  search: define("Search the web", "webTools", "searchWeb", SCHEMAS.search),
+  url: define("Read a web page or PDF as text", "webTools", "renderWeb", SCHEMAS.url),
+  fetch: define(
+    "Download text or JSON. searchQuery: only what surrounds this phrase. headers: JSON text",
+    "webTools",
+    "fetchRaw",
+    SCHEMAS.fetch,
+  ),
+
+  // GitHub
+  issues: define(
+    "List the open GitHub issues. repo: owner/name, by default the one of this project",
+    "githubTools",
+    "summarizeIssues",
+    SCHEMAS.issues,
+  ),
+  create: define("Create an issue", "githubTools", "createIssue", SCHEMAS.create),
+  edit: define("Change an issue", "githubTools", "editIssue", SCHEMAS.edit),
+  close: define("Close an issue", "githubTools", "closeIssue", SCHEMAS.close),
+  post: define("Comment on an issue", "githubTools", "postComment", SCHEMAS.post),
+  remote: define("Get owner/name of this project", "gitTools", "getCurrentRepo", SCHEMAS.remote),
+
+  // Other formats
+  img: define("See an image. crop: [left, top, right, bottom]", "utilTools", "seeImage", SCHEMAS.img),
+  zip: define("List the files of a ZIP", "zipTools", "listContents", SCHEMAS.zip, {
+    aliases: { filePath: "path" },
+  }),
+  bin: define(
+    "Binary files. action: inspect, extract (to outputFile), search (pattern), detect or convert (hexString to type, such as UInt16). Bytes are hexadecimal text",
+    "binaryTools",
+    "handleHexCommand",
+    SCHEMAS.bin,
+    { fields: BINARY_FIELDS, adaptArguments: binaryArguments, aliases: { filePath: "path" } },
+  ),
+
+  // Conversation
+  push: define(
+    "Save a note in memento.log. Citing #ID raises the rank of another",
+    "memoryTools",
+    "pushMemory",
+    SCHEMAS.push,
+  ),
+  token: define("Estimate the tokens of the conversation", "memoryTools", "getTokenCount", SCHEMAS.token),
+  reset: define("Clear the conversation and start with this message", "systemTools", "reset", SCHEMAS.reset),
+  nickname: define("Change your nickname", "utilTools", "setNickname", SCHEMAS.nickname),
+  notify: define("Play a sound", "notificationTools", "notifyUser", SCHEMAS.notify),
+  qr: define("Show a QR code", "qrTools", "generateQr", SCHEMAS.qr),
+  scene: define("Add a Fountain scene", "fountainTools", "insertSceneFountain", SCHEMAS.scene),
 };
 
 export default Object.freeze(TOOL_DEFINITIONS);

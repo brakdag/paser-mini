@@ -37,14 +37,9 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
 
 ### Menos tokens
 
-- [ ] **D41 · Media · M · Un catálogo más corto y más claro.**
-  - **Problema:** el prompt ofrece 53 herramientas, pero en el registro de este repositorio (103 sesiones, 860 llamadas) se usaron 10: `read`, `grep`, `replace`, `execute`, `list`, `glob`, `write`, `eslint`, `tail` y `remove`. `reloadTools` hasta rompe otras: deja `token`, `reset` y `nickname` fallando hasta reiniciar. Las firmas no indican qué es opcional ni qué valores se aceptan, así que el modelo lo descubre fallando. El texto dice que las herramientas devuelven `undefined`, pero recibe `[write] ✓ OK`.
-  - **Dónde:** `src/infrastructure/toolDefinitions.js`, `registry.js` y `systemInstruction.json`.
-  - **Propuesta:** quitar `reloadTools`, `reloadSchemas` y `metrics`, y revisar las de uso puntual (`scene`, `qr`, `notify`, `validate`). Generar las firmas desde Zod, por ejemplo `grep(query, path?)`, también para MCP. Hacer opcional `repo` en `post`, como en las demás. Corregir el texto y aclarar que la Ə se puede escribir como `\u018f`.
-
 - [ ] **D43 · Media · M · Medir los tokens reales.**
   - **Problema:** el lema es «Cada token cuenta», pero no se cuentan: se descarta el `usage` que informan los proveedores y se muestra una estimación por caracteres.
-  - **Propuesta:** guardar entrada, salida, razonamiento y caché de cada pedido, y mostrar el total del turno y de la sesión con `/usage`. Sirve de base para D41 y D44.
+  - **Propuesta:** guardar entrada, salida, razonamiento y caché de cada pedido, y mostrar el total del turno y de la sesión con `/usage`. Sirve de base para D44.
 
 - [ ] **D44 · Media · M · Medir si el agente completa tareas.**
   - **Problema:** las pruebas verifican el código, no al agente. Cambiar el prompt, el catálogo o el protocolo de la Ə es hoy una apuesta, y D25 mostró que ese protocolo choca con las llamadas nativas de Gemini.

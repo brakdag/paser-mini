@@ -69,7 +69,7 @@ inventory now contains **104 diagnostics** (0 in production, 104 in tests).
 
 Typing the simulated process and the assertion message in two tests (2026-12-23) leaves
 **97 diagnostics**, all in tests. Removing the `snapshot` tool (2026-12-26) leaves **96**,
-and the changes up to the removal of the prompt cache (2026-12-27), **91**.
+and removing the prompt cache and five tools (2026-12-27), **90**.
 
 ## Maintaining the inventory
 

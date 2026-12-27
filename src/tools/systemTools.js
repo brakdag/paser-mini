@@ -4,7 +4,6 @@ import { createRequire } from "node:module";
 import PathValidator from "../utils/pathValidator.js";
 import runCommand from "../utils/runCommand.js";
 import { commandEnvironment, hideCredentials } from "../shared/environment.js";
-import { registerSchemas } from "../infrastructure/schemaRegistry.js";
 
 const EXEC_TIMEOUT_MS = 60000;
 const require = createRequire(import.meta.url);
@@ -167,16 +166,6 @@ export class SystemTools {
     await fs.mkdir(safeOutputDir, { recursive: true });
     await this.#runTool("jsdoc", "jsdoc.js", [safeTargetPath, "-d", safeOutputDir]);
     return `Documentation successfully generated in: ${safeOutputDir}`;
-  }
-
-  /**
-   * Re-registers the bundled schemas into the validator.
-   * @returns {Promise<string>} Confirmation of the reload.
-   * @throws {Error} If the reload fails.
-   */
-  async reloadSchemas() {
-    await registerSchemas();
-    return "Bundled schemas successfully re-registered.";
   }
 
   /**

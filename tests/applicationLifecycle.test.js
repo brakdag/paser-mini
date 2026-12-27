@@ -393,7 +393,7 @@ cliStops.forEach((mode) => {
   });
 });
 
-test("tool reload and permanent shutdown share cleanup and reject late acquisitions", async (t) => {
+test("tool shutdown shares its cleanup and rejects late acquisitions", async (t) => {
   const options = await fixture(t);
   const registryUrl = new URL("../src/infrastructure/registry.js", import.meta.url).href;
   const result = spawnSync(
@@ -409,12 +409,13 @@ test("tool reload and permanent shutdown share cleanup and reject late acquisiti
     let closed = 0;
     first.close = async () => { closed += 1; };
     const acquiring = assert.rejects(getToolInstance('loadTools'), /shutting down/);
-    const reload = shutdownTools();
-    assert.equal(shutdownTools(true), reload);
+    const shutdown = shutdownTools();
+    assert.equal(shutdownTools(), shutdown);
+    await assert.rejects(getToolInstance('inspectTools'), /shutting down/);
     await acquiring;
-    await reload;
+    await shutdown;
     assert.equal(closed, 1);
-    assert.equal(shutdownTools(), reload);
+    assert.equal(shutdownTools(), shutdown);
     await assert.rejects(getToolInstance('inspectTools'), /shutting down/);
   `,
     ],
@@ -449,8 +450,7 @@ test("tool cleanup continues after synchronous and asynchronous close failures",
       return true;
     });
     assert.deepEqual(events, ['first', 'second', 'third']);
-    assert.notEqual(await getToolInstance('inspectTools'), first);
-    await shutdownTools(true);
+    await assert.rejects(getToolInstance('inspectTools'), /shutting down/);
   `,
     ],
     options,

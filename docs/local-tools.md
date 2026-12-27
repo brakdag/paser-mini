@@ -95,7 +95,7 @@ the lines that they have and the call that goes on:
 ```
 
 Lines end at each line feed, and the answer keeps carriage returns. A line that does not fit is cut, and the
-answer says how long it is. Files of more than 20 MB are refused; `tail(path, n)` reads the end of any file.
+answer says how long it is. Files of more than 20 MB are refused; `tail(path, lines)` reads the end of any file.
 The numbers that `grep` gives can be used in `read`.
 
 ## Text encoding
@@ -109,16 +109,28 @@ without changing the file, because rewriting it would lose its accented letters.
 Tool calls need only an opening marker: `Əread("README.md")`. The closing
 parenthesis ends the call; a trailing `ə` is optional for compatibility. Prefix
 each call with `Ə`. Both schwa characters are reserved as markers and must not
-appear inside tool arguments. Arguments are literal values
+appear inside tool arguments, where a call writes `\u018f` and `\u0259` instead.
+Arguments are literal values
 (strings, numbers, booleans, null, arrays and objects), with `undefined` for an
 omitted positional parameter. Bare and dotted names remain accepted as strings.
 Expressions, interpolation, spread arguments and incomplete blocks are rejected.
 
 `src/infrastructure/toolDefinitions.js` binds each tool's description, schema,
-parameter order and implementation. It replaces `registry_positional.json`.
-The parser, validator, executable registry and generated prompt use this catalog.
-`execute`, `eslint` and `inspect` can run code with user permissions. They are listed as
-requiring `/execute` and are rejected until the user enables it.
+parameter order and implementation. The parser, validator, executable registry and
+generated prompt use this catalog.
+`execute`, `eslint` and `inspect` can run code with user permissions. The prompt names them
+as requiring `/execute`, and they are rejected until the user enables it.
+
+The prompt shows the call of each tool, written from its schema (`toolSignature.js`):
+
+| Where | What the model sees |
+| --- | --- |
+| In the prompt, which every request includes | `read(path, from?, to?)`, with `?` in the arguments that a call can leave out |
+| After a rejected call | The reason and the types: `Validation: from: … Use read(path, from?: number, to?: number)` |
+| MCP tools, always with types | `mcp_shop_price(item, currency?: "ARS"\|"USD")`, and the first sentence of the description |
+
+A description only says what the call does not, and a test keeps the whole prompt under 4,000 characters.
+`/sp` shows it.
 
 For a guided console session, type `! fastfetch` or `! git status`.
 The space is optional and `/run <command>` is an alias. `!` always executes the command you wrote, independently of `/execute`, pure
@@ -189,8 +201,7 @@ and leaves the session prompt and tool registry unchanged so it can be retried.
 
 `concat(destination, source)` now appends the **source file's contents**, rather
 than treating its path as text. Both paths must be inside the project and the
-result is limited to 100 KiB. `push` accepts one argument. `reloadSchemas()`
-re-registers bundled schemas; loading edited modules requires restarting.
+result is limited to 100 KiB. `push` accepts one argument.
 `bin` preserves its flat public signature and adapts its last four parameters
 into the implementation's options object. Its schema requires fields according
 to the selected action.

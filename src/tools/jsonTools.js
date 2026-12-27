@@ -120,27 +120,6 @@ export default class JsonTools {
   }
 
   /**
-   * Gets information about a JSON array.
-   * @param {string} filePath - Path to the JSON file.
-   * @param {string} pathStr - Path to the array.
-   * @returns {Promise<string>} JSON string with array info.
-   */
-  async getJsonArrayInfo(filePath, pathStr) {
-    const data = await this.#loadJson(filePath);
-    const parts = this.#parsePath(pathStr);
-    const target = this.#getByPath(data, parts);
-
-    if (!Array.isArray(target)) {
-      throw new Error(`Path '${pathStr}' does not point to an array.`);
-    }
-
-    return JSON.stringify({
-      length: target.length,
-      itemType: target.length > 0 ? typeof target[0] : "unknown",
-    });
-  }
-
-  /**
    * Updates a value in a JSON file.
    * @param {string} filePath - Path to the JSON file.
    * @param {string} pathStr - Path to the node.
