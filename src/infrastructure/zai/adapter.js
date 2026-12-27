@@ -86,7 +86,6 @@ export default class ZaiAdapter extends OpenAICompatibleAdapter {
    * @returns {Promise<string[]>} Model identifiers in catalog order.
    */
   async _fetchModels() {
-    const response = await this.client.get("/models");
-    return response.data.data.map(({ id }) => id);
+    return this._readCatalog();
   }
 }

@@ -242,11 +242,18 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
   }
 
   /**
+   * @returns {Promise<string[]>} Model identifiers, in the order of the catalog.
+   */
+  async _readCatalog() {
+    const response = await this.client.get("/models", { timeout: this.catalogTimeoutMs });
+    return response.data.data.map(({ id }) => id);
+  }
+
+  /**
    * Hook for provider-specific catalogs.
    * @returns {Promise<string[]>} Model identifiers.
    */
   async _fetchModels() {
-    const response = await this.client.get("/models");
-    return response.data.data.map(({ id }) => id).sort();
+    return (await this._readCatalog()).sort();
   }
 }

@@ -1,4 +1,7 @@
+import { createRequire } from "node:module";
 import { Command } from "commander";
+
+const { version } = createRequire(import.meta.url)("../../package.json");
 
 /** Short names of several letters, which commander does not accept as option flags. */
 const ALIASES = new Map([
@@ -46,6 +49,19 @@ function expandAliases(args, program) {
 }
 
 /**
+ * Joins the words that go after the options, so that `paser-mini Explain this project` works without quotes.
+ * @param {string[]} words - Arguments that are not options.
+ * @param {string} [message] - Value of --message.
+ * @returns {string|undefined} Initial message.
+ * @throws {Error} If there are two messages.
+ */
+function initialMessage(words, message) {
+  if (!words.length) return message;
+  if (message !== undefined) throw new Error("Give the initial message once: with --message or after the options");
+  return words.join(" ");
+}
+
+/**
  * Parses CLI arguments without starting a session.
  * @param {string[]} [argv] - Arguments including the Node executable and script.
  * @returns {object} The CLI options, with an explicit pure-mode flag and the limits of a turn.
@@ -56,6 +72,8 @@ export default function parseCliOptions(argv = process.argv) {
   program
     .name("paser-mini")
     .description("Minimalist Autonomous Agent (JS Port)")
+    .version(version, "-v, --version", "Show the version")
+    .argument("[message...]", "Initial message, the same as --message")
     .option("--pipeline", "Read stdin as one document, write the reply and exit")
     .option("-m, --message <message>", "Initial message to send")
     .option("--system-instruction <instruction>", "Custom system instructions (alias: -si)")
@@ -70,14 +88,14 @@ export default function parseCliOptions(argv = process.argv) {
       "--max-requests <number>",
       `Stop a turn after this many requests to the model (default: ${UNATTENDED_LIMITS.maxRequests} with --pipeline and --github-mode, none otherwise)`,
     )
-    .option("--trust-project", "Use the project's MCP servers, endpoints, shell access, role and .env in this run")
-    .allowExcessArguments();
+    .option("--trust-project", "Use the project's MCP servers, endpoints, shell access, role and .env in this run");
   program.parse(expandAliases(argv, program));
 
   const options = program.opts();
   if (options.pipeline && options.githubMode) throw new Error("--pipeline cannot be combined with --github-mode");
   return {
     ...options,
+    message: initialMessage(program.args, options.message),
     limits: turnLimits(options),
     pureMode: options.systemInstruction === false,
     systemInstruction: typeof options.systemInstruction === "string" ? options.systemInstruction : undefined,

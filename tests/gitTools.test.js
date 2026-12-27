@@ -51,6 +51,15 @@ describe("gitTools", () => {
     assert.deepStrictEqual(files, ["base.txt", "other.txt"]);
   });
 
+  it("should list the names exactly, so that the other tools find the files", async (t) => {
+    const names = ["Diagnóstico.md", 'with "quotes" and\ttab.txt', "日本.txt"];
+    await Promise.all(names.map((name) => fs.writeFile(path.join(repoDir, name), "text")));
+    await git(repoDir, ["add", ...names]);
+    t.after(() => git(repoDir, ["rm", "-f", "--quiet", ...names]));
+    const files = await gitTools.getTrackedFiles();
+    names.forEach((name) => assert.ok(files.includes(name), name));
+  });
+
   it("should apply a patch delivered through stdin", async () => {
     const patchContent = `diff --git a/created.txt b/created.txt
 new file mode 100644

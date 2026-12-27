@@ -61,6 +61,9 @@ global values win. Other settings live in `.paser-mini/config/config.json`:
 `thinking_level` and `max_tokens`. Embedded callers can set temporary values without saving them.
 Changing files externally does not reload an existing ConfigManager;
 `/reload` rebuilds the prompt/catalog, not this JSON configuration instance.
+Without `rpm_limit`, set with `/rpm <n>`, there are up to 15 requests per minute, which fits in
+most free plans. A custom endpoint in this computer or in a private network has no limit.
+`/config` shows the one in use.
 `/mchk` stores `unavailable_models` as lists keyed by provider ID and replaces only
 the current provider's list. It hides models rejected with HTTP 400, 403, 404, 405,
 410 or 422; quota, credential, server and network failures keep them listed. Lists

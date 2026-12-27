@@ -104,6 +104,9 @@ The numbers that `grep` gives can be used in `read`.
 without changing the file, because rewriting it would lose its accented letters.
 `read` shows such a file as Windows-1252, after a warning, and rejects binary files.
 
+`update` only changes the value that it receives. The indentation, the line breaks, the final
+line and the lists written on one line stay as they were.
+
 ## Local tool call contract
 
 Tool calls need only an opening marker: `Əread("README.md")`. The closing

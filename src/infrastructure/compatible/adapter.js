@@ -1,3 +1,4 @@
+import { BlockList, isIP } from "node:net";
 import OpenAICompatibleAdapter from "../openAICompatibleAdapter.js";
 import { customCredential } from "../../shared/environment.js";
 
@@ -36,6 +37,26 @@ function endpoint(configManager) {
   };
 }
 
+/** Addresses of this computer and of private networks. */
+const PRIVATE_ADDRESSES = new BlockList();
+PRIVATE_ADDRESSES.addSubnet("127.0.0.0", 8);
+PRIVATE_ADDRESSES.addSubnet("10.0.0.0", 8);
+PRIVATE_ADDRESSES.addSubnet("172.16.0.0", 12);
+PRIVATE_ADDRESSES.addSubnet("192.168.0.0", 16);
+PRIVATE_ADDRESSES.addAddress("::1", "ipv6");
+PRIVATE_ADDRESSES.addSubnet("fc00::", 7, "ipv6");
+
+/**
+ * @param {string} address - Endpoint.
+ * @returns {boolean} Whether it is a server of the user, in this computer or network.
+ */
+function isOwnServer(address) {
+  const host = new URL(address).hostname.replace(/^\[|\]$/g, "");
+  const family = isIP(host);
+  if (!family) return host === "localhost" || host.endsWith(".local");
+  return PRIVATE_ADDRESSES.check(host, family === 6 ? "ipv6" : "ipv4");
+}
+
 /** Adapter for a user-configured endpoint. */
 export default class CompatibleAdapter extends OpenAICompatibleAdapter {
   asksForUsage = true;
@@ -49,6 +70,8 @@ export default class CompatibleAdapter extends OpenAICompatibleAdapter {
    */
   constructor(session) {
     super(session, endpoint(session.configManager));
+    // A server of the user has no quota, and waiting four seconds between requests would only slow it down.
+    if (isOwnServer(this.client.defaults.baseURL)) this.defaultRpm = Infinity;
   }
 
   /**

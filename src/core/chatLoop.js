@@ -1,5 +1,6 @@
 import { runCancellable } from "../shared/cancellation.js";
 import logger from "../shared/logger.js";
+import failureAdvice from "./failureAdvice.js";
 
 /** Interactive terminal loop: reads input, dispatches commands and reports failed turns. */
 export default class ChatLoop {
@@ -105,8 +106,9 @@ export default class ChatLoop {
       if (!this.#session.stopRequested) ui.displayInfo("Agent interrupted. Processing new request...");
     } else if (error.name === "APIError") {
       const status = error.response?.status || error.code || error.name;
-      const advice = error.canRetry === false ? "" : "; please try again in a moment";
-      ui.displayError(`AI connection error (${status}): ${error.message}. The session remains active${advice}.`);
+      const advice = failureAdvice(error);
+      const next = `The session remains active${advice && `; ${advice}`}.`;
+      ui.displayError(`AI connection error (${status}): ${error.message}. ${next}`);
     } else if (error.name !== "TurnLimitError") {
       // TurnProcessor already displayed turn limits.
       ui.displayError(`Critical error in processTurn: ${error.message}`);

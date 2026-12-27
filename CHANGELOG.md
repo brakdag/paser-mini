@@ -25,6 +25,10 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - The system prompt is 17 % shorter, and says which arguments of each tool are optional. For MCP tools it also says what they accept, from the schema of the server.
 - Paser Mini starts 40 % faster. Node keeps its compiled modules in `~/.paser-mini/compile-cache/`, about 3 MB that can be deleted at any time.
 - A rejected tool call tells the model which one it was and how to write it. It used to say `repo: Required` without the name of the tool.
+- The words after the options are the initial message, as in `paser-mini Explain this project`. They were ignored.
+- A custom endpoint in this computer or in a private network no longer waits between requests. The common limit, 15 per minute, made each one wait four seconds. `/config` shows the limit in use instead of `N/A`.
+- After a failed request, the advice depends on the reason: `/trunc` if the conversation does not fit, the key, or `/models`. It used to be always to try again.
+- An expected problem, such as a missing key, is explained on one line, without the place in the code and without repeating it.
 - `post` uses the repository of the project if none is given, like the other GitHub tools. `list`, `diff`, `structure` and `node` can also be called without the argument that has an obvious value.
 - `/help`, `/tools`, `/sp`, `/clear`, `/think` and `/rpm` no longer interrupt the agent, like `/config`.
 - The standard input of commands is empty. The ones that read it used to wait until their time ran out.
@@ -36,6 +40,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - `/think [minimal|low|medium|high]` shows or sets how much the model thinks in Gemini, OpenRouter, Z.AI, GPT-OSS on Groq and NVIDIA Nemotron 3.5 Super. In Gemini the output limit follows the level automatically.
 
 - `/usage` shows the tokens of the last turn and of the session, as the provider counts them: input, cache, output and thinking.
+- `--version`, or `-v`.
 - `npm run check:models` looks for the default models in public catalogs, and GitHub runs it every week. A retired model is noticed before the first message of somebody fails. With `-- --live`, it asks the default model of each provider that has a key.
 
 ### Removed
@@ -68,6 +73,13 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - `issues` sends what matters of each issue, a quarter of the text. Each one used to arrive after a notice that said that it could not be shown.
 - `run` no longer fails when the result is a `BigInt`.
 - `update` with `undefined` as the value is refused. It deleted the node without saying so.
+- `update` only changes the value that it receives. It used to write the whole file again, with two spaces and without the final line.
+- `tree` gives names with accents as they are, so the other tools find the files.
+- `search` no longer fails if the results mention the word "captcha".
+- What the model writes between its calls, or after them, is shown.
+- `/connect` with something that is not a provider, such as `/connect .`, no longer connects to the first one that has something in common.
+- `/mcp` in a project without servers says so, instead of showing an error.
+- `/models` waits up to 15 seconds for a catalog. With some providers it could wait ten minutes, or forever.
 - `url` no longer takes up to 890 MB of memory with a page of 5 MB. Beyond 1 MB, it removes what the page does not show and reads its beginning.
 - Downloads, MCP tools and the code of `run` also stop when you interrupt the agent.
 - An interrupted message stays in the history, also after changing the model, and `/rewrite` can replace it.
@@ -94,6 +106,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - `.claude`, `.cursor` and `.gemini` are now protected from changes, because their settings can run commands.
 - The Git tools no longer run commands defined by the repository, such as `core.fsmonitor`, hooks, external diff programs and filters. Filters in your own Git configuration still work.
 - `diff` and `restore` no longer read or write files outside the project when a prepared repository points to them.
+- `session.log`, which has your conversations, can only be read by your user, and starts again when it reaches 5 MB.
 - `tree`, `diff` and `restore` refuse a `.git` that leads to the repository of another folder, such as a private one. Linked worktrees and submodules still work.
 - Text from models, tools and files can no longer send control sequences to the terminal, which could write to the clipboard, change the title or erase the screen.
 - Pasting text no longer runs the commands it contains. A line that started with `!` ran in your shell at once, without pressing Enter.

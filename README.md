@@ -38,7 +38,7 @@ the agent to access. The `paser_mini` npm command remains available as an alias.
 ## Usage
 
 ```bash
-paser-mini --message "Explain this project"
+paser-mini "Explain this project"
 paser-mini --no-system-instruction  # Pure chat
 ```
 

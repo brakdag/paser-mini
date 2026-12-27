@@ -78,6 +78,7 @@ export default class ApplicationLifecycle {
  */
 export async function runProcess(work, lifecycle) {
   const stopped = Promise.withResolvers();
+  const reported = new Set();
   let exitCode = 0;
   /**
    * Requests the same bounded cleanup for signals and fatal process errors.
@@ -86,6 +87,7 @@ export async function runProcess(work, lifecycle) {
   const stop = (error) => {
     if (error) {
       exitCode = 1;
+      reported.add(error);
       console.error("Paser Mini error:", describeError(error));
     }
     stopped.resolve();
@@ -123,7 +125,10 @@ export async function runProcess(work, lifecycle) {
       await lifecycle.close();
     } catch (error) {
       exitCode = 1;
-      console.error("Paser Mini shutdown error:", describeError(error));
+      // A failed session gives its error again to whoever closes it.
+      const failures = (error.errors ?? [error]).filter((failure) => !reported.has(failure));
+      if (failures.length)
+        console.error("Paser Mini shutdown error:", failures.map((one) => describeError(one)).join("\n"));
     }
     process.stderr.off("error", ignoreClosedStderr);
     process.off("SIGINT", signal);

@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import parseCliOptions from "../src/core/cliOptions.js";
 import { SystemPromptManager } from "../src/core/systemPromptManager.js";
 import mcpManager from "../src/infrastructure/mcpManager.js";
@@ -104,6 +107,29 @@ test("aliases of several letters are expanded only where an option is expected",
   assert.equal(parse("-m", "Hello", "-nsi").pureMode, true);
   assert.equal(parse("--", "-nsi").pureMode, false);
   assert.equal(parse("extra", "-nsi").pureMode, true);
+});
+
+test("the words after the options are the initial message", () => {
+  /**
+   * @param {...string} args - User arguments.
+   * @returns {string|undefined} Initial message.
+   */
+  const message = (...args) => parseCliOptions(["node", "paser-mini", ...args]).message;
+  assert.equal(message(), undefined);
+  assert.equal(message("hola"), "hola");
+  assert.equal(message("Explain", "this", "--max-requests", "3", "project"), "Explain this project");
+  assert.equal(message("--pipeline", "Summarize"), "Summarize");
+  assert.equal(message("--", "-nsi"), "-nsi");
+  assert.throws(() => message("-m", "one", "two"), /Give the initial message once/);
+});
+
+test("--version shows the version of the package and ends", async () => {
+  const main = fileURLToPath(new URL("../src/main.js", import.meta.url));
+  const { version } = JSON.parse(await fs.readFile(new URL("../package.json", import.meta.url), "utf8"));
+  ["--version", "-v"].forEach((flag) => {
+    const result = spawnSync(process.execPath, [main, flag], { encoding: "utf8" });
+    assert.deepEqual([result.status, result.stdout, result.stderr], [0, `${version}\n`, ""]);
+  });
 });
 
 test("the last system instruction option wins when positive and negative flags are combined", () => {

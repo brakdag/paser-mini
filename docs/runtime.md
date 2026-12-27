@@ -5,7 +5,7 @@ installation, credentials and configuration scopes, see the [operating reference
 
 ## Session history and diagnostics
 
-`.paser-mini/log/session.log` keeps the conversation and model tool events for context recovery. Its format and recording behavior are unchanged.
+`.paser-mini/log/session.log` keeps the conversation and model tool events for context recovery. Only your user can read it. When it reaches 5 MB, the next start begins another one and keeps the previous one as `session.log.1`.
 
 The technical file `.paser-mini/log/paser_mini.log` is **disabled by default**. Existing technical logs are left untouched in normal use. Enable diagnostics explicitly when investigating a problem:
 
@@ -101,7 +101,8 @@ contract, resource handling and Fountain/QR behavior.
 ## Command Line Arguments
 | Argument | Short | Description |
 | :--- | :--- | :--- |
-| `--message` | `-m` | Initial message to send |
+| `--message` | `-m` | Initial message to send. The words after the options are the same: `paser-mini Explain this project` |
+| `--version` | `-v` | Show the version |
 | `--system-instruction` | `-si` | Provide custom system instructions |
 | `--inject-system-instruction` | `-isi` | Inject instruction at the start of system prompt |
 | `--file-system-instruction` | `-fsi` | Path to file for system instruction injection |
@@ -109,6 +110,9 @@ contract, resource handling and Fountain/QR behavior.
 | `--github-mode` | | Run in GitHub mode (process issues with #ai-assistance) |
 | `--max-requests` | | Stop a turn after this many requests to the model: 100 with `--pipeline` and `--github-mode`, no limit otherwise |
 | `--trust-project` | | Use everything that [needs approval](operations.md#project-trust) in the project, only in this run |
+
+An expected problem, such as a missing key, is explained on one line. The place in the code is only shown for a
+defect, or with [diagnostics](#session-history-and-diagnostics) on.
 
 `--no-system-instruction` skips prompt injections and MCP initialization. Tool
 syntax in replies is displayed as text. An explicitly empty custom prompt

@@ -1,5 +1,6 @@
 import fs from "fs/promises";
 import PathValidator from "../utils/pathValidator.js";
+import editJson from "../utils/jsonEdit.js";
 import { readEditableText } from "../utils/textFile.js";
 
 /**
@@ -128,9 +129,11 @@ export default class JsonTools {
    */
   async updateJsonNode(filePath, pathStr, value) {
     const safePath = PathValidator.getSafeMutationPath(filePath);
-    const data = JSON.parse(await readEditableText(safePath));
+    const text = await readEditableText(safePath);
     const parts = this.#parsePath(pathStr);
-    const updatedData = this.#setByPathImmutable(data, parts, value);
-    await fs.writeFile(safePath, JSON.stringify(updatedData, null, 2), "utf8");
+    const updatedData = this.#setByPathImmutable(JSON.parse(text), parts, value);
+    // A new position far from the end of a list leaves gaps, which JSON writes as null.
+    const expected = JSON.parse(JSON.stringify(updatedData));
+    await fs.writeFile(safePath, editJson(text, parts, value, expected), "utf8");
   }
 }

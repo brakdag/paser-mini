@@ -58,29 +58,24 @@ class AICommands {
    * Resolves a provider argument (name, id, or index) to a provider entry.
    * @param {Array<object>} providers - The list of available providers.
    * @param {string} arg - The user-provided argument.
-   * @returns {object|null} The matched provider or null.
+   * @returns {object|null} The matched provider, or null if none or several match.
    * @private
    */
   static _resolveProvider(providers, arg) {
-    if (!arg) return null;
-
-    const normalized = arg.toLowerCase().replace(/[^a-z0-9]/gi, "");
-
-    const byId = providers.find((p) => p.id.toLowerCase() === normalized);
-    if (byId) return byId;
-
-    const byName = providers.find((p) => {
-      const pNorm = p.name.toLowerCase().replace(/[^a-z0-9]/gi, "");
-      return pNorm === normalized || pNorm.includes(normalized) || normalized.includes(pNorm);
-    });
-    if (byName) return byName;
-
-    const index = parseInt(arg, 10);
-    if (!Number.isNaN(index) && index >= 0 && index < providers.length) {
-      return providers[index];
-    }
-
-    return null;
+    /**
+     * @param {string} text - Name.
+     * @returns {string} Only its letters and digits, so that "z.ai" is ZAI.
+     */
+    const normalize = (text) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const wanted = normalize(arg);
+    if (!wanted) return null;
+    if (/^\d+$/.test(wanted)) return providers[Number(wanted)] ?? null;
+    const exact = providers.find(({ id, name }) => [normalize(id), normalize(name)].includes(wanted));
+    // Part of a name, or a name with more text, such as "cerebras.ai".
+    const similar = providers.filter(
+      ({ name }) => normalize(name).includes(wanted) || wanted.includes(normalize(name)),
+    );
+    return exact ?? (similar.length === 1 ? similar[0] : null);
   }
 
   /**
