@@ -266,7 +266,7 @@ every provider. See the
 EOF, `/exit` (and its aliases), SIGINT/SIGTERM, startup failures and unhandled
 process errors use one idempotent application shutdown. EOF drains queued input
 and the current turn before shutdown; `/exit` and termination signals cancel the
-active turn and [stop its command](runtime.md#stopping-commands-and-tools). Shutdown closes readline/spinners, closes
+active turn and [stop its command](runtime.md#stopping-commands-and-tools). Shutdown closes readline and
 MCP (including connections still being discovered), closes instantiated tool resources, deletes the
 [results that were saved for the agent](tool-results.md#size-limit) and awaits the session log flush. Normal exits use status 0, handled termination signals 130
 and fatal failures 1. Cleanup failure or timeout also uses 1.
@@ -299,6 +299,9 @@ reviewed type baseline provide incremental JS type control. Run
 `npm run check` before integration. Its test runner uses a temporary project and
 HOME; local credentials and state are excluded. No generated credentials or
 logs are removed as part of maintenance.
+
+Node keeps the compiled modules of Paser Mini in `~/.paser-mini/compile-cache/`, about 3 MB, so that the next
+start is faster. It can be deleted at any time, and `NODE_DISABLE_COMPILE_CACHE=1` turns it off.
 
 `.gitignore` excludes `.paser-mini/` at any depth (including old state under
 `src/core`), `.env` files except `.env.example`, default payload JSON,

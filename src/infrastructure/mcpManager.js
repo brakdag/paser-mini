@@ -1,6 +1,3 @@
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import fsp from "fs/promises";
 import path from "path";
 import { currentSignal } from "../shared/cancellation.js";
@@ -17,19 +14,30 @@ function isHttpConfig(config) {
 }
 
 /**
+ * Prepares a local server, which starts when a client connects.
+ * @param {object} options - Command, arguments and environment.
+ * @returns {Promise<object>} Unconnected transport.
+ */
+async function localTransport(options) {
+  const { StdioClientTransport } = await import("@modelcontextprotocol/sdk/client/stdio.js");
+  return new StdioClientTransport(options);
+}
+
+/**
  * McpManager orchestrates the lifecycle and communication of external MCP servers.
  * It reads the standard MCP configuration, spawns child processes, discovers tools,
  * and exposes them in a format compatible with the Paser Mini execution engine.
+ * The SDK is only loaded to connect a server, because it takes half a second and most projects have none.
  */
 class McpManager {
   /**
    * Initializes the McpManager with empty maps for clients, tools, and schemas.
    * @param {object} [options] - Injectable transport dependencies.
-   * @param {(options: object) => object} [options.createStdioTransport] - Factory for local server transports.
+   * @param {(options: object) => object|Promise<object>} [options.createStdioTransport] - Factory for local server transports.
    * @param {string} [options.configPath] - Configuration path for this project.
    */
   constructor({
-    createStdioTransport = (options) => new StdioClientTransport(options),
+    createStdioTransport = localTransport,
     configPath = path.join(process.cwd(), ".paser-mini", "config", "mcp.json"),
   } = {}) {
     this.createStdioTransport = createStdioTransport;
@@ -224,7 +232,10 @@ class McpManager {
       const resolvedConfig = this._resolveEnvVars(serverConfig);
       const safeServerName = serverName.replace(/[^a-zA-Z0-9_]/g, "_");
       this._assertServerNameFree(safeServerName);
-      transport = this._createTransport(serverName, resolvedConfig);
+      const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+      transport = await this._createTransport(serverName, resolvedConfig);
+      // Nobody would close a server that starts after the shutdown.
+      if (this.stopping) throw new Error("MCP manager is shutting down");
       if (!isHttpConfig(resolvedConfig)) this._forwardStderr(serverName, transport);
 
       client = new Client({ name: `paser-mini-${serverName}`, version: "1.0.0" }, { capabilities: {} });
@@ -280,16 +291,17 @@ class McpManager {
    * Creates the Streamable HTTP or stdio transport for a resolved server configuration.
    * @param {string} serverName - Logical server name.
    * @param {object} resolvedConfig - Configuration after environment substitution.
-   * @returns {object} Unconnected transport.
+   * @returns {Promise<object>} Unconnected transport.
    * @private
    */
-  _createTransport(serverName, resolvedConfig) {
+  async _createTransport(serverName, resolvedConfig) {
     if (isHttpConfig(resolvedConfig)) {
       logger.info(`[McpManager] Connecting to HTTP MCP server: ${serverName} at ${resolvedConfig.url}...`);
       const requestInit = {};
       if (resolvedConfig.headers) {
         requestInit.headers = resolvedConfig.headers;
       }
+      const { StreamableHTTPClientTransport } = await import("@modelcontextprotocol/sdk/client/streamableHttp.js");
       return new StreamableHTTPClientTransport(new URL(resolvedConfig.url), { requestInit });
     }
     logger.info(`[McpManager] Spawning stdio MCP server: ${serverName}...`);

@@ -1,6 +1,6 @@
 import chalk from "chalk";
-import stringWidth from "string-width";
 import { formatLine, readTable, splitCodeBlocks } from "./markdown.js";
+import stringWidth from "../utils/stringWidth.js";
 
 const MAX_TABLE_WIDTH = 115;
 const MIN_COLUMN_WIDTH = 5;

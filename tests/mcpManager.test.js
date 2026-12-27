@@ -209,6 +209,21 @@ test("disconnect queued during discovery prevents late publication and duplicate
   assert.equal(manager.clients.size, 0);
 });
 
+test("a server does not start if the application closes while the SDK is loading", async (t) => {
+  const connect = t.mock.method(Client.prototype, "connect", async () => {});
+  const manager = fixtureManager();
+  const transport = { close: t.mock.fn() };
+  /** @returns {Promise<object>} Transport that is ready after the shutdown, which had nothing to wait for. */
+  manager.createStdioTransport = async () => {
+    await manager.shutdown();
+    return transport;
+  };
+  await manager.connectServer("fixture", { command: "fake" });
+  assert.equal(connect.mock.callCount(), 0);
+  assert.equal(transport.close.mock.callCount(), 1);
+  assert.match(manager.errors.get("fixture"), /shutting down/);
+});
+
 test("close during discovery cannot publish a dead connection", async (t) => {
   mockServer(t);
   t.mock.method(Client.prototype, "listTools", async function discover() {
