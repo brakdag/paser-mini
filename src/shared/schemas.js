@@ -88,7 +88,13 @@ const SCHEMAS = {
   patch: z.object({ patch: z.string() }).strict(),
   post: z.object({ issue_number: z.number().int(), body: z.string(), repo: z.string() }).strict(),
   push: z.object({ data: z.any() }).strict(),
-  read: z.object({ path: z.string().min(1) }).strict(),
+  read: z
+    .object({
+      path: z.string().min(1),
+      from: z.number().int().min(1).optional(),
+      to: z.number().int().min(1).optional(),
+    })
+    .strict(),
   tail: z.object({ path: z.string().min(1), tail: z.union([z.number(), z.string()]) }).strict(),
   reloadSchemas: z.object({}).strict(),
   reloadTools: z.object({}).strict(),

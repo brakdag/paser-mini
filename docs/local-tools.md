@@ -74,7 +74,7 @@ writers sharing a global file must also be coordinated by the caller.
 | `\d+`, `^import`, `import .*from` | A regular expression, recognized by an escape, `.*`, `.+`, or `^` and `$` at the ends |
 
 If one reading finds nothing, the other is tried. A regular expression runs in a worker and stops after
-10 seconds. The answer has up to 10 lines, and says how many matches there are and in which other files.
+10 seconds. The answer has up to 10 lines, such as `src/main.js:20: text`, and says how many matches there are and in which other files.
 Files that are not UTF-8 are read as Windows-1252; binary files and those over 20 MB are not searched.
 
 `glob(pattern)` follows the usual rules, such as `src/**/*.{js,ts}`, ignores case and includes hidden
@@ -83,6 +83,20 @@ files. Without a slash, as in `*.md`, the pattern is a name and matches in any f
 Both follow the `.gitignore` files of the project and leave out `.git`, `.paser-mini` and `node_modules`.
 An empty answer says what was left out. A path given on purpose, such as `grep("text", "dist")` or
 `glob("dist/*.js")`, is always searched. Links are not followed.
+
+## Reading files
+
+`read("src/main.js")` gives a file of up to 30,000 characters exactly as it is. `read("src/main.js", 20, 40)`
+gives only those lines, and either limit can be left out. A longer file or range comes in parts, which start with
+the lines that they have and the call that goes on:
+
+```text
+[Lines 1-114 of 388. Go on with read("docs/history.md", 115).]
+```
+
+Lines end at each line feed, and the answer keeps carriage returns. A line that does not fit is cut, and the
+answer says how long it is. Files of more than 20 MB are refused; `tail(path, n)` reads the end of any file.
+The numbers that `grep` gives can be used in `read`.
 
 ## Text encoding
 

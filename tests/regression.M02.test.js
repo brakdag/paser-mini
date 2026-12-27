@@ -29,14 +29,8 @@ test(
     assert.deepEqual(files.slice(0, 2).sort(), ["root.js", "sub/in.js"]);
     assert.match(files[2], /Unreadable directories: locked\./);
 
-    const matches = JSON.parse(await search.searchText("needle"));
-    assert.deepEqual(
-      matches.filter((entry) => entry.file).sort((a, b) => a.file.localeCompare(b.file)),
-      [
-        { file: "root.js", line: 1, content: "needle: one" },
-        { file: "x:y.txt", line: 1, content: "needle two" },
-      ],
-    );
-    assert.match(matches.at(-1).warning, /Unreadable directories: locked\./);
+    const matches = (await search.searchText("needle")).split("\n");
+    assert.deepEqual(matches.slice(0, 2).sort(), ["root.js:1: needle: one", "x:y.txt:1: needle two"]);
+    assert.match(matches[2], /^\[warning\] Unreadable directories: locked\./);
   },
 );

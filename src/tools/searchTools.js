@@ -106,11 +106,11 @@ export default class SearchTools {
    * tried as a regular expression, and the other way round.
    * @param {string} query - Text, one|two alternatives or a regular expression.
    * @param {string} searchPath - The path to search in.
-   * @returns {Promise<string>} JSON string of matching lines and files.
+   * @returns {Promise<string>} Matching lines, as file:line: text, and warnings.
    * @throws {Error} If the path does not exist or the expression takes too long.
    */
   async searchText(query, searchPath = ".") {
-    if (!query || query.trim() === "") return JSON.stringify([]);
+    if (!query || query.trim() === "") return "No matches.";
     const listing = await this.#list(searchPath);
     const files = listing.files.filter((file) => !holdsSecrets(file));
     const { matches, counts, large } = await searchExpressions(query).reduce(async (previous, { source, literal }) => {
@@ -128,7 +128,9 @@ export default class SearchTools {
       ...coverageWarnings(listing, !total),
       large.length && `Too large to search: ${enumerate(large)}.`,
     ].filter(Boolean);
-    return JSON.stringify([...matches, ...warnings.map((warning) => ({ warning }))]);
+    // Plain text costs less than JSON, and shows the quotes as they are in the file.
+    const found = matches.map(({ file, line, content }) => `${file}:${line}: ${content}`);
+    return [...found, ...warnings.map((warning) => `[warning] ${warning}`)].join("\n") || "No matches.";
   }
 
   /**

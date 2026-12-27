@@ -2,11 +2,11 @@
 
 ## Tareas pendientes
 
-Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, D33, D36, D37, D54, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md), igual que [D32, D34, D35, D40, D55, D59 y D60](docs/work-history-2026-12-27.md).
+Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, D33, D36, D37, D54, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md), igual que [D32, D34, D35, D40, D42, D55, D59 y D60](docs/work-history-2026-12-27.md).
 
 **Estado al 2026-12-27:** 1.389 pruebas aprobadas y 96,03 % de líneas cubiertas. En seguridad solo queda D57, de prioridad baja.
 
-**Para retomar:** no quedan tareas de prioridad alta. Conviene seguir con D42, que completa a D40. D61 espera una decisión. Los modelos predeterminados existen, pero todavía no se probaron con un pedido real, porque para eso hay que usar las claves de la persona (D62).
+**Para retomar:** no quedan tareas de prioridad alta. Conviene seguir con D38 y D39, que son chicas. D61 espera una decisión. Los modelos predeterminados existen, pero todavía no se probaron con un pedido real, porque para eso hay que usar las claves de la persona (D62).
 
 **Al terminar una tarea:** sale de este archivo y pasa al historial del día, `docs/work-history-AAAA-MM-DD.md`, y el cambio se anota en `CHANGELOG.md`. Cómo correr las pruebas y los controles está en `docs/development.md`.
 
@@ -51,11 +51,6 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
   - **Problema:** el prompt ofrece 53 herramientas, pero en el registro de este repositorio (103 sesiones, 860 llamadas) se usaron 10: `read`, `grep`, `replace`, `execute`, `list`, `glob`, `write`, `eslint`, `tail` y `remove`. `reloadTools` hasta rompe otras: deja `token`, `reset` y `nickname` fallando hasta reiniciar. Las firmas no indican qué es opcional ni qué valores se aceptan, así que el modelo lo descubre fallando. El texto dice que las herramientas devuelven `undefined`, pero recibe `[write] ✓ OK`.
   - **Dónde:** `src/infrastructure/toolDefinitions.js`, `registry.js` y `systemInstruction.json`.
   - **Propuesta:** quitar `reloadTools`, `reloadSchemas` y `metrics`, y revisar las de uso puntual (`scene`, `qr`, `notify`, `validate`). Generar las firmas desde Zod, por ejemplo `grep(query, path?)`, también para MCP. Hacer opcional `repo` en `post`, como en las demás. Corregir el texto y aclarar que la Ə se puede escribir como `\u018f`.
-
-- [ ] **D42 · Media · S · Leer solo las líneas necesarias.**
-  - **Problema:** `read` envía el archivo entero para ver 20 líneas y rechaza los de más de 100 KB con `File too large`, sin decir qué hacer. De esos, solo se puede leer el final con `tail`.
-  - **Dónde:** `src/tools/fileTools.js` y `src/shared/schemas.js`.
-  - **Propuesta:** `read(path, from?, to?)`, con el total de líneas en la respuesta y un error que sugiera el rango. Con eso, `read` puede pasar al tope común de D40 y leer por partes los resultados guardados. Devolver `grep` como `archivo:línea: texto` en vez de JSON: con 10 resultados ocupó un 27 % menos.
 
 - [ ] **D43 · Media · M · Medir los tokens reales.**
   - **Problema:** el lema es «Cada token cuenta», pero no se cuentan: se descarta el `usage` que informan los proveedores y se muestra una estimación por caracteres.
@@ -140,7 +135,7 @@ Son funciones nuevas, no fallas. Falta elegir cuáles valen la pena.
 
 Los trabajos completados y sus verificaciones se conservan en:
 
-- [D32, D34, D35, D40, D55, D59 y D60, búsquedas con `grep` y `glob`, pegado de texto, mensajes durante una respuesta, comandos que no se detenían, tope para los resultados, resultados que se perdían al fallar el proveedor, control de los modelos predeterminados y memoria de `url` — 2026-12-27](docs/work-history-2026-12-27.md).
+- [D32, D34, D35, D40, D42, D55, D59 y D60, búsquedas con `grep` y `glob`, pegado de texto, mensajes durante una respuesta, comandos que no se detenían, tope para los resultados, lectura por líneas, resultados que se perdían al fallar el proveedor, control de los modelos predeterminados y memoria de `url` — 2026-12-27](docs/work-history-2026-12-27.md).
 - [D27 a D31, D33, D36, D37, D54, D56 y D58, confianza por proyecto, credenciales, repositorios git, cabeceras web, modelos predeterminados, terminal, formato de las respuestas, `/execute`, codificación, interrupciones y respuestas cortadas — 2026-12-26](docs/work-history-2026-12-26.md).
 - [D25 y D26, respuestas vacías, llamadas rechazadas y límite de salida — 2026-12-25](docs/work-history-2026-12-25.md).
 - [Correcciones, diagnóstico D01–D24 y versión 4.0.0 — 2026-12-23](docs/work-history-2026-12-23.md).

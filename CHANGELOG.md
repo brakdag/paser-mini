@@ -18,6 +18,8 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - Tools no longer open `.env` files, `.git/config` or `.paser-mini/config/`. Templates such as `.env.example` are still available. To share one of these files on purpose, type `! cat .env`.
 - `fetch_headers` groups the headers by site, such as `{"https://example.com": {"Authorization": "..."}}`, with `*` for every site. Headers without a site are no longer sent, and the web tools explain how to correct them.
 - The model receives up to 30,000 characters of each result: the beginning, the end and the path of the complete text, which it can search. It applies to every tool, to `!` and to `/ssh run`. A web page of 5 MB used to arrive whole and could make the turn fail. The terminal still shows the whole output of `!`.
+- `read` can take only some lines, as in `read("src/main.js", 20, 40)`. Files of more than 30,000 characters come in parts that say how to go on, instead of failing beyond 100 KiB.
+- `grep` answers with lines such as `src/main.js:20: text` instead of JSON, which took a quarter more and escaped the quotes.
 - `index` and `load` return up to 128 KiB instead of 512.
 - `/help`, `/tools`, `/sp`, `/clear`, `/think` and `/rpm` no longer interrupt the agent, like `/config`.
 - The standard input of commands is empty. The ones that read it used to wait until their time ran out.

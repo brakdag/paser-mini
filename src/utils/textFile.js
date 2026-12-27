@@ -19,12 +19,12 @@ export async function readEditableText(safePath) {
 /**
  * Decodes a file to show it. Text in another encoding stays legible and carries a warning.
  * @param {Buffer} bytes - File contents.
- * @returns {string} Text, preceded by a warning when it is not UTF-8.
+ * @returns {{text: string, warning: string}} Text, and a line to show before it when it is not UTF-8.
  * @throws {Error} If the file is binary.
  */
 export function decodeForReading(bytes) {
-  if (isUtf8(bytes)) return bytes.toString("utf8");
+  if (isUtf8(bytes)) return { text: bytes.toString("utf8"), warning: "" };
   if (bytes.includes(0)) throw new Error("Binary file: use bin or img instead.");
   const text = new TextDecoder("windows-1252").decode(bytes);
-  return `[warning] Not UTF-8: shown as Windows-1252. replace, sed and update will not edit it.\n${text}`;
+  return { text, warning: "[warning] Not UTF-8: shown as Windows-1252. replace, sed and update will not edit it.\n" };
 }
