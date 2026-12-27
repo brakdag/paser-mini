@@ -249,7 +249,7 @@ test("help: /help shows the exact rows of the help panel", async (t) => {
         ["/reload", "Rebuild system prompt and tools"],
         ["/fav", "Favorites: + save, -<n> remove, <n> select"],
         ["/reset", "Clear history; keep system prompt"],
-        ["/continue [n]", "Go on with a saved conversation of this project"],
+        ["/continue [n]", "Go on with another saved conversation"],
         ["/rewrite <msg> | /r <msg>", "Replace last turn, including tool calls"],
         ["/connect [provider]", "Select a provider by menu, name or index"],
         ['/custom "endpoint"', "Connect custom API; then choose /model"],

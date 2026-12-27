@@ -61,6 +61,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 
 - What you type while a response arrives has its own row, below it. It used to be written in the middle of the response, and a row was left when you pressed Enter. The output of `!`, the menus and the panels also start on their own row.
 - `/fav` works if `favorites` is not a list in the settings, and `/mcp`, if `mcp.json` only has `null`, instead of failing.
+- `/help`, `/config` and the menus fit in the terminal. In one of 80 columns, the borders of `/help` were broken and there was an empty row after each command.
 - After `Ctrl+Z` during a response and `fg`, the response starts again below what the shell wrote. It used to go on in the middle, and then erase rows of the shell.
 - Gemini: tool calls written with the schwa protocol that the API rejects as `MALFORMED_FUNCTION_CALL` are recovered and executed instead of being lost.
 - An empty model response no longer discards the user message or the tool results. The same message is sent again up to two times; only a confirmed safety block discards it.
