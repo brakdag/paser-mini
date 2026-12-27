@@ -126,7 +126,7 @@ export const COMMANDS = [
   {
     names: ["/execute"],
     args: "optional",
-    help: [["/execute [on|off]", "Toggle or set shell command access"]],
+    help: [["/execute [on|ask|off]", "Let the agent run commands: always, asking you, or never"]],
     run: ({ cm, ui, payload }) => SystemCommands.handleExecute(cm, ui, payload),
   },
   {

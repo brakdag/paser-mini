@@ -93,7 +93,8 @@ class ChatManager {
       10,
     );
 
-    this.ui.setBashEnabled(this.configManager.get("execute_enabled", false) === true);
+    const shellAccess = this.configManager.get("execute_enabled", false);
+    this.ui.setBashEnabled(shellAccess === "ask" ? shellAccess : shellAccess === true);
 
     this.parser = new SmartToolParser();
     this.engine = new ExecutionEngine(this.tools, this.parser, this.ui, { pureMode: this.pureMode });

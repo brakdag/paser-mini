@@ -434,3 +434,14 @@
 - **Enlaces:** uno que salga del proyecto o que lleve a un archivo con credenciales se ignora, porque su contenido llegaría al proveedor. Uno a `CLAUDE.md`, que es habitual, funciona.
 - **Pruebas:** en la aplicación real, con la pregunta incluida. Se rompieron a propósito 14 protecciones. Una no la detectaba nadie, la de no preguntar cuando no hay herramientas, y ahora tiene su prueba.
 - **Sin cubrir:** solo se usa el de la carpeta donde se abre Paser Mini, no los de sus subcarpetas ni los de las que la contienen.
+
+**D80 · `/execute ask`, permiso para cada comando.** Terminada. Era una de las ideas del TODO.
+
+- **Antes** era todo o nada: con `/execute on` el agente corre cualquier comando con los permisos de la persona, y con `off` no puede ni correr las pruebas.
+- **Ahora** `ask` muestra cada comando y espera. `y` lo permite, `a` permite todos hasta salir, y Enter lo rechaza. Si se escribe otra cosa, también lo rechaza y el modelo la recibe como motivo: «no borres nada, solo listalo».
+- **El comando se ve completo,** y los caracteres invisibles o que invierten el texto, como escapes. Si no, uno preparado podría mostrar algo distinto de lo que corre.
+- **Lo que se estaba escribiendo** cuando aparece la pregunta no se toma como respuesta, y vuelve al renglón después. `Ctrl+C` o un comando como `/exit` detienen al agente.
+- **Sin una persona que conteste,** en `--pipeline` y `--github-mode`, equivale a `off`.
+- **Confianza:** un proyecto que lo traiga en su configuración también necesita aprobación. Aceptar que pregunte no es aceptar que deje de preguntar.
+- **Pruebas:** en la aplicación real y con cada respuesta posible. Se rompieron a propósito 29 protecciones. Seis no las detectaba nadie, y ahora tienen su prueba.
+- **Sin cubrir:** no recuerda permisos por comando, como «siempre `npm test`». Las herramientas de los servidores MCP no pasan por acá, igual que antes.

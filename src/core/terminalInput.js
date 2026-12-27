@@ -21,6 +21,9 @@ export class TerminalInput {
    */
   #pastes = [];
 
+  /** Whether the question that waits for an answer was made in the middle of a turn. */
+  #isAsking = false;
+
   /** Whether the last key was a Ctrl+C that asked for another one to exit. */
   #exitWarned = false;
 
@@ -71,17 +74,27 @@ export class TerminalInput {
   }
 
   /**
+   * Gives a line to the question that waits for it. In the middle of a turn, a command does not answer anything.
+   * @param {string} line - Line as the user typed it.
+   * @returns {boolean} Whether it was the answer.
+   */
+  #answer(line) {
+    const resolve = this.confirmationResolver;
+    if (!resolve) return false;
+    this.confirmationResolver = null;
+    const isCommand = this.#isAsking && /^\s*[/!]/.test(line);
+    this.#isAsking = false;
+    resolve(isCommand ? null : line);
+    return !isCommand;
+  }
+
+  /**
    * Delivers a submitted line to whoever waits for it. While the agent works, it also interrupts its turn.
    * @param {string} line - Line as the user typed it.
    * @returns {Promise<void>} Delivery, or completion of a command that does not wait for the agent.
    */
   async #receive(line) {
-    if (this.confirmationResolver) {
-      const answer = this.confirmationResolver;
-      this.confirmationResolver = null;
-      answer(line);
-      return;
-    }
+    if (this.#answer(line)) return;
     const trimmed = line.trim();
     if (!trimmed) return;
     // Command handlers normalize built-ins; personal shortcuts retain their literal payload.
@@ -360,6 +373,26 @@ export class TerminalInput {
       this.confirmationResolver = resolve;
     });
     return /^\s*y(?:es)?\s*$/i.test(answer ?? "");
+  }
+
+  /**
+   * Asks something in the middle of a turn. What the user was typing stays for later, and a command is not an answer:
+   * it stops the agent, as at any other moment.
+   * @param {string} question - Question, with the possible answers.
+   * @returns {Promise<string|null>} What the user writes, or null if there is no answer.
+   */
+  async ask(question) {
+    if (this.closed || !this.rl?.terminal) return null;
+    const { line: typed } = this.rl;
+    Object.assign(this.rl, { line: "", cursor: 0 });
+    process.stdout.write(`${question}\n`);
+    this.#showPrompt();
+    this.#isAsking = true;
+    const answer = await new Promise((/** @type {(answer: string|null) => void} */ resolve) => {
+      this.confirmationResolver = resolve;
+    });
+    Object.assign(this.rl, { line: typed, cursor: typed.length });
+    return answer === null ? null : this.expandPastes(answer).trim();
   }
 
   /**

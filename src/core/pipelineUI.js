@@ -23,6 +23,13 @@ export default class PipelineUI extends TerminalUI {
   }
 
   /**
+   * @param {import("../shared/contracts.js").ShellAccess} enabled - Whether the model can run commands. Nobody can answer here, so asking is refusing.
+   */
+  setBashEnabled(enabled) {
+    super.setBashEnabled(enabled === true);
+  }
+
+  /**
    * @param {string} nickname - Sender.
    * @param {string} text - Completed message.
    */

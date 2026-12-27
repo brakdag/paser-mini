@@ -169,6 +169,12 @@ const sensitive = [
     { [ROLE]: "You are not" },
   ],
   [
+    "shell access that asks",
+    { [CONFIG]: { execute_enabled: "ask" } },
+    "Shell access: the agent can run commands with your permissions, asking about each one",
+    { [CONFIG]: { execute_enabled: true } },
+  ],
+  [
     "the instructions for agents",
     { "AGENTS.md": "# Rules\nBe brief" },
     "Instructions: AGENTS.md tells the agent how to work: # Rules Be brief",

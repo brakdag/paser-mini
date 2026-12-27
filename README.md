@@ -63,7 +63,7 @@ See [project trust](docs/operations.md#project-trust).
 | `/rewrite <message>` | Replace the latest turn, even while it is being answered; tool effects persist |
 | `/reload` | Rebuild the prompt and tool catalog, including MCP configuration |
 | `/usage` | Tokens of the last turn and of the session, as the provider counts them |
-| `/execute` | Enable shell access |
+| `/execute [on\|ask\|off]` | Let the agent run commands: always, [asking you each time](docs/local-tools.md#local-tool-call-contract), or never |
 | `! <command>` | Run your own shell command and share output with the AI for guidance; always available (alias: `/run`) |
 | `/ssh connect [user@]host` | Open a persistent remote terminal using SSH (also accepts SSH config aliases) |
 | `/ssh run <command>` | Run in the remote shell, preserve directory and variables, and share results with the AI |

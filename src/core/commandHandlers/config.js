@@ -1,4 +1,5 @@
 import { describeTokens } from "../../infrastructure/tokenUsage.js";
+import { describeAccess } from "./system.js";
 
 /** @import ChatManager from "../chatManager.js" */
 /** @import TerminalUI from "../terminalUI.js" */
@@ -47,7 +48,7 @@ class ConfigCommands {
       ["Rendering Mode", ui.renderingMode],
       ["Truncation Limit", describeLimit(chatManager)],
       ["RPM Limit", describeRpm(chatManager)],
-      ["Execute", ui.bashEnabled ? "ENABLED" : "DISABLED"],
+      ["Execute", describeAccess(ui.bashEnabled)],
       ["Estimated Token Usage", tokenUsage],
     ];
 
