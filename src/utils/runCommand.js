@@ -19,11 +19,13 @@ class Command {
 
   #output = { stdout: "", stderr: "" };
 
+  /** @type {PromiseWithResolvers<void>} */
   #ended = Promise.withResolvers();
 
   /** @type {{reason: string, code?: number|string|null, signal?: string|null, killed?: boolean}|null} */
   #failure = null;
 
+  /** @type {ReturnType<typeof setTimeout>|undefined} */
   #killTimer;
 
   #killing = false;
@@ -49,18 +51,19 @@ class Command {
       this.#ended.resolve();
     });
     this.#child.once("close", (code, signal) => this.#onClose(code, signal));
-    ["stdout", "stderr"].forEach((name) => this.#collect(name, maxBuffer));
+    this.#collect("stdout", maxBuffer);
+    this.#collect("stderr", maxBuffer);
   }
 
   /**
    * Keeps the output of the command up to a limit, which stops it.
-   * @param {string} name - Either stdout or stderr.
+   * @param {"stdout"|"stderr"} name - Output.
    * @param {number} limit - Maximum number of characters.
    */
   #collect(name, limit) {
     // There is no output if the system has run out of file descriptors; the error arrives later.
     this.#child[name]?.setEncoding("utf8");
-    this.#child[name]?.on("data", (text) => {
+    this.#child[name]?.on("data", (/** @type {string} */ text) => {
       const available = limit - this.#output[name].length;
       this.#output[name] += text.slice(0, available);
       if (text.length > available) {

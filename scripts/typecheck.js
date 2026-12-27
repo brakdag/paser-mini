@@ -3,6 +3,32 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
+/** Folders where every diagnostic of the strict mode is an error. They do not depend on the others. */
+const STRICT_FOLDERS = ["src/formats", "src/shared", "src/utils"];
+
+/**
+ * Checks some folders in strict mode, except that the caught errors do not have to be checked before using them.
+ * @param {string} root - Project containing jsconfig.json.
+ * @param {string[]} folders - Relative paths.
+ * @returns {string[]} Diagnostics of those folders, as the compiler writes them.
+ */
+export function collectStrictErrors(root, folders) {
+  const { config } = ts.readConfigFile(path.join(root, "jsconfig.json"), ts.sys.readFile);
+  const include = folders.map((folder) => `${folder}/**/*.js`);
+  const compilerOptions = { ...config.compilerOptions, strict: true, useUnknownInCatchVariables: false };
+  const parsed = ts.parseJsonConfigFileContent({ ...config, include, compilerOptions }, ts.sys, root);
+  const program = ts.createProgram(parsed.fileNames, parsed.options);
+  const host = {
+    ...ts.createCompilerHost(parsed.options),
+    getCurrentDirectory() {
+      return root;
+    },
+  };
+  return parsed.fileNames
+    .flatMap((file) => program.getSemanticDiagnostics(program.getSourceFile(file)))
+    .map((diagnostic) => ts.formatDiagnostic(diagnostic, host).trim());
+}
+
 /**
  * Checks every configured JS file and groups diagnostics independently of line numbers.
  * @param {string} root - Project containing jsconfig.json.
@@ -74,6 +100,9 @@ function main() {
     console.log("Baseline written. Review every change before committing.");
     return;
   }
+  const strict = collectStrictErrors(root, STRICT_FOLDERS);
+  strict.forEach((error) => console.error(`STRICT ${error}`));
+  if (strict.length) process.exitCode = 1;
   const baseline = JSON.parse(fs.readFileSync(baselinePath, "utf8"));
   if (baseline.typescript !== ts.version)
     throw new Error("TypeScript version changed; review the baseline with the new compiler.");
@@ -84,7 +113,7 @@ function main() {
       console.error(`RESOLVED/CHANGED ${entry.file} TS${entry.code} (${entry.count}): ${entry.message}`),
     );
     process.exitCode = 1;
-  } else {
+  } else if (!strict.length) {
     console.log(
       `Types: no new diagnostics; ${diagnostics.reduce((sum, entry) => sum + entry.count, 0)} reviewed existing diagnostics. See docs/typechecking.md.`,
     );

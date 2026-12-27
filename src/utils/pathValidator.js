@@ -164,7 +164,7 @@ function canonicalize(inputPath) {
   let missingDepth = 0;
 
   while (queue.length > 0) {
-    const segment = queue.shift();
+    const segment = /** @type {string} */ (queue.shift());
 
     if (segment === "..") {
       // Applied to the resolved prefix, never to an unresolved string.
@@ -241,7 +241,7 @@ function checkDescendants(target) {
 
   const pending = [target];
   while (pending.length) {
-    const directory = pending.pop();
+    const directory = /** @type {string} */ (pending.pop());
     const entries = fs.readdirSync(directory, { withFileTypes: true });
     entries.forEach((entry) => {
       if (PROTECTED_NAMES.has(entry.name)) {

@@ -38,7 +38,7 @@ class IRCFormatter {
    * Formats a message into the standard IRC string.
    * @param {string} nickname - The nickname of the message sender.
    * @param {string} text - The message content.
-   * @param {string} [timestamp] - Optional override for the timestamp.
+   * @param {string|null} [timestamp] - Optional override for the timestamp.
    * @returns {string} The formatted IRC message string.
    */
   static formatMessage(nickname, text, timestamp = null) {
@@ -50,7 +50,7 @@ class IRCFormatter {
    * Formats a system/info message.
    * @param {string} type - The message type (e.g. 'INFO', 'ERROR').
    * @param {string} text - The message content.
-   * @param {string} [timestamp] - Optional override for the timestamp.
+   * @param {string|null} [timestamp] - Optional override for the timestamp.
    * @returns {string} The formatted system message string.
    */
   static formatSystemMessage(type, text, timestamp = null) {
@@ -63,7 +63,7 @@ class IRCFormatter {
    * @param {string} nickname - The nickname of the message sender.
    * @param {string} text - The message content.
    * @param {string} _agentNickname - The nickname of the AI agent.
-   * @param {string} [timestamp] - Optional override for the timestamp.
+   * @param {string|null} [timestamp] - Optional override for the timestamp.
    * @returns {string} The formatted terminal message string with colors.
    */
   static formatTerminalMessage(nickname, text, _agentNickname, timestamp = null) {
@@ -76,7 +76,7 @@ class IRCFormatter {
    * @param {string} nickname - The nickname of the action performer.
    * @param {string} actionText - The action text.
    * @param {string} statusIcon - The status icon (e.g., '✓', '✗').
-   * @param {string} [timestamp] - Optional override for the timestamp.
+   * @param {string|null} [timestamp] - Optional override for the timestamp.
    * @returns {string} The formatted terminal action string with colors.
    */
   static formatTerminalAction(nickname, actionText, statusIcon, timestamp = null) {

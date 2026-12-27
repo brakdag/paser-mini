@@ -2,14 +2,16 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { ignoreLayer, isIgnored } from "./ignoreRules.js";
 
+/** @import {IgnoreLayer} from "./ignoreRules.js" */
+
 /** Directories that a search only covers when it starts inside them. */
 const SKIPPED = new Set([".git", ".paser-mini", "node_modules"]);
 
 /**
  * Adds the rules of a directory, if it has any.
  * @param {string} directory - Absolute directory.
- * @param {Array<object>} layers - Rules of the directories above.
- * @returns {Promise<Array<object>>} Rules for its contents.
+ * @param {IgnoreLayer[]} layers - Rules of the directories above.
+ * @returns {Promise<IgnoreLayer[]>} Rules for its contents.
  */
 async function addRules(directory, layers) {
   const content = await fs.readFile(path.join(directory, ".gitignore"), "utf8").catch(() => null);
@@ -22,12 +24,15 @@ async function addRules(directory, layers) {
  * @param {string} root - Project root.
  * @param {string} start - Path inside it.
  * @param {boolean} isDirectory - Whether the path is a directory.
- * @returns {Promise<Array<object>>} Rules from the root to the parent of the path.
+ * @returns {Promise<IgnoreLayer[]>} Rules from the root to the parent of the path.
  */
 async function rulesAbove(root, start, isDirectory) {
   const names = path.relative(root, start).split(path.sep).filter(Boolean);
   const parents = names.map((_, depth) => path.join(root, ...names.slice(0, depth)));
-  const layers = await parents.reduce(async (above, parent) => addRules(parent, await above), Promise.resolve([]));
+  const layers = await parents.reduce(
+    async (above, parent) => addRules(parent, await above),
+    Promise.resolve(/** @type {IgnoreLayer[]} */ ([])),
+  );
   return isIgnored(start, isDirectory, layers) ? [] : layers;
 }
 
@@ -39,10 +44,11 @@ async function rulesAbove(root, start, isDirectory) {
  *   paths relative to the root: files, links, what was left out, and what could not be opened.
  */
 export default async function projectFiles(root, start) {
+  /** @type {{files: string[], links: string[], skipped: string[], unreadable: string[]}} */
   const found = { files: [], links: [], skipped: [], unreadable: [] };
   /**
    * @param {string} directory - Absolute directory.
-   * @param {Array<object>} inherited - Rules of the directories above.
+   * @param {IgnoreLayer[]} inherited - Rules of the directories above.
    */
   const walk = async (directory, inherited) => {
     let entries;

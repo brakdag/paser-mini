@@ -260,7 +260,7 @@
 - **Sin cubrir:** mientras corre una herramienta no hay vista previa, y lo escrito se borra de la pantalla cuando ella termina. Vuelve a verse con la respuesta siguiente o con el prompt, y el mensaje no se pierde.
 - **`Ctrl+Z`, que había quedado sin probar:** al volver con `fg`, la respuesta seguía por la mitad y al terminar borraba renglones de la shell. Pasaba también antes. Ahora lo que había llegado queda en la pantalla, y la respuesta se escribe otra vez, completa, debajo. Se probó en una sesión real de `bash`.
 
-**D49 · Describir los contratos principales.** Primera parte: los contratos. Lo que falta sigue en el TODO.
+**D49 · Describir los contratos principales.** Primera parte: los contratos, y el modo estricto en `utils`, `shared` y `formats`. Lo que falta sigue en el TODO.
 
 - **`src/shared/contracts.js`** describe la interfaz, la configuración, quién participa en la conversación y las herramientas. Para la sesión, los proveedores y la configuración completa ya había clases, así que se usan esas.
 - **Dónde se aplican:** en los comandos, la sesión, los turnos, los proveedores y las herramientas que las usan. `TerminalUI` y `GitHubUI` declaran que cumplen el contrato de la interfaz.
@@ -269,4 +269,6 @@
   - Varios valores de la configuración se usaban como texto sin comprobarlo. Los escribe una persona, así que ahora se convierten.
   - El adaptador base no declaraba `providerId`, `currentModel`, `lastPayload` ni `hardReset`, que la sesión le pide a todos los proveedores.
 - **Pruebas:** los objetos simulados pasan por `stub()`, que les da el tipo esperado y controla los miembros que sí tienen. Antes, si un método cambiaba de nombre, la prueba seguía simulando el viejo y pasaba igual.
+- **Modo estricto:** esas tres carpetas tenían 111 avisos y ahora no tienen ninguno. `npm run typecheck` las controla aparte y sin lista de excepciones. Tarda unos 10 segundos más.
+- **Lo que queda:** 786 avisos estrictos en las otras carpetas. Antes de los contratos eran 1.372 en total.
 - **Comprobado:** se rompieron a propósito 7 contratos, y el control de tipos los detectó todos.

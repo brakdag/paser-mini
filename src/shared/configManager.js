@@ -34,7 +34,7 @@ class ConfigManager {
    * @param {object} [options] Storage locations and filesystem dependency.
    * @param {string} [options.globalDir] Directory for user configuration.
    * @param {string} [options.localDir] Directory for project configuration.
-   * @param {object} [options.fileSystem] Synchronous filesystem implementation.
+   * @param {typeof fs} [options.fileSystem] Synchronous filesystem implementation.
    */
   constructor({
     globalDir = path.join(os.homedir(), ".paser-mini"),
@@ -86,7 +86,7 @@ class ConfigManager {
   /**
    * Loads a configuration file from a specific path.
    * @param {string} configPath The path to the JSON config file.
-   * @returns {object} The loaded configuration object.
+   * @returns {Record<string, unknown>} The loaded configuration object.
    * @private
    */
   _loadConfig(configPath) {
@@ -176,7 +176,7 @@ class ConfigManager {
    * @returns {string[]} Identifiers of the approved requests.
    */
   approvedRequests(project) {
-    const approved = this.globalConfig[APPROVALS_KEY]?.[project];
+    const approved = Object(this.globalConfig[APPROVALS_KEY])[project];
     return Array.isArray(approved) ? approved : [];
   }
 
@@ -188,7 +188,7 @@ class ConfigManager {
   saveApprovedRequests(project, ids) {
     const updated = {
       ...this.globalConfig,
-      [APPROVALS_KEY]: { ...this.globalConfig[APPROVALS_KEY], [project]: ids },
+      [APPROVALS_KEY]: { ...Object(this.globalConfig[APPROVALS_KEY]), [project]: ids },
     };
     this._saveConfig(this.globalPath, updated);
     this.globalConfig = updated;

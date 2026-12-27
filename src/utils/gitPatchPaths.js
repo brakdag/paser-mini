@@ -10,6 +10,7 @@ function decodePath(field) {
   if (!match) throw new Error("Invalid quoted patch path");
   const chunks = [];
   const encoded = match[1];
+  /** @type {Record<string, number>} */
   const escapes = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13, '"': 34, "\\": 92 };
   let plain = "";
   for (let i = 0; i < encoded.length; i += 1) {
@@ -41,6 +42,7 @@ function decodePath(field) {
  * @returns {Array<{path: string, mutation: boolean}>} Additional source paths.
  */
 export default function gitPatchPaths(patch) {
+  /** @type {Array<{path: string, mutation: boolean}>} */
   const paths = [];
   let oldLines = 0;
   let newLines = 0;

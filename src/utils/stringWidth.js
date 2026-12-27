@@ -14,6 +14,6 @@ let measure;
  */
 export default function stringWidth(text) {
   if (PRINTABLE_ASCII.test(text)) return text.length;
-  measure ??= require("string-width").default;
+  measure ??= /** @type {(text: string) => number} */ (require("string-width").default);
   return measure(text);
 }

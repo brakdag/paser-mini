@@ -12,6 +12,21 @@ const MAX_INLINE_CHARS = 80;
  */
 
 /**
+ * Part of the syntax tree of a JSON text.
+ * @typedef {object} JsonNode
+ * @property {string} type - Kind of node.
+ * @property {number} start - Where it begins.
+ * @property {number} end - Where it ends.
+ * @property {JsonNode[]} [elements] - Values, in a list.
+ * @property {JsonField[]} [properties] - Fields, in an object.
+ */
+
+/**
+ * Field of an object, or value of a list, which has no name.
+ * @typedef {JsonNode & {key?: JsonNode & {value?: unknown}, value: JsonNode}} JsonField
+ */
+
+/**
  * @param {string} text - JSON.
  * @returns {Style} How it is written. The first indented line is one level inside.
  */
@@ -27,7 +42,7 @@ function styleOf(text) {
  */
 function indentationAt(text, position) {
   const start = text.lastIndexOf("\n", position - 1) + 1;
-  return /^[ \t]*/.exec(text.slice(start, position))[0];
+  return /^[ \t]*/.exec(text.slice(start, position))?.[0] ?? "";
 }
 
 /**
@@ -52,18 +67,18 @@ function write(value, { unit, lineBreak }, indentation) {
 }
 
 /**
- * @param {object} node - Object or list of the syntax tree.
+ * @param {JsonNode|undefined} node - Object or list of the syntax tree.
  * @param {string|number} key - Name or position.
- * @returns {object|undefined} Node of its value. JSON uses the last one if a name is repeated.
+ * @returns {JsonNode|undefined} Node of its value. JSON uses the last one if a name is repeated.
  */
 function child(node, key) {
-  if (node?.type === "ArrayExpression") return node.elements[key];
-  return node?.properties?.findLast(({ key: name }) => name.value === String(key))?.value;
+  if (node?.elements) return node.elements[Number(key)];
+  return node?.properties?.findLast(({ key: name }) => name?.value === String(key))?.value;
 }
 
 /**
  * @param {string} text - JSON.
- * @param {object} node - Node of the value to replace.
+ * @param {JsonNode} node - Node of the value to replace.
  * @param {unknown} value - New value.
  * @returns {string} Edited text. A list that was on one line stays there if it fits.
  */
@@ -78,14 +93,14 @@ function replaceValue(text, node, value) {
 
 /**
  * @param {string} text - JSON.
- * @param {object} parent - Node of an object or list.
+ * @param {JsonNode} parent - Node of an object or list.
  * @param {string|number} key - New name, or the position after the last one.
  * @param {unknown} value - Its value.
  * @returns {string} Edited text. The new element is separated from the last one in the same way as the others.
  */
 function addValue(text, parent, key, value) {
   const style = styleOf(text);
-  const items = parent.elements ?? parent.properties;
+  const items = /** @type {JsonField[]} */ (parent.elements ?? parent.properties);
   const last = items.at(-1);
   const outer = indentationAt(text, parent.start);
   const colon = last?.key ? text.slice(last.key.end, last.value.start) : `:${style.unit && " "}`;
@@ -105,6 +120,22 @@ function addValue(text, parent, key, value) {
 }
 
 /**
+ * @param {string} text - JSON.
+ * @param {JsonNode} root - Its syntax tree.
+ * @param {Array<string|number>} keys - Path to the value.
+ * @param {unknown} value - New value.
+ * @returns {string} Edited text.
+ */
+function editNode(text, root, keys, value) {
+  const key = keys.at(-1);
+  if (key === undefined) return replaceValue(text, root, value);
+  const parent = keys.slice(0, -1).reduce(child, /** @type {JsonNode|undefined} */ (root));
+  if (!parent) throw new Error("The path does not exist");
+  const node = child(parent, key);
+  return node ? replaceValue(text, node, value) : addValue(text, parent, key, value);
+}
+
+/**
  * Changes one value of a JSON text and leaves the rest as it was written: indentation, line breaks and lists on one
  * line. If that is not possible, it writes everything again.
  * @param {string} text - Valid JSON.
@@ -115,10 +146,8 @@ function addValue(text, parent, key, value) {
  */
 export default function editJson(text, keys, value, expected) {
   try {
-    const root = acorn.parseExpressionAt(text, 0, { ecmaVersion: 2020 });
-    const parent = keys.slice(0, -1).reduce(child, root);
-    const node = keys.length ? child(parent, keys.at(-1)) : root;
-    const edited = node ? replaceValue(text, node, value) : addValue(text, parent, keys.at(-1), value);
+    const root = /** @type {JsonNode} */ (acorn.parseExpressionAt(text, 0, { ecmaVersion: 2020 }));
+    const edited = editNode(text, root, keys, value);
     if (isDeepStrictEqual(JSON.parse(edited), expected)) return edited;
   } catch {
     // Something unusual, such as a new position far from the end of a list.
