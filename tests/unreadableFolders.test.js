@@ -7,7 +7,7 @@ import SearchTools from "../src/tools/searchTools.js";
 import PathValidator from "../src/utils/pathValidator.js";
 
 test(
-  "M02 searches keep accessible results and report skipped directories",
+  "searches keep accessible results and report skipped directories",
   { skip: process.getuid?.() === 0 },
   async (t) => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "paser-search-"));

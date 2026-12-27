@@ -239,3 +239,11 @@
 - **`docs/cleanCode.md`** era una copia exacta de otro proyecto, sin su aviso de licencia. Ahora hay un enlace, y son 2.386 renglones menos.
 - **Idiomas:** la política dice lo que se hace: referencia, código y commits en inglés; tareas e historial en español. Los planes van en `TODO.md`, y no en una carpeta que no existía.
 - **Datos corregidos:** los proveedores son once; `/paste` necesita `xclip`; el sonido viene con Paser Mini; faltaba `COMPATIBLE` en la tabla de credenciales; y la arquitectura decía que el modelo recibe la hora y el apodo de cada mensaje, que solo pasa con `/true`.
+
+**D52 · Controles más rápidos y CI más prolija.** Terminada.
+
+- **Local:** `npm run check` recuerda los archivos que no cambiaron. El formato baja de 21 a 6 s, y ESLint, de 70 a entre 18 y 29, según lo ocupado que esté el equipo. La CI sigue corriendo todo completo.
+- **CI:** cada commit de una rama se controlaba dos veces, por el `push` y por el PR. Ahora, el `push` solo cuenta en `main`. Las acciones están fijadas por SHA, y Dependabot las actualiza.
+- **Paquete:** `"private": true` evita publicarlo en npm por accidente, y se quitó `versionCode`, que nada usaba.
+- **Pruebas:** los 20 archivos con el nombre de una tarea, como `regression.B01` o `auditBacklog`, ahora dicen qué prueban, o están en el archivo de su módulo. Son las mismas pruebas.
+- **Una prueba inestable menos:** suponía que un proceso matado desaparece al instante, y falló en una de las dos corridas de CI del mismo commit. La que estaba anotada en esta tarea ya se había corregido junto con D59.

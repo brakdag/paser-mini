@@ -42,7 +42,7 @@ Use a prefix that matches the change, as in the existing history:
 ## Releases
 
 1. Move the `Unreleased` entries of `CHANGELOG.md` to a section with the new version and date.
-2. Run `npm version <version> --no-git-tag-version` and increase `versionCode` in `package.json`.
+2. Run `npm version <version> --no-git-tag-version`.
 3. Commit and push. When CI is green, create the tag with `git tag -a v<version> -m "Paser Mini <version>"` and push it.
 
 ## Issues

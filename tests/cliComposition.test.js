@@ -45,7 +45,7 @@ function adapter(values = {}, ui = {}) {
  */
 const delta = (content) => `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`;
 
-test("F01 reads stdin as one literal Unicode document and rejects empty input", async () => {
+test("reads stdin as one literal Unicode document and rejects empty input", async () => {
   const source = "/quit\nmañana 🦊\n";
   const bytes = Buffer.from(source);
   const chunks = Array.from(bytes, (value) => Buffer.from([value]));
@@ -54,7 +54,7 @@ test("F01 reads stdin as one literal Unicode document and rejects empty input", 
   await assert.rejects(readPipelineInput(Readable.from([" \n"])), /empty/);
 });
 
-test("F01 pipeline separates diagnostics and publishes only a completed response", async () => {
+test("pipeline separates diagnostics and publishes only a completed response", async () => {
   const output = new PassThrough();
   const diagnostic = new PassThrough();
   let stdout = "";
@@ -78,7 +78,7 @@ test("F01 pipeline separates diagnostics and publishes only a completed response
   ui.close();
 });
 
-test("F01 a closed output pipe rejects publication", async () => {
+test("a closed output pipe rejects publication", async () => {
   const output = new Writable({
     write(_chunk, _encoding, callback) {
       callback(Object.assign(new Error("closed"), { code: "EPIPE" }));
@@ -95,7 +95,7 @@ const endpoints = [
   ["https://fixture.invalid/prefix/v1/", "remote", true],
 ];
 endpoints.forEach(([url, model, authenticated]) => {
-  test(`F02 configurable URL/model/auth: ${model}`, async (t) => {
+  test(`configurable URL/model/auth: ${model}`, async (t) => {
     const oldKey = process.env.PASER_FIXTURE_KEY;
     process.env.PASER_FIXTURE_KEY = "fixture-secret";
     t.after(() => {
@@ -144,12 +144,12 @@ endpoints.forEach(([url, model, authenticated]) => {
   { compatible_api_key_env: "bad name" },
   { compatible_api_key_env: "PASER_NONEXISTENT_FIXTURE_CREDENTIAL" },
 ].forEach((values) => {
-  test(`F02 invalid endpoint configuration rejects: ${Object.keys(values)[0]} ${Object.values(values)[0]}`, () => {
+  test(`invalid endpoint configuration rejects: ${Object.keys(values)[0]} ${Object.values(values)[0]}`, () => {
     assert.throws(() => adapter(values), /compatible|COMPATIBLE|credential/);
   });
 });
 
-test("F03 fragmented Unicode and schwa are previewed before completion and stored exactly once", async () => {
+test("fragmented Unicode and schwa are previewed before completion and stored exactly once", async () => {
   const previews = [];
   const a = adapter(
     {},
@@ -200,7 +200,7 @@ test("F03 fragmented Unicode and schwa are previewed before completion and store
 });
 
 ["truncated", "error", "native-tools", "cancel"].forEach((ending) => {
-  test(`F03 ${ending} rolls back history and clears the partial preview`, async () => {
+  test(`${ending} rolls back history and clears the partial preview`, async () => {
     const previews = [];
     const a = adapter(
       {},
@@ -241,7 +241,7 @@ test("F03 fragmented Unicode and schwa are previewed before completion and store
   });
 });
 
-test("F03 SSE handles comments and CRLF event boundaries", async () => {
+test("SSE handles comments and CRLF event boundaries", async () => {
   const stream = Readable.from([
     ": heartbeat\r\n\r\n",
     delta("hello").replaceAll("\n", "\r\n"),
@@ -250,7 +250,7 @@ test("F03 SSE handles comments and CRLF event boundaries", async () => {
   assert.equal(await readChatStream(stream), "hello");
 });
 
-test("F03 tools wait for the complete streamed response and execute once", async () => {
+test("tools wait for the complete streamed response and execute once", async () => {
   const ui = {
     inputQueue: [],
     setIdentities(user, model) {
@@ -351,7 +351,7 @@ async function shortcutsFixture(t) {
   return { handler, sent, errors, file: ".paser-mini/config/shortcuts.json" };
 }
 
-test("F04 expands a single literal instruction, preserves whitespace and never dispatches commands recursively", async (t) => {
+test("expands a single literal instruction, preserves whitespace and never dispatches commands recursively", async (t) => {
   const h = await shortcutsFixture(t);
   await fs.writeFile(h.file, JSON.stringify({ corregir: "Corregí español 🦊", salir: "/quit" }));
   assert.equal(await h.handler.handle("/corregir"), true);
@@ -372,7 +372,7 @@ test("F04 expands a single literal instruction, preserves whitespace and never d
   '{"custom":"override"}',
   '{"model":"override"}',
 ].forEach((content) => {
-  test(`F04 invalid shortcut file reports a clear diagnostic: ${content}`, async (t) => {
+  test(`invalid shortcut file reports a clear diagnostic: ${content}`, async (t) => {
     const h = await shortcutsFixture(t);
     await fs.writeFile(h.file, content);
     await h.handler.handle("/unknown");
@@ -381,7 +381,7 @@ test("F04 expands a single literal instruction, preserves whitespace and never d
   });
 });
 
-test("F04 no shortcuts file preserves ordinary messages and diagnoses unknown commands", async (t) => {
+test("no shortcuts file preserves ordinary messages and diagnoses unknown commands", async (t) => {
   const h = await shortcutsFixture(t);
   assert.equal(await h.handler.handle("ordinary message"), false);
   assert.equal(await h.handler.handle("/unknown"), true);
@@ -487,7 +487,7 @@ async function runPipeline(h, input, extraEnv = {}) {
   return { stdout, stderr, code };
 }
 
-test("F01 real CLI handles multiline redirected input and returns only its reply", async (t) => {
+test("real CLI handles multiline redirected input and returns only its reply", async (t) => {
   const h = await pipelineFixture(t);
   const result = await runPipeline(h, "/exit\nmañana 🦊\n");
   assert.equal(result.code, 0, result.stderr);
@@ -496,7 +496,7 @@ test("F01 real CLI handles multiline redirected input and returns only its reply
 });
 
 ["empty", "transport"].forEach((failure) => {
-  test(`F01 real CLI ${failure} fails with clean stdout`, async (t) => {
+  test(`real CLI ${failure} fails with clean stdout`, async (t) => {
     const h = await pipelineFixture(t);
     const result = await runPipeline(
       h,
@@ -530,7 +530,7 @@ test("a pipeline stops if the model repeats itself, and publishes nothing", asyn
   });
 });
 
-test("F03 retry discards failed fragments before storing the successful reply", async () => {
+test("retry discards failed fragments before storing the successful reply", async () => {
   const previews = [];
   const a = adapter(
     {},
@@ -565,7 +565,7 @@ test("F03 retry discards failed fragments before storing the successful reply", 
 });
 
 [false, true].forEach((pendingInput) => {
-  test(`F01 real CLI signal interrupts ${pendingInput ? "stdin" : "generation"} with a nonzero exit`, async (t) => {
+  test(`real CLI signal interrupts ${pendingInput ? "stdin" : "generation"} with a nonzero exit`, async (t) => {
     const h = await pipelineFixture(t);
     const child = spawn(process.execPath, h.args, {
       cwd: h.directory,
@@ -602,7 +602,7 @@ test("F03 retry discards failed fragments before storing the successful reply", 
   });
 });
 
-test("F01 real CLI scheduling limits leave stdout empty and fail", async (t) => {
+test("real CLI scheduling limits leave stdout empty and fail", async (t) => {
   const h = await pipelineFixture(t);
   const result = await runPipeline(h, "document", { FIXTURE_LIMIT: "1" });
   assert.notEqual(result.code, 0);
@@ -610,7 +610,7 @@ test("F01 real CLI scheduling limits leave stdout empty and fail", async (t) => 
   assert.match(result.stderr, /Turn time limit/);
 });
 
-test("F01 real CLI reads a redirected file through EOF", async (t) => {
+test("real CLI reads a redirected file through EOF", async (t) => {
   const h = await pipelineFixture(t);
   const file = path.join(h.directory, "notes.txt");
   await fs.writeFile(file, "first\nsecond 🦊\n");
@@ -637,12 +637,12 @@ test("F01 real CLI reads a redirected file through EOF", async (t) => {
   }
 });
 
-test("F03 complete oversized SSE events fail before their text is accepted", async () => {
+test("complete oversized SSE events fail before their text is accepted", async () => {
   const stream = Readable.from([delta("🦊".repeat(270000)), "data: [DONE]\n\n"]);
   await assert.rejects(readChatStream(stream), /event too large/);
 });
 
-test("F04 terminal input preserves shortcut payload whitespace when delivered directly or queued", async (t) => {
+test("terminal input preserves shortcut payload whitespace when delivered directly or queued", async (t) => {
   const { createInterface } = readline;
   t.mock.method(readline, "createInterface", () =>
     createInterface({ input: new PassThrough(), output: new PassThrough(), terminal: false }),

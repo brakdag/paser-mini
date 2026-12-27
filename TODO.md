@@ -2,11 +2,11 @@
 
 ## Tareas pendientes
 
-Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, D33, D36, D37, D54, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md), igual que [D32, D34, D35, D38 a D40, D42, D55, D59 y D60](docs/work-history-2026-12-27.md).
+Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, D33, D36, D37, D54, D56 y D58 ya están [corregidas](docs/work-history-2026-12-26.md), igual que [D32, D34, D35, D38 a D43, D45, D46, D51, D52, D55, D57, D59 y D60](docs/work-history-2026-12-27.md).
 
-**Estado al 2026-12-27:** 1.426 pruebas aprobadas y 96,10 % de líneas cubiertas. En seguridad solo queda D57, de prioridad baja.
+**Estado al 2026-12-27:** 1.576 pruebas aprobadas y 96,88 % de líneas cubiertas. En seguridad no queda ninguna tarea.
 
-**Para retomar:** no quedan tareas de prioridad alta. Conviene seguir con D45, que es chica, y con D41, que reduce lo que ocupa cada pedido. D61 espera una decisión. Los modelos predeterminados existen, pero todavía no se probaron con un pedido real, porque para eso hay que usar las claves de la persona (D62).
+**Para retomar:** no quedan tareas de prioridad alta. Conviene seguir con D53, que es chica. D47, D48 y D61 esperan una decisión. D44 y D62 ya tienen su herramienta, pero las corre la persona, porque usan sus claves: hasta entonces no se sabe si los modelos predeterminados responden, ni si el catálogo nuevo funciona mejor.
 
 **Al terminar una tarea:** sale de este archivo y pasa al historial del día, `docs/work-history-AAAA-MM-DD.md`, y el cambio se anota en `CHANGELOG.md`. Cómo correr las pruebas y los controles está en `docs/development.md`.
 
@@ -53,13 +53,9 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
   - **Problema:** un tercio de `src/` son comentarios, porque ESLint exige JSDoc hasta en las funciones flecha. Hay 71 líneas que dicen «Always true» o «True if the operation succeeded» en comandos que devuelven `true` incluso cuando fallan.
   - **Propuesta:** quitar `ArrowFunctionExpression` de la regla, hacer que los comandos no devuelvan nada y borrar los comentarios que repiten el nombre. Permitir `for...of`: por prohibirlo hay bucles con índice evitables y tres excepciones a la regla.
 
-- [ ] **D52 · Baja · S · Controles más rápidos y CI más prolija.**
-  - **Local:** `npm run check` tarda 3 minutos en esta máquina. Con `--cache`, Prettier baja de 17 a 5 s, y ESLint en `src/tools`, de 32 a 12 s. Usarla solo en local: `no-cycle` y otras reglas miran varios archivos y necesitan la corrida completa de la CI.
-  - **CI:** limitar `push` a `main`, porque cada PR de una rama propia corre dos veces, y fijar las acciones por SHA.
-  - **Paquete:** agregar `"private": true`, o `files` si se va a publicar: hoy `npm pack` incluye 289 archivos, con las pruebas y `qms/`. Quitar `versionCode`, que nada usa.
-  - **Pruebas:** 20 archivos llevan el nombre de una tarea, como `regression.B01` o `auditBacklog`. Pasarlos al archivo de su módulo.
-
 - [ ] **D53 · Baja · S · Lo que se escribe durante una respuesta se mezcla con ella.** Pasa en la pantalla, no en el mensaje, y al interrumpirla queda un renglón de más. Los otros doce detalles ya están corregidos.
+  - **Dónde:** `src/core/responsePreview.js` y `src/core/terminalInput.js`.
+  - **Propuesta:** mientras llega la respuesta, mostrar lo que se escribe en su propio renglón, debajo de ella.
 
 ### Ideas para decidir
 
@@ -78,7 +74,7 @@ Son funciones nuevas, no fallas. Falta elegir cuáles valen la pena.
 
 Los trabajos completados y sus verificaciones se conservan en:
 
-- [D32, D34, D35, D38 a D40, D42, D55, D59 y D60, búsquedas con `grep` y `glob`, pegado de texto, mensajes durante una respuesta, comandos que no se detenían, esperas y bloqueos de Gemini, límites sin supervisión, tope para los resultados, lectura por líneas, resultados que se perdían al fallar el proveedor, control de los modelos predeterminados y memoria de `url` — 2026-12-27](docs/work-history-2026-12-27.md).
+- [D32, D34, D35, D38 a D43, D45, D46, D51, D52, D55, D57, D59 y D60, y partes de D44, D48, D53 y D62: búsquedas con `grep` y `glob`, pegado de texto, mensajes durante una respuesta, comandos que no se detenían, esperas y bloqueos de Gemini, límites sin supervisión, tope para los resultados, lectura por líneas, resultados que se perdían al fallar el proveedor, control de los modelos predeterminados, memoria de `url`, prompt y catálogo de herramientas, tokens reales, arranque, código sin uso, repositorios ajenos, medición del agente, documentación y controles — 2026-12-27](docs/work-history-2026-12-27.md).
 - [D27 a D31, D33, D36, D37, D54, D56 y D58, confianza por proyecto, credenciales, repositorios git, cabeceras web, modelos predeterminados, terminal, formato de las respuestas, `/execute`, codificación, interrupciones y respuestas cortadas — 2026-12-26](docs/work-history-2026-12-26.md).
 - [D25 y D26, respuestas vacías, llamadas rechazadas y límite de salida — 2026-12-25](docs/work-history-2026-12-25.md).
 - [Correcciones, diagnóstico D01–D24 y versión 4.0.0 — 2026-12-23](docs/work-history-2026-12-23.md).

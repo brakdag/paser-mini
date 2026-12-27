@@ -1,10 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs/promises";
-import path from "node:path";
 import ChatManager from "../src/core/chatManager.js";
 import CerebrasAdapter from "../src/infrastructure/cerebras/adapter.js";
-import FileTools from "../src/tools/fileTools.js";
 import { SystemTools } from "../src/tools/systemTools.js";
 
 /** @returns {object} Offline session with the real asynchronous adapter. */
@@ -73,7 +70,7 @@ function harness() {
 }
 
 ["runOnce", "run"].forEach((mode) => {
-  test(`A01 ${mode} waits for startup and includes the first system prompt`, async () => {
+  test(`${mode} waits for startup and includes the first system prompt`, async () => {
     const h = harness();
     const startup = Promise.withResolvers();
     const startChat = h.assistant.startChat.bind(h.assistant);
@@ -96,7 +93,7 @@ function harness() {
     assert.equal(h.payloads[0].messages[0].content, "POLICY");
   });
 
-  test(`A01 ${mode} propagates startup rejection without sending`, async () => {
+  test(`${mode} propagates startup rejection without sending`, async () => {
     const h = harness();
     /**
      * Simulates adapter startup.
@@ -110,7 +107,7 @@ function harness() {
     assert.equal(h.manager._initialization, null);
   });
 
-  test(`A01 ${mode} exits promptly while startup remains pending`, async () => {
+  test(`${mode} exits promptly while startup remains pending`, async () => {
     const h = harness();
     /** @type {AbortSignal|undefined} */
     let signal;
@@ -139,7 +136,7 @@ function harness() {
   });
 });
 
-test("A01 synchronous startup and a rejected async startup have an explicit completion contract", async () => {
+test("synchronous startup and a rejected async startup have an explicit completion contract", async () => {
   const h = harness();
   /**
    * Simulates adapter startup.
@@ -153,7 +150,7 @@ test("A01 synchronous startup and a rejected async startup have an explicit comp
 });
 
 ["success", "failure", "cancel"].forEach((outcome) => {
-  test(`A06 overlap preserves active ownership and releases after ${outcome}`, async () => {
+  test(`overlap preserves active ownership and releases after ${outcome}`, async () => {
     const h = harness();
     await h.manager.initializeSession();
     const pending = Promise.withResolvers();
@@ -194,27 +191,9 @@ test("A01 synchronous startup and a rejected async startup have an explicit comp
   });
 });
 
-test("A03 literal replacement preserves all dollar forms, Unicode and newlines and rejects ambiguous search", async (t) => {
-  const directory = await fs.mkdtemp(path.join(process.cwd(), "tmp-literal-"));
-  t.after(() => fs.rm(directory, { recursive: true, force: true }));
-  const file = path.join(directory, "content.txt");
-  const tools = new FileTools();
-  const replacement = "$$ $& $` $' café 🦊\nsecond line";
-  await fs.writeFile(file, "before TOKEN after");
-  await tools.replace(file, "TOKEN", replacement);
-  assert.equal(await fs.readFile(file, "utf8"), `before ${replacement} after`);
-  const originals = ["absent", "TOKEN TOKEN"];
-  for (let index = 0; index < originals.length; index += 1) {
-    const original = originals[index];
-    await fs.writeFile(file, original);
-    await assert.rejects(tools.replace(file, "TOKEN", replacement));
-    assert.equal(await fs.readFile(file, "utf8"), original);
-  }
-});
-
 ["", "partial"].forEach((stdout) => {
   [{ code: 7 }, { code: null, signal: "SIGTERM" }, { code: null, signal: "SIGTERM", killed: true }].forEach((state) => {
-    test(`A04 execute retains failure with ${JSON.stringify({ stdout, ...state })}`, async () => {
+    test(`execute retains failure with ${JSON.stringify({ stdout, ...state })}`, async () => {
       const system = new SystemTools({
         /**
          * Simulates a failed subprocess with captured output.
@@ -248,7 +227,7 @@ test("A03 literal replacement preserves all dollar forms, Unicode and newlines a
   });
 });
 
-test("A04 real shell nonzero stdout fails and exit zero with stderr succeeds", async () => {
+test("real shell nonzero stdout fails and exit zero with stderr succeeds", async () => {
   const system = new SystemTools();
   const result = await system.execute("printf partial; printf reason >&2; exit 7");
   if (typeof result === "string") throw new Error("Expected failure metadata");
@@ -259,7 +238,7 @@ test("A04 real shell nonzero stdout fails and exit zero with stderr succeeds", a
 });
 
 ["requests", "actions", "errors", "duration", "repetition"].forEach((kind) => {
-  test(`A02 failed rewrite restores history and tracking after ${kind} limit`, async () => {
+  test(`failed rewrite restores history and tracking after ${kind} limit`, async () => {
     const h = harness();
     await h.manager.runOnce("original");
     const before = structuredClone(h.assistant.getHistory());
@@ -314,7 +293,7 @@ test("A04 real shell nonzero stdout fails and exit zero with stderr succeeds", a
   });
 });
 
-test("A01 startup timeout is finite even when an adapter ignores cancellation", async (t) => {
+test("startup timeout is finite even when an adapter ignores cancellation", async (t) => {
   const h = harness();
   t.mock.timers.enable({ apis: ["setTimeout"] });
   /** @returns {Promise<void>} Simulates a non-cooperating adapter. */
@@ -328,7 +307,7 @@ test("A01 startup timeout is finite even when an adapter ignores cancellation", 
   assert.equal(h.manager._initialization, null);
 });
 
-test("A02 interactive initial turn limit leaves the next input available", async () => {
+test("interactive initial turn limit leaves the next input available", async () => {
   const h = harness();
   h.manager.turnProcessor.limits = { maxRequests: 1 };
   /** @returns {Promise<string>} Supplies the first turn tool result. */

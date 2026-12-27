@@ -11,7 +11,9 @@ user namespaces. See the [run execution policy](local-tools.md#run-execution-pol
 `npm run check` runs the format check, lint, the reviewed JS type baseline and the complete test
 suite. They can also be run separately as `npm run lint`, `npm run typecheck` and
 `npm test`. CI runs the same checks on Node 26 and builds `node-pty` with
-`npm rebuild node-pty` after `npm ci --ignore-scripts`. `eslint.config.js` is the
+`npm rebuild node-pty` after `npm ci --ignore-scripts`. Locally, `npm run check` keeps the results of
+the files that did not change in `node_modules/.cache/`, which saves more than a minute. A few rules look at several
+files, such as the one for import cycles, so only the complete run of CI is final. `eslint.config.js` is the
 only lint configuration and imports its size limits from `eslint.limits.js`. ESLint 9 is retained for Airbnb 3 compatibility.
 
 `npm test` splits the suite into up to four parallel groups, prints each group when

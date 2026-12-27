@@ -1,7 +1,7 @@
 {
   "name": "paser_mini",
   "version": "4.0.0",
-  "versionCode": 34,
+  "private": true,
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -21,7 +21,7 @@
     "lint": "eslint --max-warnings=0 src tests scripts eslint.config.js eslint.limits.js",
     "typecheck": "node scripts/typecheck.js",
     "typecheck:raw": "tsc --noEmit -p jsconfig.json",
-    "check": "npm run format:check && npm run lint && npm run typecheck && npm test",
+    "check": "npm run format:check -- --cache && npm run lint -- --cache --cache-strategy content --cache-location node_modules/.cache/eslint/ && npm run typecheck && npm test",
     "check:models": "node scripts/checkModels.js",
     "evaluate": "node scripts/evaluate.js"
   },

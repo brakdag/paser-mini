@@ -1,9 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { generateSystemInstruction } from "../src/infrastructure/registry.js";
 import ExecutionEngine from "../src/core/executionEngine.js";
 import SmartToolParser from "../src/core/smartParser.js";
 
-test("S01 tools able to run code stay blocked until /execute is enabled", async () => {
+test("the catalog always lists execute with its activation requirement", () => {
+  assert.match(generateSystemInstruction(["read", "execute"]), /\nexecute\(command\) /);
+  assert.match(generateSystemInstruction(["read", "execute"]), /\nOnly if the user enabled \/execute: execute\n/);
+  assert.match(generateSystemInstruction(["inspect", "eslint", "read"]), /enabled \/execute: inspect, eslint\n/);
+  assert.doesNotMatch(generateSystemInstruction(["read"]), /\/execute/);
+});
+
+test("tools able to run code stay blocked until /execute is enabled", async () => {
   const calls = [];
   const ui = { bashEnabled: false, startToolMonitoring() {}, endToolMonitoring() {} };
   const tools = Object.fromEntries(
