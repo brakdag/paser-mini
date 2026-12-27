@@ -1,3 +1,5 @@
+import { describeTokens } from "../../infrastructure/tokenUsage.js";
+
 /**
  * Handles configuration-related commands, providing visibility into the current system settings.
  */
@@ -26,6 +28,21 @@ class ConfigCommands {
     ];
 
     ui.displayInfoPanel("Current Configuration", configData);
+    return true;
+  }
+
+  /**
+   * Displays the tokens that the provider counted.
+   * @param {object} chatManager The chat manager instance.
+   * @param {object} ui The terminal UI instance.
+   * @returns {boolean} The command was handled.
+   */
+  static handleUsage(chatManager, ui) {
+    const { turn, session } = chatManager.usage;
+    ui.displayInfoPanel("Token Usage", [
+      ["Last turn", describeTokens(turn)],
+      ["Session", describeTokens(session)],
+    ]);
     return true;
   }
 }

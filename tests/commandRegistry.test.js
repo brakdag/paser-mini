@@ -242,6 +242,7 @@ test("help: /help shows the exact rows of the help panel", async (t) => {
       rows: [
         ["/help", "Show this help menu"],
         ["/config", "Show current system configuration"],
+        ["/usage", "Tokens of the last turn and of the session"],
         ["/models", "Change AI model and temperature"],
         ['/model "model-id"', "Set exact model ID; keep temperature"],
         ["/reload", "Rebuild system prompt and tools"],
@@ -293,6 +294,7 @@ test("help: /help shows the exact rows of the help panel", async (t) => {
 [
   "/help foo",
   "/config x",
+  "/usage x",
   "/reset now",
   "/clear all",
   "/c please",
@@ -347,7 +349,7 @@ test("help: /help shows the exact rows of the help panel", async (t) => {
 test("interrupts: every input stops the turn and only a model change goes first", async (t) => {
   const h = session(t);
   // These only show or save something, so they do not have to interrupt the agent.
-  const immediate = ["  /CONFIG ", "/help", "/sp", "/tools", "/clear", "/think low", "/rpm 30"];
+  const immediate = ["  /CONFIG ", "/usage", "/help", "/sp", "/tools", "/clear", "/think low", "/rpm 30"];
   const others = ["/config x", "/models", "/reset", "/execute on", "! ls", "hola", "[Pasted #1: 2 lines]"];
   assert.deepEqual(
     immediate.filter((input) => !h.handler.isNonBlocking(input)),

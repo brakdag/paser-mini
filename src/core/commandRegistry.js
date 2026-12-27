@@ -61,6 +61,18 @@ export const COMMANDS = [
     run: ({ cm, ui }) => ConfigCommands.handleConfig(cm, ui),
   },
   {
+    names: ["/usage"],
+    args: "none",
+    immediate: true,
+    help: [["/usage", "Tokens of the last turn and of the session"]],
+    /**
+     * Shows the tokens that the provider counted.
+     * @param {CommandContext} context The command context.
+     * @returns {boolean} Always true.
+     */
+    run: ({ cm, ui }) => ConfigCommands.handleUsage(cm, ui),
+  },
+  {
     names: ["/models"],
     args: "optional",
     help: [["/models", "Change AI model and temperature"]],

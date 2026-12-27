@@ -21,6 +21,9 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
 
   supportsStreaming = true;
 
+  /** Whether a streamed response only counts its tokens if the request asks for it, and the server accepts that. */
+  asksForUsage = false;
+
   /**
    * @param {object} session - Session dependencies accepted by BaseAdapter.
    * @param {object} session.ui - The UI interface.
@@ -143,6 +146,11 @@ export default class OpenAICompatibleAdapter extends BaseAdapter {
     const advice = "Lower /think if the model uses it, or raise max_tokens in .paser-mini/config/config.json.";
     if (!text) throw new ApiError(`${cause} before answering, probably while thinking. ${advice}`);
     this.ui?.displayError?.(`${cause} and the response is cut. ${advice}`);
+  }
+
+  /** Remembers that the server rejects a request that asks for the count of tokens. */
+  stopAskingForUsage() {
+    this.asksForUsage = false;
   }
 
   /**

@@ -11,6 +11,7 @@ import ChatLoop from "./chatLoop.js";
 import TurnCheckpoint from "./turnCheckpoint.js";
 import describeContextUsage from "./contextUsage.js";
 import { prepareAssistant, replaceHistory, startWithDeadline } from "./assistantStartup.js";
+import TokenUsage from "../infrastructure/tokenUsage.js";
 import { UserInterruptException } from "../shared/exceptions.js";
 
 /**
@@ -20,6 +21,9 @@ import { UserInterruptException } from "../shared/exceptions.js";
  */
 class ChatManager {
   #exit = new AbortController();
+
+  /** Tokens of the session, which does not start again when the provider changes. */
+  usage = new TokenUsage();
 
   /**
    * Initializes a new instance of the ChatManager.
@@ -45,7 +49,7 @@ class ChatManager {
     instanceMode = false,
     configManager = null,
   }) {
-    this.assistant = assistant;
+    this.assistant = Object.assign(assistant, { usage: this.usage });
     this.tools = tools;
     this.systemInstruction = systemInstruction;
     this.pureMode = pureMode;
@@ -164,7 +168,7 @@ class ChatManager {
     assistant.setIdentities(this.user, this.model);
     this.bindToolContexts(assistant);
     Object.assign(this.model, model);
-    this.assistant = assistant;
+    this.assistant = Object.assign(assistant, { usage: this.usage });
     this.turnProcessor.setAssistant(assistant);
     this._lastTurn = null;
     this.repetitionDetector.reset();
@@ -349,6 +353,7 @@ class ChatManager {
       this._lastTurn = { assistant, before, after: structuredClone(assistant.getHistory()) };
     };
     this._turnInProgress = true;
+    this.usage.startTurn();
     try {
       const result = await this.turnProcessor.process(userInput);
       track();

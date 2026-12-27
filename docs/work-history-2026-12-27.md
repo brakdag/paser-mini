@@ -176,3 +176,14 @@
 - **Un riesgo que aparecía con el cambio:** si la aplicación se cierra mientras se carga el SDK, el servidor podía arrancar después del cierre. Ahora no arranca.
 - **Pruebas:** una comprueba qué módulos se cargan al abrir, para que no vuelvan sin que nadie lo note. Se rompieron a propósito 6 protecciones, y las pruebas las detectaron todas.
 - **Sin cubrir:** un tercio de lo que queda es `axios`, que hace falta para el primer pedido. Cargar su versión en un solo archivo ahorraría 0,2 s más, pero cambia cómo las pruebas interceptan los pedidos.
+
+**D43 · Medir los tokens reales.** Terminada.
+
+- **`/usage`:** muestra pedidos, entrada, lo que salió de la caché, salida y pensamiento, del último turno y de la sesión. La cuenta sigue al cambiar de proveedor.
+- **Cada proveedor informa distinto,** y se verificó en su documentación. En Gemini, la salida no incluye el pensamiento y hay que sumarlo; en los demás ya está incluido. Groq lo manda aparte, en `x_groq`.
+- **Streaming:** Groq, Cerebras y OpenRouter informan siempre. HuggingFace, Cloudflare, ZenMux y los servidores propios, solo si el pedido lo pide con `stream_options`.
+- **NVIDIA no se cuenta:** de cuatro modelos que se miraron, el esquema de tres no admite campos que no conoce, y uno es el predeterminado. Pedirlo podía hacer fallar todos los mensajes.
+- **Si un servidor rechaza el pedido por ese campo,** el mensaje se envía otra vez sin él, y no se vuelve a usar en la sesión. Si el segundo también falla, el problema era otro y se informa como siempre.
+- **Sin inventar:** una respuesta interrumpida o sin datos figura como `without data`. Las bloqueadas, vacías o cortadas sí se cuentan, porque también gastan.
+- **Pruebas:** con los formatos que documenta cada uno de los once proveedores. Se rompieron a propósito 17 protecciones, y las pruebas las detectaron todas.
+- **Sin cubrir:** `--pipeline` no muestra la cuenta, porque una corrida exitosa no debe escribir nada en stderr. No se comparó con pedidos reales, porque hacen falta las claves. `/config`, `/trunc` y la herramienta `token` siguen usando la estimación por caracteres.

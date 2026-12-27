@@ -238,6 +238,24 @@ Every provider that uses the chat-completions protocol keeps a response cut at t
 and reports it. If nothing was left for the answer, the error says so and the request is
 not repeated.
 
+### Tokens that the provider counts
+
+`/usage` shows the tokens of the last turn and of the session, which adds up every provider. The input includes what
+came from the cache of the provider, and the output includes the thoughts. A response that is empty, blocked or cut
+also counts. If the provider says nothing, or the response is interrupted, the request is listed as `without data`
+instead of guessing.
+
+| Providers | How they count a streamed response |
+| --- | --- |
+| Groq, Cerebras and OpenRouter | Always |
+| HuggingFace, Cloudflare, ZenMux and custom endpoints | Only if the request has `stream_options.include_usage`. If a server rejects that field, the message is sent again without it, and it is not used in the rest of the session |
+| NVIDIA | Not counted: its default model, among others, does not accept that field |
+
+Gemini, Cohere and Z.AI do not use streaming, and always count them. The numbers of `/config`, of `/trunc` and of the
+`token` tool are still estimates of the conversation, which is sent complete with every request.
+
+### Local budget
+
 `0` disables the local budget; the UI says so without a percentage against an
 invented model capacity. With a limit enabled, the UI includes the output and
 protocol reserve in its estimate. Provider limits still apply. See the

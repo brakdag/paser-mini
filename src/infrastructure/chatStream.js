@@ -5,9 +5,16 @@ const USABLE_FINISH_REASONS = new Set(["stop", "length"]);
 const MAX_EVENT_BYTES = 1024 * 1024;
 
 /**
+ * Finds the count of tokens. Groq gives it apart. The others, in the last event, which may have no choices.
+ * @param {object} event - Parsed event.
+ * @returns {object|undefined} Tokens, if this event has them.
+ */
+const usageOf = (event) => event.usage ?? event.x_groq?.usage;
+
+/**
  * Interprets the data of one SSE event.
  * @param {string} value - Joined data fields.
- * @returns {{fragment: string, reason: string|undefined}} Reply text and finish reason, if any.
+ * @returns {{fragment: string, reason: string|undefined, usage: object|undefined}} Reply text, finish reason and tokens, if any.
  * @throws {Error} If the provider reports a failure or the reply cannot be used.
  */
 function parseEvent(value) {
@@ -27,7 +34,7 @@ function parseEvent(value) {
   if (reason && !USABLE_FINISH_REASONS.has(reason)) throw new Error(`Incomplete chat stream: ${reason}`);
   const fragment = choice?.delta?.content;
   if (fragment != null && typeof fragment !== "string") throw new Error("Invalid chat text fragment");
-  return { fragment: fragment || "", reason };
+  return { fragment: fragment || "", reason, usage: usageOf(parsed) };
 }
 
 /**
@@ -37,10 +44,11 @@ function parseEvent(value) {
  * @param {AbortSignal} [options.signal] - Cancels the response.
  * @param {(text: string) => void} [options.preview] - Transient accumulated text.
  * @param {(reason: string) => void} [options.onFinish] - Receives the finish reason of the reply.
+ * @param {(usage: object) => void} [options.onUsage] - Receives the tokens that the provider counts, maybe several times.
  * @returns {Promise<string>} Complete text, once the provider marks its end.
  */
 export default async function readChatStream(stream, options = {}) {
-  const { signal, preview = () => {}, onFinish = () => {} } = options;
+  const { signal, preview = () => {}, onFinish = () => {}, onUsage = () => {} } = options;
   if (signal) addAbortSignal(signal, stream);
   const decoder = new TextDecoder();
   let pending = "";
@@ -57,7 +65,8 @@ export default async function readChatStream(stream, options = {}) {
       done = true;
       return;
     }
-    const { fragment, reason } = parseEvent(value);
+    const { fragment, reason, usage } = parseEvent(value);
+    if (usage) onUsage(usage);
     if (reason) {
       finished = true;
       onFinish(reason);

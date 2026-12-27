@@ -8,6 +8,7 @@ import logger from "../../shared/logger.js";
 import IRCFormatter from "../../utils/ircFormatter.js";
 import RetryHandler from "../../utils/retryHandler.js";
 import { normalizeRole, normalizeContent } from "../historyNormalizer.js";
+import { cohereTokens } from "../tokenUsage.js";
 
 const BASE_URL = "https://api.cohere.com/v2";
 const WIRE_MARKER = "@@call:";
@@ -99,6 +100,7 @@ class CohereAdapter extends BaseAdapter {
             logger.info(`[CohereAdapter] Requesting: ${this.client.defaults.baseURL}/chat`);
 
             const response = await this.client.post("/chat", payload, { signal });
+            this.usage.add(cohereTokens(response.data?.usage));
             signal?.throwIfAborted();
             return this._handleResponse(response);
           } catch (error) {

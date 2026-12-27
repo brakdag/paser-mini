@@ -3,6 +3,8 @@ import OpenAICompatibleAdapter from "../openAICompatibleAdapter.js";
 
 /** Adapter for the ZenMux chat-completions API. */
 export default class ZenMuxAdapter extends OpenAICompatibleAdapter {
+  asksForUsage = true;
+
   /**
    * @param {object} session - Session dependencies; see OpenAICompatibleAdapter.
    * @param {object} session.ui - The UI interface.

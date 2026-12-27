@@ -1,5 +1,6 @@
 import { addAbortSignal } from "node:stream";
 import readChatStream from "./chatStream.js";
+import { compatibleTokens } from "./tokenUsage.js";
 import { ApiError } from "../shared/exceptions.js";
 
 /**
@@ -55,6 +56,42 @@ function completeReply(data) {
 }
 
 /**
+ * Posts a payload. If the server rejects it, sends it again without asking for the count of tokens: some servers
+ * refuse any field that they do not know, and the count is not worth a failed message.
+ * @param {object} adapter - Adapter providing the client.
+ * @param {object} payload - Wire payload.
+ * @param {object} options - Axios options.
+ * @returns {Promise<object>} Axios response.
+ */
+async function postChat(adapter, payload, options) {
+  try {
+    return await adapter.client.post("/chat/completions", payload, options);
+  } catch (error) {
+    if (!payload.stream_options || ![400, 422].includes(error.response?.status)) throw error;
+    error.response.data?.destroy?.();
+    const known = { ...payload };
+    delete known.stream_options;
+    const response = await adapter.client.post("/chat/completions", known, options);
+    // It works without the field, so it is not sent again. Otherwise the problem was another.
+    adapter.stopAskingForUsage();
+    return response;
+  }
+}
+
+/**
+ * @param {object} adapter - Adapter providing configuration and UI.
+ * @returns {boolean} Whether the terminal can show the reply while it arrives.
+ */
+function canStream(adapter) {
+  return (
+    adapter.supportsStreaming &&
+    adapter.configManager.get("streaming_enabled", true) === true &&
+    typeof adapter.ui?.previewResponse === "function" &&
+    adapter.ui.streaming !== false
+  );
+}
+
+/**
  * Performs one chat-completions attempt, streaming a transient preview when the UI supports it.
  * @param {object} adapter - Adapter providing client, configuration and UI.
  * @param {object} payload - Wire payload without the stream flag.
@@ -63,28 +100,35 @@ function completeReply(data) {
  * @returns {Promise<{text: string, cut: boolean}>} Raw reply, possibly empty, and whether the output limit cut it.
  */
 export async function requestChatText(adapter, payload, { signal } = {}) {
-  const streaming =
-    adapter.supportsStreaming &&
-    adapter.configManager.get("streaming_enabled", true) === true &&
-    typeof adapter.ui?.previewResponse === "function" &&
-    adapter.ui.streaming !== false;
-  const response = await adapter.client.post(
-    "/chat/completions",
-    streaming ? { ...payload, stream: true } : payload,
+  const streaming = canStream(adapter);
+  const streamFields = { stream: true, ...(adapter.asksForUsage && { stream_options: { include_usage: true } }) };
+  const { data } = await postChat(
+    adapter,
+    streaming ? { ...payload, ...streamFields } : payload,
     streaming ? { signal, responseType: "stream" } : { signal },
   );
-  signal?.throwIfAborted();
-  /**
-   * @param {string} text - Transient accumulated response.
-   * @returns {void} Updates the temporary terminal preview.
-   */
-  const preview = (text) => adapter.ui.previewResponse(text);
-  if (!streaming || !response.data?.[Symbol.asyncIterator]) return completeReply(response.data);
-  let cut = false;
-  /** @param {string} reason - Finish reason of the reply. */
-  const onFinish = (reason) => {
-    cut = reason === "length";
-  };
-  const text = await readChatStream(response.data, { signal, preview, onFinish });
-  return { text, cut };
+  let usage = data?.usage;
+  try {
+    signal?.throwIfAborted();
+    /**
+     * @param {string} text - Transient accumulated response.
+     * @returns {void} Updates the temporary terminal preview.
+     */
+    const preview = (text) => adapter.ui.previewResponse(text);
+    if (!streaming || !data?.[Symbol.asyncIterator]) return completeReply(data);
+    let cut = false;
+    /** @param {string} reason - Finish reason of the reply. */
+    const onFinish = (reason) => {
+      cut = reason === "length";
+    };
+    /** @param {object} count - Tokens until now. */
+    const onUsage = (count) => {
+      usage = count;
+    };
+    const text = await readChatStream(data, { signal, preview, onFinish, onUsage });
+    return { text, cut };
+  } finally {
+    // A response that was cut or interrupted also took tokens.
+    adapter.usage.add(compatibleTokens(usage));
+  }
 }
