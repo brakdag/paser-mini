@@ -1,8 +1,7 @@
-import { addAbortSignal } from "node:stream";
+import serverEvents from "./serverEvents.js";
 
 /** Finish reasons of a usable reply: complete, or cut by the output limit. */
 const USABLE_FINISH_REASONS = new Set(["stop", "length"]);
-const MAX_EVENT_BYTES = 1024 * 1024;
 
 /**
  * Finds the count of tokens. Groq gives it apart. The others, in the last event, which may have no choices.
@@ -18,7 +17,6 @@ const usageOf = (event) => Object(event).usage ?? Object(event).x_groq?.usage;
  * @throws {Error} If the provider reports a failure or the reply cannot be used.
  */
 function parseEvent(value) {
-  if (Buffer.byteLength(value, "utf8") > MAX_EVENT_BYTES) throw new Error("Chat stream event too large");
   const parsed = JSON.parse(value);
   if (parsed.error) {
     // Mid-stream failures arrive after HTTP 200; expose them like an ordinary error response.
@@ -49,47 +47,21 @@ function parseEvent(value) {
  */
 export default async function readChatStream(stream, options = {}) {
   const { signal, preview = () => {}, onFinish = () => {}, onUsage = () => {} } = options;
-  if (signal) addAbortSignal(signal, stream);
-  const decoder = new TextDecoder();
-  let pending = "";
   let text = "";
-  /** @type {string[]} */
-  let data = [];
-  let done = false;
   let finished = false;
-  /** Consumes one SSE event, including multi-line data fields. */
-  const event = () => {
-    if (!data.length) return;
-    const value = data.join("\n");
-    data = [];
-    if (value === "[DONE]") {
-      done = true;
-      return;
-    }
-    const { fragment, reason, usage } = parseEvent(value);
-    if (usage) onUsage(usage);
-    if (reason) {
-      finished = true;
-      onFinish(reason);
-    }
-    if (fragment) {
-      text += fragment;
-      preview(text);
-    }
-  };
   try {
-    for await (const chunk of stream) {
-      signal?.throwIfAborted();
-      pending += typeof chunk === "string" ? chunk : decoder.decode(chunk, { stream: true });
-      while (pending.includes("\n")) {
-        const boundary = pending.indexOf("\n");
-        const line = pending.slice(0, boundary).replace(/\r$/, "");
-        pending = pending.slice(boundary + 1);
-        if (!line) event();
-        else if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
-        if (done) return text;
+    for await (const event of serverEvents(stream, signal)) {
+      if (event === "[DONE]") return text;
+      const { fragment, reason, usage } = parseEvent(event);
+      if (usage) onUsage(usage);
+      if (reason) {
+        finished = true;
+        onFinish(reason);
       }
-      if (pending.length + data.join("").length > MAX_EVENT_BYTES) throw new Error("Chat stream event too large");
+      if (fragment) {
+        text += fragment;
+        preview(text);
+      }
     }
     // Some servers close after the finish reason without [DONE], or without its final blank line.
     if (finished) return text;

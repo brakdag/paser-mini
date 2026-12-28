@@ -73,7 +73,7 @@ provider-specific APIs and image inputs are outside this initial integration.
 
 ## Progressive response preview
 
-The shared compatible chat transport requests SSE streaming when the UI supports
+The shared compatible chat transport and Gemini request SSE streaming when the UI supports
 it and `streaming_enabled` is true (the default). The terminal appends new words to
 a transient stderr view: text already shown stays in place, and long lines continue
 on the next row. An unfinished word waits for its following space unless it is long.
@@ -94,7 +94,7 @@ the user types, are not formatted at all. Without colours, code inside a line ke
 
 Set `"streaming_enabled": false` in configuration if the server needs full JSON
 responses. Adapters with a different transport continue to use complete replies.
-Streaming providers are those extending `OpenAICompatibleAdapter`, except Z.AI: COMPATIBLE, Cerebras,
+Streaming providers are Gemini and those extending `OpenAICompatibleAdapter`, except Z.AI: COMPATIBLE, Cerebras,
 Cloudflare, Groq, HuggingFace, NVIDIA, OpenRouter and ZenMux. A reply cut by
 `max_tokens` (finish reason `length`) is kept and reported, as in complete responses. NVIDIA parameters that vary by model, such as reasoning options,
 live in `src/infrastructure/nvidia/modelProfiles.js`; unlisted models get the base schema.
@@ -103,6 +103,9 @@ SSE text deltas must end with a `stop` or `length` finish reason or with `data: 
 split between network chunks. Truncation, error events, unsupported native tool
 calls, and an unaccepted finish reason fail the request without committing a reply.
 Tools are parsed only after the complete response, never from preview fragments.
+Gemini uses `streamGenerateContent`, and its pieces are joined in the shape of a complete response
+(`src/infrastructure/gemini/stream.js`), so blocks, rejected calls and the output limit are treated in the same way. A
+response without its reason to stop is asked again.
 A stream event is limited to 1 MiB. The common request deadline bounds the whole
 request and its retries.
 

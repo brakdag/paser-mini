@@ -460,3 +460,19 @@
 - **Ahora** se compara el tope con el tamaño del pedido. Si no entra en un minuto, se reenvía sin lo más viejo, como en D78. Si entra, se espera igual que antes.
 - **El formato** sale de un [error real publicado](https://github.com/zwave-js/log-analyzer/issues/3).
 - **Sin cubrir:** no se probó con una clave. El tamaño es estimado, así que un pedido apenas mayor que el tope puede esperar en vano una vez.
+
+**D83 · Gemini muestra la respuesta a medida que llega.** Terminada. Era una de las ideas del TODO.
+
+- **Antes,** con el proveedor inicial se veía `Waiting for the model` hasta que la respuesta aparecía completa. Los demás proveedores ya la mostraban por partes.
+- **Cómo:** se pide con `streamGenerateContent`, y las partes se unen con la forma de una respuesta completa. Así el resto no cambia: los bloqueos, las llamadas rechazadas que se recuperan, el aviso de respuesta cortada y los tokens.
+- **Si la conexión se corta** o Gemini informa un error a mitad de la respuesta, se borra lo mostrado y se vuelve a pedir.
+- **`"streaming_enabled": false`** en la configuración vuelve a lo anterior, por si algo no anda.
+- **De paso,** la lectura de eventos quedó en un solo lugar, `src/infrastructure/serverEvents.js`, para Gemini y para los otros ocho.
+- **De dónde sale el formato:** de la referencia de la API y del código de la biblioteca oficial de Google.
+- **Pruebas:** con la respuesta cortada en pedazos de 7 bytes, y en la aplicación real contra un Gemini simulado. Se rompieron a propósito 26 protecciones. Tres no las detectaba nadie, y ahora tienen su prueba.
+- **Con una clave real, el 2026-12-28:**
+  - `gemini-3-flash-preview` mandó ocho párrafos en 29 partes, entre los 7,7 y los 10,5 segundos. También cortó una respuesta en el límite de salida, con su aviso, y corrigió un archivo en siete pedidos con herramientas. Uno de los siete dio 429 y se repitió solo.
+  - `gemini-3.6-flash` se interrumpió a mitad de la respuesta, y los tokens quedaron contados.
+  - `gemini-4-helium` tardó 56 segundos y mandó todas las partes juntas, así que con él no se nota la diferencia.
+- **Lo que no cambia:** mientras el modelo piensa no llega texto, y sigue `Waiting for the model`. Eso puede ser la mayor parte de la espera.
+- **Sin cubrir:** ni un bloqueo de seguridad ni una llamada rechazada aparecieron con la API real. Solo se probaron simulados.

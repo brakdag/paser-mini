@@ -299,11 +299,11 @@ instead of guessing.
 
 | Providers | How they count a streamed response |
 | --- | --- |
-| Groq, Cerebras and OpenRouter | Always |
+| Gemini, Groq, Cerebras and OpenRouter | Always |
 | HuggingFace, Cloudflare, ZenMux and custom endpoints | Only if the request has `stream_options.include_usage`. If a server rejects that field, the message is sent again without it, and it is not used in the rest of the session |
 | NVIDIA | Not counted: its default model, among others, does not accept that field |
 
-Gemini, Cohere and Z.AI do not use streaming, and always count them. The numbers of `/config`, of `/trunc` and of the
+Cohere and Z.AI do not use streaming, and always count them. The numbers of `/config`, of `/trunc` and of the
 `token` tool are still estimates of the conversation, which is sent complete with every request.
 
 ### Local budget

@@ -6,11 +6,13 @@ import logger from "../../shared/logger.js";
 import { environmentVariable } from "../../shared/environment.js";
 import { thinkingLevel } from "../../shared/thinkingLevels.js";
 import BaseAdapter from "../baseAdapter.js";
+import { readErrorBody } from "../compatibleChat.js";
 import { geminiTokens } from "../tokenUsage.js";
 import IRCFormatter from "../../utils/ircFormatter.js";
 import RetryHandler from "../../utils/retryHandler.js";
 import quotaDetails from "./quota.js";
 import recoverRejectedCalls from "./rejectedCalls.js";
+import readGeminiStream from "./stream.js";
 import thinkingSettings from "./thinking.js";
 import {
   ModelSafetyError,
@@ -63,6 +65,8 @@ function emptyResponse(finishReason) {
  */
 class GeminiAdapter extends BaseAdapter {
   label = "Gemini";
+
+  supportsStreaming = true;
 
   fallbackModels = BUNDLED_MODELS.GEMINI.map((name) => `models/${name}`);
 
@@ -233,14 +237,9 @@ class GeminiAdapter extends BaseAdapter {
             this._validateContextPayload(payload);
             this.lastPayload = payload;
 
-            const modelName = this.currentModel.replace(/^models\//, "");
-            const url = `${BASE_URL}/models/${modelName}:generateContent`;
-
-            const response = await this.client.post(url, payload, { signal });
-            this.usage.add(geminiTokens(response.data?.usageMetadata));
-            signal?.throwIfAborted();
-            return response.data;
+            return await this.#generate(payload, signal);
           } catch (error) {
+            await readErrorBody(error, signal);
             throw this._wrapApiError(error);
           }
         },
@@ -272,6 +271,34 @@ class GeminiAdapter extends BaseAdapter {
     } catch (error) {
       this.history = historyBefore;
       throw error;
+    }
+  }
+
+  /**
+   * Asks for a response, and shows it while it arrives if the terminal can do it.
+   * @param {Record<string, unknown>} payload - Request.
+   * @param {AbortSignal} [signal] - Cancels it.
+   * @returns {Promise<object>} Complete response.
+   */
+  async #generate(payload, signal) {
+    const model = `${BASE_URL}/models/${this.currentModel.replace(/^models\//, "")}`;
+    const { data } = this.canStream
+      ? await this.client.post(`${model}:streamGenerateContent?alt=sse`, payload, { signal, responseType: "stream" })
+      : await this.client.post(`${model}:generateContent`, payload, { signal });
+    let usage = data?.usageMetadata;
+    try {
+      signal?.throwIfAborted();
+      if (!data?.[Symbol.asyncIterator]) return data;
+      return await readGeminiStream(data, {
+        signal,
+        preview: (text) => this.ui.previewResponse?.(text),
+        onUsage(count) {
+          usage = count;
+        },
+      });
+    } finally {
+      // A response that was cut or interrupted also took tokens.
+      this.usage.add(geminiTokens(usage));
     }
   }
 
