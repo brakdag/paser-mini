@@ -25,7 +25,7 @@ Do not run `npm run evaluate` or `npm run check:models -- --live`: they send req
 | `src/tools/` | What each tool does |
 | `src/shared/`, `src/utils/`, `src/formats/` | Code that the others use |
 | `tests/` | One file for each module or behaviour, without network |
-| `docs/` | How it works now. Start with [the architecture](docs/ARCHITECTURE.md) |
+| `docs/` | How it works now. Start with [the architecture](docs/ARCHITECTURE.md), and see [how to make a change](docs/working-procedure.md) |
 | `TODO.md` | Pending tasks, with their evidence and a proposal |
 | `docs/work-history-*.md`, `docs/audits/` | What was done, and why. Not a description of the current code |
 
