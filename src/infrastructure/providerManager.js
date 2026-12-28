@@ -91,8 +91,8 @@ class ProviderManager {
    * @param {string} params.providerId - The unique identifier of the provider (e.g., 'COHERE').
    * @param {ProviderUi} params.ui - The UI interface for the adapter.
    * @param {Settings} params.configManager - The configuration manager for the adapter.
-   * @param {string} [params.userNickname] - The nickname of the user.
-   * @param {string} [params.agentNickname] - The nickname of the agent.
+   * @param {string} [params.userNickname]
+   * @param {string} [params.agentNickname]
    * @returns {Promise<BaseAdapter>} The instantiated adapter instance.
    * @throws {Error} If the providerId is not supported.
    */

@@ -138,7 +138,7 @@ export class TerminalInput {
 
   /**
    * Hands an input to the chat, or leaves it waiting until the interrupted turn ends.
-   * @param {string} submitted - Input.
+   * @param {string} submitted
    * @param {boolean} [goesFirst] - Whether it goes before the ones already waiting.
    */
   #deliver(submitted, goesFirst) {

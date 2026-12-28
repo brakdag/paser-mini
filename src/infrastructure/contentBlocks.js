@@ -46,7 +46,7 @@ export function describeBlock(block, target) {
  * @param {unknown} content - Neutral or legacy content.
  * @param {string} target - Adapter name.
  * @param {boolean} [images] - Whether OpenAI image parts are supported by this adapter.
- * @returns {string|ContentBlock[]} Provider content.
+ * @returns {string|ContentBlock[]}
  */
 export function providerContent(content, target, images = false) {
   if (typeof content === "string") return content;

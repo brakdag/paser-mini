@@ -10,7 +10,7 @@ const CTRL_C = "\x03";
 const SILENT = { command: "sleep", args: ["300"] };
 
 /**
- * @param {object} mcpServers - Servers.
+ * @param {object} mcpServers
  * @returns {Record<string, string>} Files of a project that has them.
  */
 const projectWith = (mcpServers) => ({ [CONFIG]: JSON.stringify({ mcpServers }) });

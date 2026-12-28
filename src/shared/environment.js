@@ -38,7 +38,7 @@ export function setProjectVariables(variables) {
 
 /**
  * Reads a credential or setting. The launch environment takes precedence over the project's .env.
- * @param {string} name - Variable name.
+ * @param {string} name
  * @returns {string|undefined} Value, if it is defined.
  */
 export function environmentVariable(name) {

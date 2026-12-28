@@ -8,7 +8,7 @@ class IRCFormat extends FormatPlugin {
   /**
    * Formats a message into the standard IRC string.
    * @param {string} nickname - The sender's nickname.
-   * @param {string} text - The message text.
+   * @param {string} text
    * @param {string|null} [timestamp] - Optional timestamp for the message.
    * @returns {string} The formatted IRC message.
    */
@@ -29,7 +29,7 @@ class IRCFormat extends FormatPlugin {
   /**
    * Formats a narrative action.
    * @param {string} nickname - The sender's nickname.
-   * @param {string} text - The action text.
+   * @param {string} text
    * @returns {string} The formatted action.
    */
   formatAction(nickname, text) {

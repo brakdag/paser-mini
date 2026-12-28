@@ -187,7 +187,7 @@ class TerminalRenderer {
 
   /**
    * Draws a panel that fits in the terminal, breaking the texts that are too long.
-   * @param {string} title - Title.
+   * @param {string} title
    * @param {string[][]} rows - Cells of each row, with or without styles.
    * @param {string} gap - Space between two cells.
    * @returns {string} The panel, with a line break at each end.
@@ -220,7 +220,7 @@ class TerminalRenderer {
 
   /**
    * Renders an information panel with a title and key-value pairs.
-   * @param {string} title - The title of the panel.
+   * @param {string} title
    * @param {Array<[string, string]>} data - The key-value pairs to display.
    * @returns {string} The rendered panel string.
    */
@@ -230,7 +230,7 @@ class TerminalRenderer {
 
   /**
    * Renders a titled menu panel with indexed options.
-   * @param {string} title - The title of the menu.
+   * @param {string} title
    * @param {string[]} items - The list of options to display.
    * @returns {string} The rendered menu string.
    */

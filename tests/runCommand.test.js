@@ -8,7 +8,7 @@ import { Terminal } from "./terminalHarness.js";
 const MODULE = new URL("../src/utils/runCommand.js", import.meta.url).href;
 
 /**
- * @param {string} command - Shell command.
+ * @param {string} command
  * @param {object} [options] - Command options.
  * @returns {ReturnType<typeof runCommand>} Its output.
  */

@@ -116,7 +116,7 @@ const REJECTIONS = {
 /**
  * Creates an adapter whose provider only accepts short requests. It does not count like Paser Mini: each of its
  * tokens has less characters.
- * @param {string} providerId - Provider.
+ * @param {string} providerId
  * @param {number} limit - Tokens that it accepts.
  * @param {object} [settings] - Settings of the user.
  * @param {Rejection} [rejection] - How it says it.
@@ -163,7 +163,7 @@ const RESULT = "text ".repeat(1500);
 
 /**
  * Adds a conversation with three turns, whose tools return long results.
- * @param {object} adapter - Adapter.
+ * @param {object} adapter
  */
 function converse(adapter) {
   const turns = ["one", "two", "three"].map((name) => [

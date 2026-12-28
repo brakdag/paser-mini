@@ -81,7 +81,7 @@ function reply(text) {
 
 /**
  * Creates a retryable transport error without a real network request.
- * @returns {Error} The network error.
+ * @returns {Error}
  */
 function networkError() {
   return Object.assign(new Error("Connection reset"), { code: "ECONNRESET" });

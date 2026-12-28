@@ -137,7 +137,7 @@ function sizeLimitError(maxBytes) {
 
 /**
  * Detects PDF responses by content type or by the %PDF file signature.
- * @param {string} contentType - Response content type.
+ * @param {string} contentType
  * @param {Buffer} bufferData - Response body bytes.
  * @returns {boolean} Whether the body is a PDF.
  */
@@ -186,7 +186,7 @@ function shortenPage(page) {
  * Returns the text of a fetched body, serializing JSON payloads and rejecting other non-string bodies.
  * @param {unknown} data - Response body.
  * @param {string} contentType - Response content type.
- * @returns {string} Body text.
+ * @returns {string}
  * @throws {Error} If the body is not text and is not JSON.
  */
 function textBodyOf(data, contentType) {
@@ -394,7 +394,7 @@ export default class WebTools {
 
   /**
    * Searches the web using multiple providers.
-   * @param {string} query - The search query.
+   * @param {string} query
    * @returns {Promise<string>} The search results as text.
    * @throws {Error} If all search methods fail.
    */

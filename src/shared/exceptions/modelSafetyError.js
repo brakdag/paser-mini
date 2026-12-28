@@ -4,7 +4,7 @@
 export default class ModelSafetyError extends Error {
   /**
    * Creates an instance of ModelSafetyError.
-   * @param {string} [message] The error message.
+   * @param {string} [message]
    */
   constructor(message = "Response blocked by safety filters") {
     super(message);

@@ -331,7 +331,7 @@ export default class ProjectTrust {
   }
 
   /**
-   * @param {string} name - Server name.
+   * @param {string} name
    * @param {ServerConfig} config - Configuration as written in mcp.json.
    * @returns {boolean} Whether the user approved this exact server.
    */
@@ -341,7 +341,7 @@ export default class ProjectTrust {
 
   /**
    * Remembers a server that the user enabled with a command.
-   * @param {string} name - Server name.
+   * @param {string} name
    * @param {ServerConfig} config - Configuration as written in mcp.json.
    */
   approveServer(name, config) {

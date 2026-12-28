@@ -31,7 +31,7 @@ function unsupported(node) {
 
 /**
  * Accepts plain literals; regular expressions and BigInt values are rejected.
- * @param {Literal} node - Literal node.
+ * @param {Literal} node
  * @returns {unknown} Literal value.
  */
 function evaluateLiteral(node) {
@@ -41,7 +41,7 @@ function evaluateLiteral(node) {
 
 /**
  * Reads a bare identifier as its name, mapping the identifier undefined to the value.
- * @param {Identifier} node - Identifier node.
+ * @param {Identifier} node
  * @returns {string | undefined} Name or undefined.
  */
 function evaluateIdentifier(node) {
@@ -69,7 +69,7 @@ function evaluateMemberPath(node, rawContent) {
 /**
  * Accepts a plus or minus sign applied to a numeric literal.
  * @param {UnaryExpression} node - Unary expression node.
- * @returns {number} Signed number.
+ * @returns {number}
  */
 function evaluateSignedNumber(node) {
   const { argument } = node;
@@ -201,7 +201,7 @@ class SmartToolParser {
 
   /**
    * Checks if a tool uses positional arguments.
-   * @param {string} name - The tool name.
+   * @param {string} name
    * @returns {boolean} True if the tool is positional.
    */
   isPositional(name) {
@@ -213,7 +213,7 @@ class SmartToolParser {
    * order, preserving holes for omitted optional parameters. Without this,
    * invoking with Object.values() would shift every later argument when an
    * optional middle parameter is absent.
-   * @param {string} name - The tool name.
+   * @param {string} name
    * @param {Record<string, unknown>} args - The validated arguments keyed by parameter name.
    * @returns {Array<unknown>} The arguments in declared positional order.
    */
@@ -305,7 +305,7 @@ class SmartToolParser {
 
   /**
    * Checks the callee against built-in and MCP tools, then binds and validates its arguments.
-   * @param {string} name - Tool name.
+   * @param {string} name
    * @param {unknown[]} args - Evaluated positional arguments.
    * @returns {{data: {name: string, args: object}, error: null}} Validated call.
    * @throws {Error} If the tool is unknown, has too many arguments, or fails validation.

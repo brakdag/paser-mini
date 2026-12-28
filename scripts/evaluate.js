@@ -43,7 +43,7 @@ It uses your keys, from the environment or from the .env of this repository.
 
 /**
  * Reads the files of a directory, without following links.
- * @param {string} directory - Directory.
+ * @param {string} directory
  * @returns {Record<string, string>} Contents by relative path.
  */
 function readFiles(directory) {
@@ -58,7 +58,7 @@ function readFiles(directory) {
 
 /**
  * Asks a model to complete a task in a temporary project, and checks what it left.
- * @param {import("./evaluation/tasks.js").Task} task - Task.
+ * @param {import("./evaluation/tasks.js").Task} task
  * @param {Record<string, unknown>} settings - Configuration of Paser Mini: provider, model and limits.
  * @param {string} [instruction] - System prompt, instead of the current one.
  * @returns {Promise<Result>} Result.
@@ -99,7 +99,7 @@ export async function evaluateTask({ name, files, prompt, expected }, settings, 
 /**
  * Reads the arguments.
  * @param {string[]} args - Command-line arguments.
- * @returns {{values: object, tasks: import("./evaluation/tasks.js").Task[], settings: object, repeat: number}} Options.
+ * @returns {{values: object, tasks: import("./evaluation/tasks.js").Task[], settings: object, repeat: number}}
  * @throws {Error} If a task, a provider or a number is not valid.
  */
 export function readOptions(args) {
@@ -143,7 +143,7 @@ export function readOptions(args) {
 
 /**
  * Adds up the tokens of several results.
- * @param {Result[]} results - Results.
+ * @param {Result[]} results
  * @returns {object} Total.
  */
 function addUsage(results) {

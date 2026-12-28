@@ -32,7 +32,7 @@ class ToolAttemptTracker {
 
   /**
    * Records unchanged results separately from the total attempt cap. Changed output is progress.
-   * @param {string} name The name of the tool.
+   * @param {string} name
    * @param {object} args The arguments used in the call.
    * @param {unknown} result The returned tool value.
    */
@@ -85,7 +85,7 @@ class ToolAttemptTracker {
 
   /**
    * Logs a failure for a specific tool call.
-   * @param {string} name The name of the tool.
+   * @param {string} name
    * @param {object} args The arguments used in the call.
    */
   recordFailure(name, args) {
@@ -96,7 +96,7 @@ class ToolAttemptTracker {
   /**
    * Generates a unique key for a tool call based on its name and arguments.
    * @private
-   * @param {string} name The name of the tool.
+   * @param {string} name
    * @param {object} args The arguments used in the call.
    * @returns {string} The generated key.
    */

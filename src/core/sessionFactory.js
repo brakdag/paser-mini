@@ -7,7 +7,7 @@ import { getToolInstance } from "../infrastructure/registry.js";
 /**
  * Creates a session and binds the tool contexts shared by terminal and GitHub modes.
  * @param {object} options - Session dependencies, prompt and execution mode.
- * @param {Ui} options.ui - Session UI.
+ * @param {Ui} options.ui
  * @param {SettingsStore} options.configManager - Configuration storage.
  * @param {string} options.systemInstruction - Session prompt.
  * @param {Tools} options.tools - Tool registry.

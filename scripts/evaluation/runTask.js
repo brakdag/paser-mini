@@ -20,7 +20,7 @@ class SilentUI extends PipelineUI {
   }
 
   /**
-   * @param {string} [name] - Tool.
+   * @param {string} [name]
    * @param {boolean} [success] - Whether it worked.
    */
   endToolMonitoring(name, success) {
@@ -31,7 +31,7 @@ class SilentUI extends PipelineUI {
 /**
  * Finds every text of the history, whose format depends on the provider.
  * @param {unknown} value - History, or a part of it.
- * @returns {string[]} Texts.
+ * @returns {string[]}
  */
 function textsOf(value) {
   if (typeof value === "string") return [value];

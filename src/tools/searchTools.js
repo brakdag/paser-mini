@@ -77,7 +77,7 @@ export default class SearchTools {
 
   /**
    * Searches for files matching a glob pattern. Without a slash it is compared with the names at any depth.
-   * @param {string} pattern - The search pattern.
+   * @param {string} pattern
    * @returns {Promise<string>} JSON string of matching file paths.
    * @throws {Error} If the search process fails.
    */

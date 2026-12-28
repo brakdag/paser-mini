@@ -55,7 +55,7 @@ export default class BaseAdapter {
   /** @type {string|null|undefined} System prompt. */
   systemInstruction = null;
 
-  /** @type {number|undefined} Sampling temperature. */
+  /** @type {number|undefined} */
   temperature;
 
   /** Model that answers. */
@@ -416,7 +416,7 @@ export default class BaseAdapter {
 
   /**
    * Estimates what the model receives now, with the same normalization and reserve as request preparation.
-   * @returns {{input: number, output: number, overhead: number, limit: number, isLearned: boolean}} Usage.
+   * @returns {{input: number, output: number, overhead: number, limit: number, isLearned: boolean}}
    */
   getContextUsage() {
     const settings = this._contextSettings();

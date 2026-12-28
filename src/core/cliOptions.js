@@ -67,7 +67,7 @@ function expandAliases(args, program) {
  * Joins the words that go after the options, so that `paser-mini Explain this project` works without quotes.
  * @param {string[]} words - Arguments that are not options.
  * @param {string} [message] - Value of --message.
- * @returns {string|undefined} Initial message.
+ * @returns {string|undefined}
  * @throws {Error} If there are two messages.
  */
 function initialMessage(words, message) {

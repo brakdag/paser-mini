@@ -52,7 +52,7 @@ function withoutCopy(metadata, blocks) {
  * Normalizes tool returns while keeping remote metadata and local control actions separate.
  * @param {unknown} value - Raw tool return.
  * @param {boolean} [success] - Local execution status.
- * @returns {Outcome} Tool result.
+ * @returns {Outcome}
  */
 export function normalizeToolResult(value, success = true) {
   /** @type {Record<string, unknown>} */

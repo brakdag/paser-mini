@@ -157,11 +157,11 @@ function readJson(schema, root, depth) {
 
 /**
  * Writes the call of a tool of Paser Mini, such as `grep(query, path?)`.
- * @param {string} name - Tool name.
+ * @param {string} name
  * @param {Record<string, object>} fields - Zod schema of each argument, in the order of the call.
  * @param {object} [options] - Detail.
  * @param {boolean} [options.withTypes] - Whether to say what each argument accepts.
- * @returns {string} Signature.
+ * @returns {string}
  */
 export function toolSignature(name, fields, { withTypes = false } = {}) {
   const parameters = Object.entries(fields).map(([key, schema]) => {
@@ -175,7 +175,7 @@ export function toolSignature(name, fields, { withTypes = false } = {}) {
  * Writes the call of an MCP tool.
  * @param {string} name - Tool name.
  * @param {JsonSchema} schema - JSON Schema of its arguments, given by the server.
- * @returns {string} Signature.
+ * @returns {string}
  */
 export function mcpSignature(name, schema) {
   /**

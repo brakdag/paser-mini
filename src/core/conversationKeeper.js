@@ -22,7 +22,7 @@ function resumeNote(calls) {
 }
 
 /**
- * @param {SavedConversation} saved - Conversation.
+ * @param {SavedConversation} saved
  * @returns {string} When it was saved, such as "27 Dec, 18:05".
  */
 export function conversationDate({ mtimeMs }) {
@@ -90,7 +90,7 @@ export default class ConversationKeeper {
 
   /**
    * @param {string} input - Last thing that the user wrote.
-   * @param {Message[]} messages - Conversation.
+   * @param {Message[]} messages
    * @returns {ShownLine[]} The same, with the answer if the conversation ends with one.
    */
   #endingOf(input, messages) {
@@ -112,7 +112,7 @@ export default class ConversationKeeper {
 
   /**
    * Goes on with a saved conversation, which replaces the current one, and shows how it ended.
-   * @param {SavedConversation} saved - Conversation.
+   * @param {SavedConversation} saved
    */
   resume(saved) {
     const { assistant, parser, ui, user, model, pureMode } = this.#session;

@@ -8,7 +8,7 @@ const MAX_INLINE_CHARS = 80;
  * How a JSON file is written.
  * @typedef {object} Style
  * @property {string} unit - Indentation of one level, empty if everything is on one line.
- * @property {string} lineBreak - Line break.
+ * @property {string} lineBreak
  */
 
 /**

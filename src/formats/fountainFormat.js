@@ -47,7 +47,7 @@ class FountainFormat extends FormatPlugin {
   /**
    * Formats an action in Fountain style.
    * @param {string} _nickname - The sender's nickname (unused in Fountain).
-   * @param {string} text - The action text.
+   * @param {string} text
    * @returns {string} The formatted action.
    */
   formatAction(_nickname, text) {

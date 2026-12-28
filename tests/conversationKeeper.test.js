@@ -24,7 +24,7 @@ function computer(t) {
    * @param {Array<string|Error>} replies - Answers of the model, or failures.
    * @param {object} [options] - What changes from one session to another.
    * @param {typeof CerebrasAdapter|typeof GeminiAdapter} [options.Adapter] - Provider.
-   * @param {object} [options.tools] - Tools.
+   * @param {object} [options.tools]
    * @param {boolean} [options.pureMode] - Whether there are no tools.
    * @param {ConversationStore} [options.keepIn] - Where it saves the conversation.
    * @returns {object} Session, what the model receives and what the terminal shows.

@@ -30,7 +30,7 @@ const CLOUDFLARE_DOCS =
 
 /**
  * One file with every model, in the format of OpenAI.
- * @param {string} url - Catalog.
+ * @param {string} url
  * @param {(entry: Entry) => string|false|null|undefined} [retirement] - Explains why a model will not last, if it is so.
  * @returns {Source} Source.
  */

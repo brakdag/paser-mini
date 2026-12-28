@@ -7,7 +7,7 @@ class CleanFormat extends FormatPlugin {
   /**
    * Formats a standard message with just nickname and text.
    * @param {string} nickname - The sender's nickname.
-   * @param {string} text - The message text.
+   * @param {string} text
    * @returns {string} The formatted message.
    */
   formatMessage(nickname, text) {
@@ -26,7 +26,7 @@ class CleanFormat extends FormatPlugin {
   /**
    * Formats a narrative action cleanly.
    * @param {string} nickname - The sender's nickname.
-   * @param {string} text - The action text.
+   * @param {string} text
    * @returns {string} The formatted action.
    */
   formatAction(nickname, text) {

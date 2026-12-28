@@ -22,7 +22,7 @@ const END = {
 
 /**
  * Writes a response as Gemini sends it.
- * @param {object[]} pieces - Pieces.
+ * @param {object[]} pieces
  * @param {number} [size] - Bytes of each part that arrives, whatever they contain.
  * @returns {Readable} Body of the response.
  */

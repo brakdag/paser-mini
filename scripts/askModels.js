@@ -30,7 +30,7 @@ const NO_SETTINGS = {
 /**
  * Asks the default model of a provider one short question, in the same way as a session: streaming, thinking level
  * and limits included. It is not repeated, so the first error is the one that is shown.
- * @param {{id: string, defaultModel: string}} provider - Provider.
+ * @param {{id: string, defaultModel: string}} provider
  * @param {number} timeoutMs - Longest wait.
  * @returns {Promise<Answer>} Result.
  */

@@ -194,7 +194,7 @@ class FileTools {
 
   /**
    * Writes content to a file, creating parent directories if needed.
-   * @param {string} filePath The file path.
+   * @param {string} filePath
    * @param {string} content The content to write.
    */
   async write(filePath, content) {
@@ -246,7 +246,7 @@ class FileTools {
 
   /**
    * Replaces the first occurrence of text in a file.
-   * @param {string} filePath The file path.
+   * @param {string} filePath
    * @param {string} searchText The text to find.
    * @param {string} replaceText The text to replace it with.
    */
@@ -283,7 +283,7 @@ class FileTools {
 
   /**
    * Performs a regular expression search and replace on a file.
-   * @param {string} filePath The file path.
+   * @param {string} filePath
    * @param {string} pattern The regular expression pattern.
    * @param {string} replacement The replacement string.
    * @param {string} flags The regular expression flags.

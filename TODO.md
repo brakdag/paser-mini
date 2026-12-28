@@ -6,7 +6,7 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
 
 **Estado al 2026-12-27:** 1.810 pruebas aprobadas y 97,28 % de líneas cubiertas. En seguridad no queda ninguna tarea.
 
-**Para retomar:** no quedan tareas de prioridad alta. Las que quedan esperan una decisión (D63) o las claves de la persona. D47 y D61 pasaron a las ideas, porque por ahora no hacen falta. Las de las claves son D44 y D62, que ya tienen su herramienta: hasta entonces no se sabe si los modelos predeterminados responden, ni si el catálogo nuevo funciona mejor.
+**Para retomar:** no quedan tareas, solo las ideas de más abajo, que elige la persona. D44, D62 y D63 [se cerraron](docs/work-history-2026-12-28.md) el 2026-12-28. No se miden los modelos ni los proveedores gratuitos: cambian todo el tiempo, y cuáles sirven se sabe por el uso.
 
 **Al terminar una tarea:** sale de este archivo y pasa al historial del día, `docs/work-history-AAAA-MM-DD.md`, y el cambio se anota en `CHANGELOG.md`. Cómo correr las pruebas y los controles está en `docs/development.md`.
 
@@ -15,25 +15,6 @@ Propuestas de la revisión completa del 2026-12-26, sobre `10b96d6`. D27 a D31, 
 **Tamaño:** S, un archivo y su prueba; M, varios archivos; L, cambio de diseño.
 
 **Orden sugerido:** seguridad, fallas, tokens y mantenimiento. Dentro de cada grupo, primero las de prioridad alta y tamaño S.
-
-### Fallas comprobadas
-
-- [ ] **D62 · Media · S · Probar los modelos predeterminados con pedidos reales.** `npm run check:models -- --live` le hace una pregunta corta a cada proveedor con clave y muestra si responde, cuánto tarda y el error. Usa las claves de la persona, así que lo corre ella. Con el resultado, cambiar los que no respondan.
-
-### Menos tokens
-
-- [ ] **D44 · Media · S · Medir el agente con modelos reales.** `npm run evaluate -- --provider groq --repeat 3` le pide 14 tareas chicas y muestra éxito, pedidos, tokens y llamadas mal escritas. Usa las claves de la persona, así que lo corre ella. Con esos datos, decidir si conviene ofrecer llamadas nativas por proveedor: D25 mostró que el protocolo de la Ə choca con las de Gemini. Para saber si D41 mejoró el prompt, comparar con el anterior:
-
-  ```bash
-  git worktree add /tmp/antes 80b8b6d && ln -s "$PWD/node_modules" /tmp/antes/node_modules
-  node -e 'import("/tmp/antes/src/infrastructure/registry.js").then(({ AVAILABLE_TOOLS: t, generateSystemInstruction: g }) => { console.log(g(Object.keys(t))); process.exit(); })' > /tmp/antes.txt
-  npm run evaluate -- --provider groq --repeat 3 --prompt /tmp/antes.txt
-  npm run evaluate -- --provider groq --repeat 3
-  ```
-
-### Mantenimiento
-
-- [ ] **D63 · Baja · S · Decidir si cada parámetro necesita una descripción.** ESLint la exige, y 109 solo repiten el nombre, como `@param {string} name - Tool name`. La alternativa es pedir solo el tipo, con `require-param-description` y `require-returns-description` apagadas, y activar `informative-docs`, que marca las descripciones que no dicen nada.
 
 ### Ideas para decidir
 
@@ -49,6 +30,7 @@ Son funciones nuevas o que por ahora no se usan. Falta elegir cuáles valen la p
 
 Los trabajos completados y sus verificaciones se conservan en:
 
+- [D63, descripciones que solo repiten el nombre, y cierre de D44 y D62 sin hacerlas — 2026-12-28](docs/work-history-2026-12-28.md).
 - [D32, D34, D35, D38 a D43, D45, D46, D48 a D53, D55, D57, D59, D60 y D64 a D83, y partes de D44 y D62: búsquedas con `grep` y `glob`, pegado de texto, mensajes durante una respuesta, comandos que no se detenían, `Ctrl+C`, aviso de lo que se está esperando, estado de los servidores MCP, cambio de proveedor sin perder la conversación, `--continue`, conversaciones que no entran en el modelo, instrucciones de `AGENTS.md`, permiso para cada comando, respuestas de Gemini a medida que llegan, esperas y bloqueos de Gemini, límites sin supervisión, tope para los resultados, lectura por líneas, resultados que se perdían al fallar el proveedor, control de los modelos predeterminados, memoria de `url`, prompt y catálogo de herramientas, tokens reales, arranque, código sin uso, repositorios ajenos, medición del agente, documentación y controles — 2026-12-27](docs/work-history-2026-12-27.md).
 - [D27 a D31, D33, D36, D37, D54, D56 y D58, confianza por proyecto, credenciales, repositorios git, cabeceras web, modelos predeterminados, terminal, formato de las respuestas, `/execute`, codificación, interrupciones y respuestas cortadas — 2026-12-26](docs/work-history-2026-12-26.md).
 - [D25 y D26, respuestas vacías, llamadas rechazadas y límite de salida — 2026-12-25](docs/work-history-2026-12-25.md).
