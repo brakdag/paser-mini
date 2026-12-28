@@ -90,7 +90,7 @@ class ToolExecutor {
 
   /**
    * Builds the result that the model receives, drawing QR codes only in the user's terminal.
-   * @param {string} name The tool name.
+   * @param {string} name
    * @param {Execution} execution The engine result.
    * @param {{type?: string, content: string}} action The local action, if any.
    * @param {object} session The terminal interface and the parser.
@@ -111,7 +111,7 @@ class ToolExecutor {
 
   /**
    * Adds a Fountain scene to the conversation, after the results of the tools that preceded it.
-   * @param {string} content The scene.
+   * @param {string} content
    * @param {Batch["results"]} results The previous results.
    * @param {object} session The session that receives the scene.
    * @param {Ui} session.ui The UI instance.

@@ -74,7 +74,7 @@ class IRCFormatter {
   /**
    * Formats an action message for terminal output with colors.
    * @param {string} nickname - The nickname of the action performer.
-   * @param {string} actionText - The action text.
+   * @param {string} actionText
    * @param {string} statusIcon - The status icon (e.g., '✓', '✗').
    * @param {string|null} [timestamp] - Optional override for the timestamp.
    * @returns {string} The formatted terminal action string with colors.

@@ -30,7 +30,7 @@ function memory() {
 
 /**
  * @param {object} t - Test context.
- * @returns {string} Temporary project.
+ * @returns {string}
  */
 function temporaryProject(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "paser-results-"));

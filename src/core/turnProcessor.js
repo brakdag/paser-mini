@@ -215,7 +215,7 @@ class TurnProcessor {
   /**
    * Applies the shared budget to every exchange, including recovery.
    * @param {string|object} message The content to send.
-   * @param {object} [options] Send options.
+   * @param {object} [options]
    * @returns {Promise<string>} The model response.
    */
   async #send(message, options = {}) {

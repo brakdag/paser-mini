@@ -49,7 +49,7 @@ export class SavedResults {
 
   /**
    * Deletes what other sessions left behind. It never prevents saving.
-   * @param {string} directory - Directory of the results.
+   * @param {string} directory
    */
   #deleteAbandoned(directory) {
     const oldest = Date.now() - ABANDONED_MS;

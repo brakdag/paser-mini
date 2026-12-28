@@ -44,7 +44,7 @@ after(() => server.close());
 
 /**
  * Runs some tasks, two at a time because each one starts a process.
- * @param {typeof TASKS} tasks - Tasks.
+ * @param {typeof TASKS} tasks
  * @returns {Promise<Array<Awaited<ReturnType<typeof evaluateTask>>>>} Results.
  */
 async function evaluateAll(tasks) {

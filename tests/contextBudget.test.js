@@ -137,7 +137,7 @@ providers.forEach((provider) => {
     const { adapter, settings, payloads } = await fixture(t, provider);
     /**
      * Adds the output of a command of the user, as `!` does before asking about it.
-     * @param {string} output - Output.
+     * @param {string} output
      */
     const run = (output) => {
       adapter.injectMessage("user", [

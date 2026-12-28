@@ -26,7 +26,7 @@ function deferred() {
 /**
  * Creates an offline Gemini adapter with no rate-limit delay.
  * @param {object} [ui] - The test interface.
- * @returns {GeminiAdapter} The adapter.
+ * @returns {GeminiAdapter}
  */
 function createAdapter(ui = {}) {
   const adapter = new GeminiAdapter({

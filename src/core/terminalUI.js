@@ -84,7 +84,7 @@ class TerminalUI {
 
   /**
    * Sets the agent nickname and propagates the change to the config.
-   * @param {string} newNick The new nickname of the agent.
+   * @param {string} newNick
    * @param {ChatManager|null} [chatManager] The chat manager instance for persistence.
    */
   setAgentNickname(newNick, chatManager = null) {
@@ -96,7 +96,7 @@ class TerminalUI {
 
   /**
    * Writes a message to the session log.
-   * @param {string} text The text to write to the log.
+   * @param {string} text
    */
   writeToLog(text) {
     sessionLogger.writeToLog(text);
@@ -113,7 +113,7 @@ class TerminalUI {
 
   /**
    * Formats a system message using the active plugin.
-   * @param {string} text The system message text.
+   * @param {string} text
    * @returns {string} The formatted system message string.
    */
   formatSystemMessage(text) {
@@ -157,7 +157,7 @@ class TerminalUI {
   /**
    * Displays a chat message in the terminal and logs it.
    * @param {string} nickname The nickname of the sender.
-   * @param {string} text The message text.
+   * @param {string} text
    * @param {string|null} [timestamp] Optional override for the timestamp.
    */
   displayChatMessage(nickname, text, timestamp = null) {
@@ -237,7 +237,7 @@ class TerminalUI {
 
   /**
    * Displays a formatted info panel in the terminal.
-   * @param {string} title The title of the panel.
+   * @param {string} title
    * @param {Array<[string, string]>} data The key-value pairs to display.
    */
   displayInfoPanel(title, data) {
@@ -249,7 +249,7 @@ class TerminalUI {
 
   /**
    * Displays a formatted menu panel with indexed options.
-   * @param {string} title The title of the menu.
+   * @param {string} title
    * @param {string[]} items The list of options to display.
    */
   displayMenu(title, items) {
@@ -263,7 +263,7 @@ class TerminalUI {
 
   /**
    * Shows a tool while it runs.
-   * @param {string} name The name of the tool.
+   * @param {string} name
    * @param {string} [detail] The detail of the operation.
    */
   startToolMonitoring(name, detail = "") {
@@ -272,7 +272,7 @@ class TerminalUI {
 
   /**
    * Displays the final status of a tool operation.
-   * @param {string} name The name of the tool.
+   * @param {string} name
    * @param {boolean} success Whether the operation was successful.
    * @param {string} [detail] The detail of the operation.
    */
@@ -295,7 +295,7 @@ class TerminalUI {
 
   /**
    * Shows a tool that ended.
-   * @param {string} name The name of the tool.
+   * @param {string} name
    * @param {boolean} success Whether the operation was successful.
    * @param {string} [detail] The detail of the operation.
    */
@@ -356,7 +356,7 @@ class TerminalUI {
 
   /**
    * Requests a yes/no confirmation from the user.
-   * @param {string} message The confirmation message.
+   * @param {string} message
    * @returns {Promise<boolean>} True if confirmed, false otherwise.
    */
   async getConfirmation(message) {

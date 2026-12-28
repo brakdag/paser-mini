@@ -32,7 +32,7 @@ function actionOf(name, args) {
  * Explains to the model why a tool gave no result.
  * @param {Error & {code?: string}} error - Error thrown by the tool.
  * @param {AbortSignal} [signal] - Cancellation of the turn.
- * @returns {string} Reason.
+ * @returns {string}
  * @throws {Error} The same error if it is a cancellation that did not come from the turn.
  */
 function failureReason(error, signal) {
@@ -70,7 +70,7 @@ class ExecutionEngine {
 
   /**
    * Validates if a tool call can proceed based on security and configuration.
-   * @param {string} name - The name of the tool.
+   * @param {string} name
    * @returns {string|null} An error message if invalid, otherwise null.
    */
   _validateToolExecution(name) {

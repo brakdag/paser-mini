@@ -107,7 +107,7 @@ function realPath(file) {
 /**
  * Finds the folder whose `.git` is used for a project: the project, or one above it.
  * @param {string} project - Real path of the project.
- * @returns {string} Folder.
+ * @returns {string}
  */
 function folderOfRepository(project) {
   const entry = path.join(project, ".git");

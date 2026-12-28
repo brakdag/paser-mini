@@ -187,7 +187,7 @@ class GitHubUI {
   /**
    * Displays a chat message by posting it to the GitHub issue.
    * @param {string} _nickname - The nickname of the sender.
-   * @param {string} text - The message text.
+   * @param {string} text
    * @returns {Promise<unknown>} Confirmation of the publication.
    */
   displayChatMessage(_nickname, text) {

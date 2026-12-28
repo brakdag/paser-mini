@@ -32,7 +32,7 @@ async function availableModels(chatManager, ui) {
 /**
  * Explains why the model did not change, unless the user stopped the command.
  * @param {TerminalUI} ui - Terminal UI.
- * @param {Error} error - Failure.
+ * @param {Error} error
  * @throws {unknown} The interruption of the user.
  */
 function explainFailure(ui, error) {

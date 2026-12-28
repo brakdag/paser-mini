@@ -180,7 +180,7 @@ class BinaryTools {
 
   /**
    * Convert hex to a numeric value.
-   * @param {string} hexString Hex string.
+   * @param {string} hexString
    * @param {string} type Data type.
    * @param {string} endianness Endianness (LE/BE).
    * @returns {number} Converted value.
@@ -218,7 +218,7 @@ class BinaryTools {
   /**
    * Handle hex commands. Positional signature retained for registry compatibility.
    * @param {string} action Action (inspect, extract, search, detect, convert).
-   * @param {string} filePath Binary file path.
+   * @param {string} filePath
    * @param {number} [offset] Start offset.
    * @param {number} [length] Number of bytes.
    * @param {number} [end] Exclusive end offset for extraction.

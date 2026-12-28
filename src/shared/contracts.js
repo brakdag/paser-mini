@@ -98,7 +98,7 @@
  * Part of a message or of the result of a tool, in the shape of MCP or of a chat-completions API.
  * @typedef {object} ContentBlock
  * @property {string} type - Kind of content.
- * @property {string} [text] - Text.
+ * @property {string} [text]
  * @property {string} [data] - Binary content in base64.
  * @property {string} [mimeType] - Format of the binary content.
  * @property {{url: string}} [image_url] - Image.

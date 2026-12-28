@@ -38,7 +38,7 @@ class MementoManager {
   /**
    * Store memory in log.
    * @param {string} role Role of the agent.
-   * @param {string} scope Scope of the memory.
+   * @param {string} scope
    * @param {string} value The memory content.
    * @param {string|null} key Optional key for the memory.
    * @returns {Promise<string>} Confirmation message.
@@ -66,7 +66,7 @@ class MementoManager {
   /**
    * Updates ranks, allocates an ID and appends while owning the file's queue.
    * @param {string} role Role of the agent.
-   * @param {string} scope Scope of the memory.
+   * @param {string} scope
    * @param {string} value The memory content.
    * @param {string|null} key Optional key for the memory.
    * @returns {Promise<string>} Confirmation after the write completes.

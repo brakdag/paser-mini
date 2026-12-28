@@ -7,7 +7,7 @@ const OUTPUT = 100;
 const CHARS_PER_TOKEN = 4;
 
 /**
- * @param {string} contextTurn - Turn.
+ * @param {string} contextTurn
  * @param {Array<[string, string]>} messages - Role and text of each message.
  * @returns {object[]} Messages of that turn.
  */

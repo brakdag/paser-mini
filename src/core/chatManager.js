@@ -255,7 +255,7 @@ class ChatManager {
 
   /**
    * Updates the user's nickname in the shared identity, config, and assistant.
-   * @param {string} newNick - The new user nickname.
+   * @param {string} newNick
    */
   updateUserNickname(newNick) {
     this.configManager.save("user_nickname", newNick);
@@ -299,7 +299,7 @@ class ChatManager {
 
   /**
    * Applies a rendering mode to the UI and the assistant without saving it.
-   * @param {string} mode - The rendering mode.
+   * @param {string} mode
    */
   _applyRenderingMode(mode) {
     this.renderingMode = mode;

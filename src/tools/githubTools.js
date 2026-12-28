@@ -189,7 +189,7 @@ export default class GithubTools {
 
   /**
    * Creates a new issue in a repository.
-   * @param {string} title The title of the issue.
+   * @param {string} title
    * @param {string} body The body text of the issue.
    * @param {string|null} [repo] The repository identifier.
    * @returns {Promise<string>} A success message.
@@ -291,7 +291,7 @@ export default class GithubTools {
 
   /**
    * Retrieves comments for a specific issue.
-   * @param {number|string} issueNumber The issue number.
+   * @param {number|string} issueNumber
    * @param {string|null} [repo] The repository identifier.
    * @returns {Promise<ApiEntry[]>} A list of comments.
    */

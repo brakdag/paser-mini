@@ -161,7 +161,7 @@ test("interrupting a turn stops downloads, remote tools and sandboxed code", { t
   });
   /**
    * Simulates a request that only ends when it is cancelled.
-   * @param {{signal?: AbortSignal}} options - Request options.
+   * @param {{signal?: AbortSignal}} options
    * @returns {Promise<never>} The cancellation.
    */
   const request = ({ signal }) =>

@@ -264,8 +264,8 @@ class CohereAdapter extends BaseAdapter {
   /**
    * Normalizes and injects a message into the chat history.
    * @param {string} role - The role of the message sender.
-   * @param {string|object} content - The content of the message.
-   * @param {string|null} [timestamp] - The timestamp of the message.
+   * @param {string|object} content
+   * @param {string|null} [timestamp]
    */
   injectMessage(role, content, timestamp = null) {
     const apiRole = normalizeRole(role, this.user.nickname, this.model.nickname);

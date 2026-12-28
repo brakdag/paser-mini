@@ -253,7 +253,7 @@ class Logger {
   /**
    * Writes raw text directly to the session log stream.
    * Used by external loggers like SessionLogger to maintain a single I/O point.
-   * @param {string} text - The raw text to write.
+   * @param {string} text
    * @returns {void}
    */
   writeRawToSession(text) {

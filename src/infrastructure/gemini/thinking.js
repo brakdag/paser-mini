@@ -13,7 +13,7 @@ const OUTPUT_LIMITS = new Map([
 
 /**
  * Builds the thinking level and the output limit that goes with it.
- * @param {string} level - The thinking level.
+ * @param {string} level
  * @param {number|null} configuredLimit - The max_tokens setting, which replaces the automatic limit.
  * @returns {{thinkingConfig: {thinkingLevel: string}, maxOutputTokens: number|undefined}} Generation settings.
  */

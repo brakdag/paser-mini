@@ -6,7 +6,7 @@ import ExecutionEngine from "../src/core/executionEngine.js";
 /**
  * Builds a parser → engine pipeline whose tools record how they were invoked.
  * @param {string[]} names Tool names to expose.
- * @returns {{calls: Array, engine: ExecutionEngine, parser: SmartToolParser}} Harness.
+ * @returns {{calls: Array, engine: ExecutionEngine, parser: SmartToolParser}}
  */
 function harness(names) {
   const calls = [];

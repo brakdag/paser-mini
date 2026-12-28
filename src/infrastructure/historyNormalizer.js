@@ -22,8 +22,8 @@ const ROLES = new Map([
  * Normalizes the role of a message sender to the API-compatible role. Any nickname can be chosen, also the word of a
  * role, so the roles go first.
  * @param {string} role - The original role.
- * @param {string} userNickname - The user's nickname.
- * @param {string} agentNickname - The agent's nickname.
+ * @param {string} userNickname
+ * @param {string} agentNickname
  * @returns {string} The normalized role.
  */
 export function normalizeRole(role, userNickname, agentNickname) {

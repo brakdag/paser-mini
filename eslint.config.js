@@ -48,8 +48,11 @@ export default [
       "no-param-reassign": "error",
       "no-cond-assign": "error",
       "import-x/no-extraneous-dependencies": "error",
-      "jsdoc/require-param-description": "error",
-      "jsdoc/require-returns-description": "error",
+      // A description is only worth writing if it says more than the name and the type.
+      "jsdoc/require-param-description": "off",
+      "jsdoc/require-returns-description": "off",
+      "jsdoc/require-property-description": "off",
+      "jsdoc/informative-docs": "error",
       "jsdoc/require-jsdoc": [
         "error",
         {

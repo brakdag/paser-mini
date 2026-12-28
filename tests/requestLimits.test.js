@@ -7,7 +7,7 @@ import { runCancellable } from "../src/shared/cancellation.js";
 import stub from "./stub.js";
 
 /**
- * @param {string} providerId - Provider.
+ * @param {string} providerId
  * @param {object} [settings] - Configuration.
  * @returns {Promise<object>} Real adapter.
  */

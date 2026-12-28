@@ -4,7 +4,7 @@
 export default class ModelEmptyResponseError extends Error {
   /**
    * Creates an instance of ModelEmptyResponseError.
-   * @param {string} [message] The error message.
+   * @param {string} [message]
    */
   constructor(message = "No content parts returned from API") {
     super(message);

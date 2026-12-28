@@ -195,8 +195,8 @@ class GeminiAdapter extends BaseAdapter {
    * Records a message in the conversation history.
    * @private
    * @param {string} role - The role of the message sender.
-   * @param {string|object} content - The content of the message.
-   * @param {string|null} [timestamp] - The timestamp of the message.
+   * @param {string|object} content
+   * @param {string|null} [timestamp]
    */
   _recordMessage(role, content, timestamp = null) {
     const ts = timestamp || IRCFormatter.getTimestamp();
@@ -375,8 +375,8 @@ class GeminiAdapter extends BaseAdapter {
   /**
    * Manually injects a message into the conversation history.
    * @param {string} role - The role of the message sender.
-   * @param {string|object} content - The content of the message.
-   * @param {string|null} [timestamp] - The timestamp of the message.
+   * @param {string|object} content
+   * @param {string|null} [timestamp]
    */
   injectMessage(role, content, timestamp = null) {
     this._recordMessage(role, content, timestamp);
