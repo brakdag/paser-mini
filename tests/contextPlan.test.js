@@ -58,7 +58,7 @@ const conversation = [
   ]),
 ];
 
-test("what does not fit is lost in order: older tools, older turns, tools, and at last what was said", () => {
+test("what does not fit is lost in order: older tools, older turns, tools, steps, and at last what was said", () => {
   // From the first thing that is lost to the last one.
   const order = [
     long("old result 1"),
@@ -67,9 +67,9 @@ test("what does not fit is lost in order: older tools, older turns, tools, and a
     "Request 2",
     long("result 1"),
     long("result 2"),
+    long("call"),
     long("last result"),
     long("request"),
-    long("call"),
   ];
   const seen = new Set();
   for (let limit = cost(conversation); limit > 600; limit -= 50) {
@@ -77,13 +77,17 @@ test("what does not fit is lost in order: older tools, older turns, tools, and a
     const texts = sent.map(({ content }) => content);
     // With less than this, not even the shortest version fits.
     assert.ok(limit < 1000 || cost(sent) <= limit, `${cost(sent)} of ${limit}`);
-    const complete = order.map((text) => texts.some((content) => content.endsWith(text)));
+    const complete = order.map((text) => texts.some((content) => content.includes(text)));
     const kept = complete.indexOf(true);
     const firstKept = kept < 0 ? order.length : kept;
     assert.ok(complete.slice(firstKept).every(Boolean), `${limit}: ${complete}`);
     seen.add(firstKept);
-    // The calls of the turn in progress always stay, or the model would do the same again.
-    ["Another call", "Last call"].forEach((text) => assert.ok(texts.includes(text)));
+    // The model always knows its last step, and that there were others.
+    assert.ok(texts.includes("Last call"));
+    const isMissing = !texts.some((content) => content.startsWith("<call>"));
+    assert.equal(/You have already worked on this\./.test(texts.join()), isMissing);
+    const hasStart = texts.some((content) => content.endsWith("Request 1"));
+    assert.equal(/The oldest part of this conversation/.test(texts.join()), !hasStart);
   }
   // Some of them are lost together, to make room for the next requests.
   assert.ok(seen.has(0) && seen.has(2) && seen.has(order.length), `${[...seen]}`);
@@ -140,6 +144,17 @@ test("the start of a request does not change every time, so the provider can rea
   assert.ok(reused.length > 45, `${reused.length} of 59`);
 });
 
+test("a very long last result does not push out what the model has done", () => {
+  /** @type {Array<[string, string]>} */
+  const texts = [["user", "Request"]];
+  for (let index = 0; index < 10; index += 1) texts.push(["assistant", `Call ${index}`], ["user", `Result ${index}`]);
+  const messages = turn("now", [...texts, ["assistant", "Last call"], ["user", long("last", 40_000)]]);
+  const sent = plan(messages, 3000);
+  assert.equal(sent.length, messages.length);
+  assert.deepEqual(sent.slice(0, -1), messages.slice(0, -1));
+  assert.match(sent.at(-1).content, /^<last>\.+\n\[Context truncated\]\n\.+<\/last>$/);
+});
+
 /** @type {Array<[string, object, (message: object) => string]>} */
 const shapes = [
   ["a text", { content: "Go on" }, ({ content }) => content],
@@ -168,6 +183,31 @@ shapes.forEach(([name, message, textOf]) => {
     // If nothing is missing, there is nothing to say.
     assert.deepEqual(plan(messages, 5000), messages);
     assert.doesNotMatch(JSON.stringify(plan([system, { ...older, contextTurn: "now" }, current], 800)), /does not fit/);
+  });
+});
+
+shapes.forEach(([name, message, textOf]) => {
+  test(`the model learns that its first steps are missing, in ${name}`, () => {
+    // The output of a command of the user goes before the question about it.
+    const output = { role: "user", content: "Output", contextTurn: "now" };
+    const request = { role: "user", ...message, contextTurn: "now" };
+    const steps = Array.from({ length: 40 }, (_, index) => [
+      { role: "assistant", content: `Call ${index}`, contextTurn: "now" },
+      { role: "user", content: `Result ${index}`, contextTurn: "now" },
+    ]).flat();
+    const { messages: sent, removed } = planContext(
+      [output, request, ...steps],
+      contextSettings(1300, OUTPUT, CHARS_PER_TOKEN),
+      "Rules",
+    );
+    assert.match(
+      textOf(sent[1]),
+      /^Go on\n\n\[You have already worked on this\..*session\.log if you need to know what you did\.\]$/,
+    );
+    // Each step leaves with its result, so that the roles still alternate.
+    assert.ok(removed > 10 && removed % 2 === 0, String(removed));
+    assert.equal(sent[0], output);
+    assert.deepEqual(sent.slice(2), steps.slice(removed));
   });
 });
 

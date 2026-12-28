@@ -342,7 +342,7 @@ test("an oversized tool result is shortened and the active turn continues", asyn
   });
 });
 
-test("a long active tool turn reports its preserved minimum once without claiming no-op trims", async (t) => {
+test("a turn with hundreds of steps goes on without the first ones", async (t) => {
   const { adapter, settings, payloads, information } = await fixture(t);
   settings.context_window_limit = 30000;
   adapter.beginContextTurn();
@@ -350,7 +350,7 @@ test("a long active tool turn reports its preserved minimum once without claimin
   await adapter.sendMessage("Original task");
   const { contextTurn } = adapter.getHistory().at(-1);
   payloads.length = 0;
-  // Hundreds of exchanges in one user turn cannot be removed as older turns.
+  // They are of one turn, so none of them is of an older one, and their texts cannot be shorter.
   for (let index = 0; index < 800; index += 1) {
     adapter.injectMessage(index % 2 ? "model" : "user", "x".repeat(128));
     adapter.getHistory().at(-1).contextTurn = contextTurn;
@@ -359,20 +359,47 @@ test("a long active tool turn reports its preserved minimum once without claimin
   const { contents, ...extra } = payloads.at(-1);
   const total =
     estimateContextTokens(contents, "", adapter.getCharsPerToken(), extra) + adapter.getMaxOutputTokens() + 500;
-  assert.ok(total > 30000);
-  assert.ok(
-    information.some((message) => message.startsWith(`Limit of 30000 tokens: the shortest request takes ~${total},`)),
+  assert.ok(total <= 30000 && total > 20000, String(total));
+  assert.match(
+    contents[0].parts.map(({ text }) => text).join("\n"),
+    /^Original task\n\[You have already worked on this/,
   );
-  assert.ok(!information.some((message) => /shortened|without/u.test(message)));
+  assert.equal(information.length, 1);
+  assert.match(information[0], /^Limit of 30000 tokens: the model receives the conversation without the \d+ oldest/);
   const notices = information.length;
   await adapter.sendMessage("Next tool result");
   assert.equal(information.length, notices);
   assert.equal(payloads.length, 2);
   assert.ok(JSON.stringify(payloads.at(-1)).includes("Next tool result"));
-  adapter.endContextTurn();
-  adapter.beginContextTurn();
-  adapter._validateContextPayload(structuredClone(payloads[0]));
-  assert.equal(information.length, notices + 1);
+  assert.equal(adapter.getHistory().length, 806);
+});
+
+test("a format that adds a lot of text is also said when it only removes messages", async (t) => {
+  const { adapter, settings, information } = await fixture(t, "groq");
+  settings.context_window_limit = 3000;
+  const messages = Array.from({ length: 1000 }, (_, index) => ({
+    role: index % 2 ? "assistant" : "user",
+    content: "x",
+  }));
+  adapter._validateContextPayload({ messages });
+  assert.equal(information.length, 1);
+  assert.match(information[0], /the model receives the conversation without the \d+ oldest messages\. Nothing/);
+});
+
+test("a request that cannot be shorter is sent anyway, and it is said once in each turn", async (t) => {
+  const { adapter, settings, payloads, information } = await fixture(t);
+  adapter.updateSystemInstruction("Preserve these instructions. ".repeat(1000));
+  settings.context_window_limit = 2000;
+  const minimum = /^Limit of 2000 tokens: the shortest request takes ~\d+, .* It is sent anyway\.$/;
+  for (const text of ["First", "Second"]) {
+    information.length = 0;
+    adapter.beginContextTurn();
+    await adapter.sendMessage(text);
+    await adapter.sendMessage("Tool result");
+    adapter.endContextTurn();
+    assert.equal(information.filter((message) => minimum.test(message)).length, 1);
+  }
+  assert.equal(payloads.length, 4);
 });
 
 test("history and formatted payload trimming share one notice through tool exchanges and retries", async (t) => {

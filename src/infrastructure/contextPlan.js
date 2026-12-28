@@ -14,9 +14,14 @@ const MARK = "\n[Context truncated]\n";
 const STEP = 0.25;
 
 /** What the model reads instead of the turns that were left out. */
-const OMISSION_NOTE =
+const TURNS_NOTE =
   "[The oldest part of this conversation does not fit, so it is not here. Do not guess what it said: " +
   "search .paser-mini/log/session.log or ask the user.]";
+
+/** What it reads after its task if the first steps were left out, so that it does not start again. */
+const STEPS_NOTE =
+  "[You have already worked on this. Your first steps do not fit, so they are not here. Do not repeat them: " +
+  "search .paser-mini/log/session.log if you need to know what you did.]";
 
 /**
  * @param {Message} message - Entry of a conversation.
@@ -52,14 +57,22 @@ function shortenText(value, fraction) {
 }
 
 /**
- * @param {Message} message - First message that stays, in the shape of any provider.
- * @returns {Message} Copy that starts with the note.
+ * @param {Message} message - Message in the shape of any provider.
+ * @param {{before?: string, after?: string}} notes - Texts for the model.
+ * @returns {Message} Copy that has them around its content.
  */
-function withNote(message) {
+function withNotes(message, { before, after }) {
   const { content, parts } = message;
-  if (Array.isArray(parts)) return { ...message, parts: [{ text: OMISSION_NOTE }, ...parts] };
-  if (typeof content === "string") return { ...message, content: `${OMISSION_NOTE}\n\n${content}` };
-  return { ...message, content: [{ type: "text", text: OMISSION_NOTE }, ...contentBlocks(content)] };
+  if (typeof content === "string") {
+    return { ...message, content: [before, content, after].filter(Boolean).join("\n\n") };
+  }
+  /**
+   * @param {string} [text] - Note.
+   * @returns {object[]} The same, as a block, if there is one.
+   */
+  const block = (text) => (text ? [parts ? { text } : { type: "text", text }] : []);
+  const blocks = Array.isArray(parts) ? parts : contentBlocks(content);
+  return { ...message, [parts ? "parts" : "content"]: [...block(before), ...blocks, ...block(after)] };
 }
 
 /**
@@ -95,6 +108,26 @@ class ShorterConversation {
   /** @returns {Message[]} What is left. */
   get messages() {
     return this.#entries.filter((entry) => entry !== null);
+  }
+
+  /**
+   * @param {number} index - Place in the original.
+   * @returns {number} Tokens that the message takes now.
+   */
+  size(index) {
+    const message = this.#entries[index];
+    return message ? messageTokens(message, this.#charsPerToken) : 0;
+  }
+
+  /**
+   * Adds a note to the first message that is left from a place on, unless it has instructions.
+   * @param {number} index - Place in the original.
+   * @param {{before?: string, after?: string}} notes - Texts for the model.
+   */
+  note(index, notes) {
+    const place = this.#entries.findIndex((entry, position) => position >= index && entry && !isPinned(entry));
+    const message = this.#entries[place];
+    if (message) this.#entries[place] = withNotes(message, notes);
   }
 
   /**
@@ -136,26 +169,36 @@ class ShorterConversation {
   remove(indexes, goal) {
     if (this.saved >= goal) return;
     indexes.forEach((index) => {
-      const message = this.#entries[index];
-      if (message) this.saved += messageTokens(message, this.#charsPerToken);
+      this.saved += this.size(index);
       this.#entries[index] = null;
     });
   }
 }
 
 /**
- * Sorts the messages by how much the model needs them. In a turn, what follows an answer without being another one is
- * the result of its tools: it takes most of the room, and the model can ask for it again.
+ * Places of the messages, by how much the model needs them.
+ * @typedef {object} Groups
+ * @property {number[]} oldResults - Results of the tools of older turns.
+ * @property {number[][]} oldTurns - Messages of each older turn.
+ * @property {number[]} results - Results of the tools of the turn in progress, except the last one.
+ * @property {number[][]} steps - Each answer of the turn in progress, with its results, except the last one.
+ * @property {number[]} last - Last result, if the conversation ends with one.
+ * @property {number[]} requests - What the user wrote in the turn in progress.
+ * @property {number[]} answers - What the model answered in it.
+ */
+
+/**
+ * Sorts the messages. In a turn, what follows an answer without being another one is the result of its tools: it
+ * takes most of the room, and the model can ask for it again.
  * @param {Message[]} messages - Conversation, in order.
- * @returns {{oldTurns: number[][], oldResults: number[], results: number[], requests: number[], answers: number[]}}
- *   Places of the messages. The last three are of the turn in progress.
+ * @returns {Groups} Places of the messages.
  */
 function classify(messages) {
   const active = messages.at(-1)?.contextTurn;
   /** @type {Map<string|undefined, number[]>} */
   const oldTurns = new Map();
-  /** @type {{oldResults: number[], results: number[], requests: number[], answers: number[]}} */
-  const kinds = { oldResults: [], results: [], requests: [], answers: [] };
+  /** @type {Groups} */
+  const groups = { oldResults: [], oldTurns: [], results: [], steps: [], last: [], requests: [], answers: [] };
   const answered = new Set();
   messages.forEach((message, index) => {
     if (isPinned(message)) return;
@@ -165,17 +208,42 @@ function classify(messages) {
     if (isAnswer) answered.add(turn);
     if (turn !== active) {
       oldTurns.set(turn, [...(oldTurns.get(turn) ?? []), index]);
-      if (isResult) kinds.oldResults.push(index);
-    } else if (isAnswer) kinds.answers.push(index);
-    else kinds[isResult ? "results" : "requests"].push(index);
+      if (isResult) groups.oldResults.push(index);
+    } else if (isAnswer) {
+      groups.answers.push(index);
+      groups.steps.push([index]);
+    } else if (isResult) {
+      groups[index === messages.length - 1 ? "last" : "results"].push(index);
+      groups.steps.at(-1)?.push(index);
+    } else groups.requests.push(index);
   });
-  return { oldTurns: [...oldTurns.values()], ...kinds };
+  return { ...groups, oldTurns: [...oldTurns.values()], steps: groups.steps.slice(0, -1) };
+}
+
+/**
+ * Leaves out what the model needs the least, always from the oldest one. Each group is only touched if there is not
+ * enough room yet, and then it makes some more for the next requests.
+ * @param {ShorterConversation} shorter - Conversation.
+ * @param {Groups} groups - Places of its messages.
+ * @param {{needed: number, comfortable: number, room: number}} tokens - What it has to lose, what is better that it
+ *   loses, and all the room that it has.
+ */
+function leaveOut(shorter, groups, { needed, comfortable, room }) {
+  const { oldResults, oldTurns, results, steps, last, requests, answers } = groups;
+  const isEnough = () => shorter.saved >= needed;
+  oldResults.forEach((index) => shorter.shorten(index, comfortable));
+  if (!isEnough()) oldTurns.forEach((indexes) => shorter.remove(indexes, comfortable));
+  if (!isEnough()) results.forEach((index) => shorter.shorten(index, comfortable));
+  // A last result that is too long would otherwise push out the whole record of what the model has done.
+  last.forEach((index) => shorter.shorten(index, Math.min(needed, shorter.saved + shorter.size(index) - room / 2)));
+  if (!isEnough()) steps.forEach((indexes) => shorter.remove(indexes, comfortable));
+  [...last, ...requests, ...answers].forEach((index) => shorter.shorten(index, needed));
 }
 
 /**
  * Chooses what a request carries when the conversation does not fit. It loses first the results of the tools of older
- * turns, then those turns, and then the results of the turn in progress, always from the oldest one. Only if that is
- * not enough, it shortens the last result, what the user wrote and what the model answered.
+ * turns, then those turns, then the results of the turn in progress and then its first steps. Only if that is not
+ * enough, it shortens the last result, what the user wrote and what the model answered.
  * Instructions, media and protocol structure impose a soft minimum: an impossible limit must never stop the agent.
  * @param {Message[]} messages - History with optional contextTurn identifiers.
  * @param {object} settings - Validated settings.
@@ -199,22 +267,18 @@ export default function planContext(messages, settings, systemInstruction, extra
   const excess = cost(messages) - limit;
   if (excess <= 0) return everything;
 
-  const { oldTurns, oldResults, results, requests, answers } = classify(messages);
-  const needed = excess + (oldTurns.length && OMISSION_NOTE.length / charsPerToken);
-  const step = Math.max(1, (limit - cost(messages.filter(isPinned))) * STEP);
-  const comfortable = Math.ceil(needed / step) * step;
+  const groups = classify(messages);
+  const notes = [groups.oldTurns.length && TURNS_NOTE, groups.steps.length && STEPS_NOTE].filter(Boolean).join("");
+  const needed = excess + notes.length / charsPerToken;
+  const room = Math.max(1, limit - cost(messages.filter(isPinned)));
+  const comfortable = Math.ceil(needed / (room * STEP)) * room * STEP;
   const shorter = new ShorterConversation(messages, charsPerToken);
-  oldResults.forEach((index) => shorter.shorten(index, comfortable));
-  // Each group is only touched if there is not enough room yet.
-  if (shorter.saved < needed) oldTurns.forEach((indexes) => shorter.remove(indexes, comfortable));
-  const isLast = (/** @type {number} */ index) => index === messages.length - 1;
-  if (shorter.saved < needed)
-    results.filter((index) => !isLast(index)).forEach((index) => shorter.shorten(index, comfortable));
-  [...results.filter(isLast), ...requests, ...answers].forEach((index) => shorter.shorten(index, needed));
+  leaveOut(shorter, groups, { needed, comfortable, room });
 
+  // The task of the turn in progress never leaves, so it can carry both notes.
+  if (groups.steps.some(([index]) => !shorter.size(index)))
+    shorter.note(groups.requests.at(-1) ?? 0, { after: STEPS_NOTE });
+  if (groups.oldTurns.some(([index]) => !shorter.size(index))) shorter.note(0, { before: TURNS_NOTE });
   const { messages: retained, isShortened } = shorter;
-  const removed = messages.length - retained.length;
-  if (!removed) return { messages: retained, removed, isShortened };
-  const first = retained.findIndex((message) => !isPinned(message));
-  return { messages: retained.with(first, withNote(retained[first])), removed, isShortened };
+  return { messages: retained, removed: messages.length - retained.length, isShortened };
 }

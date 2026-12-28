@@ -220,7 +220,10 @@ higher limit or with another model, it is sent again, and it is also
 2. Those turns are left out, each one complete. The model reads a note that says so, and that it can look for them in
    `session.log`, instead of guessing.
 3. The results of the turn in progress are shortened, except the last one.
-4. Only if that is not enough, the last result is shortened, then what the user wrote and then what the model answered.
+4. If the task has so many steps that not even so they fit, the first ones are left out. The model is told that it has
+   already worked on it, so that it does not start again. A last result that takes more than half of the room is
+   shortened before.
+5. Only if that is not enough, the last result is shortened, then what the user wrote and then what the model answered.
 
 What the model has not answered yet, such as the output of `!` or a note about
 tools that were stopped, belongs to the turn of the next message. A shortened text
@@ -234,8 +237,7 @@ The final formatted request is shortened again when formatting adds overhead. Th
 also applies to imported history. System/developer instructions, media, tool
 schemas and protocol structure are preserved. These mandatory fields and the
 output/protocol reserve impose a soft minimum, so very small limits may be
-exceeded. A long active turn with many tool exchanges can also exceed the target
-because each message and its minimum text are preserved. The final request check
+exceeded. The final request check
 reports the estimated total including reserves when this happens. The notices about
 what is left out and about that minimum appear once per active turn and budget
 setting, including retries. A local budget never raises `CONTEXT_BUDGET` or stops
@@ -252,7 +254,7 @@ again. A notice says it the first time, and `/config` shows the limit. It is not
 session, starts without it. A lower limit of `/trunc` still applies.
 
 - The new size comes from the numbers of the error, such as `Limit 8000, Requested 12203` in Groq. Without them, each
-  request is a third shorter than the previous one. After five of them, or when nothing else can be left out, the
+  request is a third shorter than the previous one. After five of them, or when the next one would not be shorter, the
   error is shown and the conversation stays as it was.
 - A third of what a small model accepts is kept for its answer, instead of the usual 4096 tokens. A free plan of
   8,000 tokens per minute then leaves two thirds for the conversation, and not half.

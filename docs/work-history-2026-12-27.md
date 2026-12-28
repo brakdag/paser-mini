@@ -445,3 +445,11 @@
 - **Confianza:** un proyecto que lo traiga en su configuración también necesita aprobación. Aceptar que pregunte no es aceptar que deje de preguntar.
 - **Pruebas:** en la aplicación real y con cada respuesta posible. Se rompieron a propósito 29 protecciones. Seis no las detectaba nadie, y ahora tienen su prueba.
 - **Sin cubrir:** no recuerda permisos por comando, como «siempre `npm test`». Las herramientas de los servidores MCP no pasan por acá, igual que antes.
+
+**D81 · Tareas largas en un modelo chico.** Terminada. Apareció al simular 40 pasos con el límite del plan gratuito de Groq.
+
+- **Qué se veía:** de cada paso viejo queda al menos la llamada y un resumen de su resultado. Con muchos pasos, eso ocupaba el lugar del último resultado, que llegaba cortado en 5 de los 40. Con unos 60 no habría entrado nada y la tarea terminaba con un error.
+- **Ahora** salen también los primeros pasos, cada llamada con su resultado, y el modelo recibe una nota al lado de su pedido: ya trabajó en esto y no tiene que empezar de nuevo. En la misma simulación, los 40 resultados llegan completos.
+- **Un último resultado enorme** no se lleva el lugar de todo lo demás: primero baja a la mitad del espacio.
+- **De paso:** el aviso salía dos veces, y ante varios rechazos seguidos se rinde solo si el pedido nuevo no es más corto que el anterior.
+- **Pruebas:** la simulación quedó como prueba permanente. Se rompieron a propósito 19 protecciones. Cinco no las detectaba nadie, y ahora tienen su prueba. Un margen que se había agregado para los campos de cada proveedor se quitó, porque al medirlo casi nunca hacía falta.
