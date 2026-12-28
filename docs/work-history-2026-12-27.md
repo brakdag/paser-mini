@@ -453,3 +453,10 @@
 - **Un último resultado enorme** no se lleva el lugar de todo lo demás: primero baja a la mitad del espacio.
 - **De paso:** el aviso salía dos veces, y ante varios rechazos seguidos se rinde solo si el pedido nuevo no es más corto que el anterior.
 - **Pruebas:** la simulación quedó como prueba permanente. Se rompieron a propósito 19 protecciones. Cinco no las detectaba nadie, y ahora tienen su prueba. Un margen que se había agregado para los campos de cada proveedor se quitó, porque al medirlo casi nunca hacía falta.
+
+**D82 · Gemini y su tope de tokens por minuto.** Terminada. Apareció al revisar qué casos no cubría D78.
+
+- **Antes,** si la conversación tenía más tokens de los que el plan gratuito da por minuto, 250.000 en muchos modelos, cada mensaje esperaba y fallaba cinco veces, aunque el modelo acepte un millón. Gemini lo informa con el mismo 429 que un exceso de pedidos, y siempre sugiere esperar.
+- **Ahora** se compara el tope con el tamaño del pedido. Si no entra en un minuto, se reenvía sin lo más viejo, como en D78. Si entra, se espera igual que antes.
+- **El formato** sale de un [error real publicado](https://github.com/zwave-js/log-analyzer/issues/3).
+- **Sin cubrir:** no se probó con una clave. El tamaño es estimado, así que un pedido apenas mayor que el tope puede esperar en vano una vez.

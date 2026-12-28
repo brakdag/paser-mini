@@ -470,7 +470,7 @@ export default class BaseAdapter {
         return await send();
       } catch (error) {
         if (!isTooLong(error)) throw error;
-        const size = this.#lastRequestSize();
+        const size = this._lastRequestSize();
         const isShorter = size.input < rejected.input || size.answer < rejected.answer;
         if (shorter === MAX_SHORTER_REQUESTS || !isShorter) {
           // The length was not the problem, or nothing else can be left out.
@@ -491,7 +491,7 @@ export default class BaseAdapter {
   }
 
   /** @returns {import("./contextOverflow.js").RequestSize} Size of the last request, as it was sent. */
-  #lastRequestSize() {
+  _lastRequestSize() {
     const { output, charsPerToken } = this._contextSettings();
     const { messages, contents, max_tokens: answer = output, ...extra } = Object(this.lastPayload);
     return { input: estimateContextTokens(messages ?? contents ?? [], "", charsPerToken, extra), answer };

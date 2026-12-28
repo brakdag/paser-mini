@@ -258,6 +258,8 @@ session, starts without it. A lower limit of `/trunc` still applies.
   error is shown and the conversation stays as it was.
 - A third of what a small model accepts is kept for its answer, instead of the usual 4096 tokens. A free plan of
   8,000 tokens per minute then leaves two thirds for the conversation, and not half.
+- In the free plan of Gemini, the limit can be the tokens per minute, 250,000 in many models, instead of what the model
+  accepts. A request that is larger would never work, so it is not repeated as it is.
 - A rejection is recognized by the status 413, or by the words or the code of the error with 400 and 422. The ways of
   each provider are in `src/infrastructure/contextOverflow.js`. Some servers, such as Ollama, do not reject anything:
   they silently ignore the beginning, so set their context to a size that is enough.

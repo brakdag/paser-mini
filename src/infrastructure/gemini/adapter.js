@@ -335,7 +335,7 @@ class GeminiAdapter extends BaseAdapter {
     ) {
       return error;
     }
-    const { message, ...retry } = quotaDetails(error);
+    const { message, ...retry } = quotaDetails(error, this._lastRequestSize().input);
     const { response, code } = error;
     return new ApiError(message || response?.data?.error?.message || error.message, {
       cause: error,

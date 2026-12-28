@@ -271,6 +271,39 @@ test("Gemini does not wait when the quota of the day is over, even if it asks to
   assert.deepEqual(h.waits, []);
 });
 
+/** Quota of a real error of the free plan, which is the same for any request. */
+const TOKENS_PER_MINUTE = {
+  quotaId: "GenerateContentInputTokensPerModelPerMinute-FreeTier",
+  quotaDimensions: { location: "global", model: "gemini-flash-lite" },
+  quotaValue: "250000",
+};
+
+/** @type {Array<[string, number, number[]]>} */
+const requestSizes = [
+  ["with less tokens than a minute gives waits for the next one", 100_000, [41200]],
+  ["with more tokens than a minute gives is sent shorter, without waiting", 1_200_000, []],
+];
+requestSizes.forEach(([name, length, waits]) => {
+  test(`Gemini: a request ${name}`, async () => {
+    const violations = [TOKENS_PER_MINUTE];
+    const details = [{ "@type": "type.googleapis.com/google.rpc.QuotaFailure", violations }, RETRY_INFO];
+    const sizes = [];
+    const h = await fixture("gemini", async (config, count) => {
+      sizes.push(config.data.length);
+      if (count === 1) throw quotaFailure(config, details);
+      return data;
+    });
+    h.adapter.injectMessage("user", `Read this: ${"word ".repeat(length / 5)}`);
+    h.adapter.injectMessage("model", "Done");
+    assert.equal(await h.api.send("Question"), "Answer");
+    assert.deepEqual(h.waits, waits);
+    assert.equal(sizes.length, 2);
+    // About 3.5 characters for each token.
+    assert.ok(waits.length ? sizes[1] === sizes[0] : sizes[1] < 250_000 * 3.5, sizes.join());
+    assert.ok(JSON.stringify(h.adapter.getHistory()).length > length);
+  });
+});
+
 [
   null,
   "text",
