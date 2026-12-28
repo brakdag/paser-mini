@@ -31,7 +31,7 @@ const DEBT = {
   "src/core/toolResult.js": { complexity: 16 },
   "src/core/turnProcessor.js": { params: 7 },
   "src/infrastructure/baseAdapter.js": { complexity: 15 },
-  "src/infrastructure/chatStream.js": { complexity: 19 },
+  "src/infrastructure/chatStream.js": { complexity: 18 },
   "src/infrastructure/cohere/adapter.js": { complexity: 14 },
   "src/infrastructure/compatible/adapter.js": { complexity: 18 },
   "src/infrastructure/openrouter/adapter.js": { complexity: 20 },

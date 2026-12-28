@@ -99,19 +99,6 @@ async function postChat(adapter, payload, options) {
 }
 
 /**
- * @param {OpenAICompatibleAdapter} adapter - Adapter providing configuration and UI.
- * @returns {boolean} Whether the terminal can show the reply while it arrives.
- */
-function canStream(adapter) {
-  return (
-    adapter.supportsStreaming &&
-    adapter.configManager.get("streaming_enabled", true) === true &&
-    typeof adapter.ui?.previewResponse === "function" &&
-    adapter.ui.streaming !== false
-  );
-}
-
-/**
  * Performs one chat-completions attempt, streaming a transient preview when the UI supports it.
  * @param {OpenAICompatibleAdapter} adapter - Adapter providing client, configuration and UI.
  * @param {Record<string, unknown>} payload - Wire payload without the stream flag.
@@ -120,7 +107,7 @@ function canStream(adapter) {
  * @returns {Promise<{text: string, cut: boolean}>} Raw reply, possibly empty, and whether the output limit cut it.
  */
 export async function requestChatText(adapter, payload, { signal } = {}) {
-  const streaming = canStream(adapter);
+  const streaming = adapter.canStream;
   const streamFields = { stream: true, ...(adapter.asksForUsage && { stream_options: { include_usage: true } }) };
   const { data } = await postChat(
     adapter,

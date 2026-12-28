@@ -31,6 +31,9 @@ export default class BaseAdapter {
 
   supportsImageParts = false;
 
+  /** Whether the provider can send the response while the model writes it. */
+  supportsStreaming = false;
+
   /** Longest wait for a list of models. The one of a response, ten minutes, would look like a frozen application. */
   catalogTimeoutMs = 15000;
 
@@ -95,6 +98,16 @@ export default class BaseAdapter {
    */
   assertCredentials() {
     if (this.missingCredentials.length) throw new MissingCredentialError(this.missingCredentials);
+  }
+
+  /** @returns {boolean} Whether the terminal can show the response while it arrives. */
+  get canStream() {
+    return (
+      this.supportsStreaming &&
+      this.configManager.get("streaming_enabled", true) === true &&
+      typeof this.ui?.previewResponse === "function" &&
+      this.ui.streaming !== false
+    );
   }
 
   /**
