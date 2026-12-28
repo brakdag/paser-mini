@@ -65,6 +65,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 ### Fixed
 
 - What you type while a response arrives has its own row, below it. It used to be written in the middle of the response, and a row was left when you pressed Enter. The output of `!`, the menus and the panels also start on their own row.
+- Gemini: a conversation with more tokens than the free plan gives in a minute goes on without its oldest part. It used to wait and fail five times with each message.
 - `/fav` works if `favorites` is not a list in the settings, and `/mcp`, if `mcp.json` only has `null`, instead of failing.
 - `/help`, `/config` and the menus fit in the terminal. In one of 80 columns, the borders of `/help` were broken and there was an empty row after each command.
 - After `Ctrl+Z` during a response and `fg`, the response starts again below what the shell wrote. It used to go on in the middle, and then erase rows of the shell.
