@@ -256,8 +256,8 @@ export default class BaseAdapter {
   /** @type {import("./contextOverflow.js").RequestSize|null} What the model accepts, once it has rejected a request. */
   #learned = null;
 
-  /** @type {Set<string>} What the user already knows about that limit. */
-  #learnedNotices = new Set();
+  /** What the user already knows about that limit: nothing, that texts are shortened, or that messages are missing. */
+  #noticed = 0;
 
   /** Marks one user turn, including its tool exchanges and recovery requests. */
   beginContextTurn() {
@@ -366,9 +366,9 @@ export default class BaseAdapter {
       this._reportContext(`trim:${limit}:${output}`, notice);
       return;
     }
-    const kind = removed ? "removed" : "shortened";
-    if (this.#learnedNotices.has(kind)) return;
-    this.#learnedNotices.add(kind);
+    const loss = removed ? 2 : 1;
+    if (loss <= this.#noticed) return;
+    this.#noticed = loss;
     this.ui?.displayInfo?.(
       `The whole conversation does not fit in ${this.currentModel}, which receives it ${received}`,
     );
@@ -387,10 +387,9 @@ export default class BaseAdapter {
     // Include physical system fields and schemas in the soft minimum, never slice them.
     const key = messages ? "messages" : "contents";
     const original = /** @type {Message[]} */ (messages || contents || []);
-    // The messages of a formatted request have no turns, so none of them is removed.
     const plan = planContext(original, settings, "", extra);
     Object.assign(payload, { [key]: plan.messages });
-    if (plan.isShortened) this.#reportOmission(settings, plan);
+    if (plan.removed || plan.isShortened) this.#reportOmission(settings, plan);
     const total =
       estimateContextTokens(plan.messages, "", settings.charsPerToken, extra) + settings.output + PROTOCOL_TOKENS;
     // If the limit is the one of the provider, it will say whether that is too long.
@@ -465,16 +464,25 @@ export default class BaseAdapter {
    */
   async #sendWhatFits(send, before) {
     const known = this.#learned;
+    let rejected = { input: Infinity, answer: Infinity };
     for (let shorter = 0; ; shorter += 1) {
       try {
         return await send();
       } catch (error) {
         if (!isTooLong(error)) throw error;
-        if (shorter === MAX_SHORTER_REQUESTS || !this.#learnLimit(error)) {
+        const size = this.#lastRequestSize();
+        const isShorter = size.input < rejected.input || size.answer < rejected.answer;
+        if (shorter === MAX_SHORTER_REQUESTS || !isShorter) {
           // The length was not the problem, or nothing else can be left out.
           this.#learned = known;
           throw error;
         }
+        rejected = size;
+        const { input, answer } = sizeThatFits(error.message, size);
+        this.#learned = {
+          input: Math.floor(input),
+          answer: answer < size.answer ? Math.floor(answer) : this.answerLimit,
+        };
         this.#omitted = null;
         const history = this.getHistory();
         history.splice(0, history.length, ...structuredClone(before));
@@ -482,23 +490,11 @@ export default class BaseAdapter {
     }
   }
 
-  /**
-   * Learns how much the model accepts from the request that it has just rejected.
-   * @param {Error} error - Rejection.
-   * @returns {boolean} Whether the next request can be shorter.
-   */
-  #learnLimit(error) {
+  /** @returns {import("./contextOverflow.js").RequestSize} Size of the last request, as it was sent. */
+  #lastRequestSize() {
     const { output, charsPerToken } = this._contextSettings();
     const { messages, contents, max_tokens: answer = output, ...extra } = Object(this.lastPayload);
-    const input = estimateContextTokens(messages ?? contents ?? [], "", charsPerToken, extra);
-    // The last one had already lost everything that it could.
-    if (this.#learned && input > this.#learned.input) return false;
-    const size = sizeThatFits(error.message, { input, answer });
-    this.#learned = {
-      input: Math.floor(size.input),
-      answer: size.answer < answer ? Math.floor(size.answer) : this.answerLimit,
-    };
-    return true;
+    return { input: estimateContextTokens(messages ?? contents ?? [], "", charsPerToken, extra), answer };
   }
 
   /**

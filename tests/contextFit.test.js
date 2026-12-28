@@ -221,6 +221,26 @@ test("a long result of a tool reaches the model shortened instead of failing", a
   assert.ok(output === answer && limit < 8000, `${limit}, ${output}`);
 });
 
+test("a long task goes on in a small model, and each result arrives complete", async () => {
+  const { adapter, requests, notices } = await fixture("GROQ", 8000);
+  converse(adapter);
+  adapter.beginContextTurn();
+  await adapter.sendMessage("Find which files use the clock");
+  for (let step = 1; step <= 40; step += 1) {
+    const result = `<${step}>${"line of code; ".repeat(230)}</${step}>`;
+    await adapter.sendMessage(result);
+    const { messages } = requests.at(-1).body;
+    assert.equal(messages.at(-1).content, result);
+    assert.ok(messages.some(({ content }) => content.includes("Find which files use the clock")));
+  }
+  adapter.endContextTurn();
+  // The first rejection teaches the limit, and there is no other in all the task.
+  assert.equal(requests.length, 42);
+  // It is said when some texts are shortened, and once more when some messages are missing.
+  assert.equal(notices.length, 2, notices.join("\n"));
+  assert.ok(JSON.stringify(adapter.getHistory()).includes(`<1>${"line of code; ".repeat(230)}</1>`));
+});
+
 test("a model that almost has enough room only gives shorter answers", async () => {
   const { adapter, requests, notices } = await fixture("GROQ", 6000);
   adapter.injectMessage("user", "Earlier question. ".repeat(350));
@@ -252,6 +272,29 @@ advices.forEach(([limit, advice]) => {
   });
 });
 
+test("a shorter answer that is not enough is not the last attempt", async () => {
+  // This provider does not say how long the request was, and the estimate is lower.
+  const { adapter, requests } = await fixture("HUGGINGFACE", 6000);
+  adapter.injectMessage("user", "x".repeat(12_000));
+  adapter.injectMessage("assistant", "Earlier answer");
+  assert.equal(await adapter.sendMessage("Question"), "Answer");
+  assert.equal(requests.length, 3);
+  assert.deepEqual(requests[1].body.messages, requests[0].body.messages);
+  assert.ok(requests[1].body.max_tokens < requests[0].body.max_tokens);
+});
+
+test("a loss that is known is not said again in another conversation", async () => {
+  const { adapter, notices } = await fixture("GROQ", 5500, { max_tokens: 1000 });
+  converse(adapter);
+  adapter.injectMessage("user", "x".repeat(20_000));
+  adapter.injectMessage("assistant", "Earlier answer");
+  await adapter.sendMessage("Last request");
+  assert.match(notices.join(), /^The whole conversation does not fit in fixture, which receives it without/);
+  adapter.hardReset();
+  await adapter.sendMessage("y".repeat(20_000));
+  assert.equal(notices.length, 1);
+});
+
 test("a large model keeps the length of its answers", async () => {
   const { adapter, requests } = await fixture("GROQ", 30_000);
   adapter.injectMessage("user", "x".repeat(200_000));
@@ -275,8 +318,8 @@ refusals.forEach(([providerId, explanation]) => {
     adapter.injectMessage("user", "Output of a command");
     const before = structuredClone(adapter.getHistory());
     await assert.rejects(adapter.sendMessage("Last request"), explanation);
-    // The second one has already lost everything that it could, and the provider explains it better.
-    assert.equal(requests.length, 2);
+    // The second one has already lost everything that it could, so the third one is not shorter.
+    assert.equal(requests.length, 3);
     assert.doesNotMatch(notices.join(), /the shortest request/);
     assert.deepEqual(adapter.getHistory(), before);
     // Maybe the length was not the problem, so the next message does not start from a limit that was not useful.
