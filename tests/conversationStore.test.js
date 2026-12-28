@@ -165,6 +165,11 @@ test("the conversation in progress is not offered, and the others start with the
   session.save(talk("In progress"));
   assert.deepEqual(titles().toArray(), ["Newest", "Middle", "Oldest"]);
 
+  // The clock of the files gives the same date to two of them written in a row.
+  age(
+    h.files().find((file) => fs.readFileSync(file, "utf8").includes("In progress")),
+    5,
+  );
   // Going on with an old one makes it the most recent.
   const oldest = session.saved().toArray().at(-1);
   session.open(oldest, talk("Oldest"));
