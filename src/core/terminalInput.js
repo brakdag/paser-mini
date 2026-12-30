@@ -231,6 +231,11 @@ export class TerminalInput {
     return rows + 1 < process.stdout.rows ? rows + 1 : 0;
   }
 
+  /** @returns {number} Rows from the beginning of the line being edited to the cursor. */
+  get cursorRow() {
+    return this.rl?.getCursorPos().rows ?? 0;
+  }
+
   /** Writes the line being edited, starting in the row of the cursor. */
   drawLine() {
     this.rl?.prompt(true);
@@ -242,7 +247,7 @@ export class TerminalInput {
    */
   leaveLine() {
     Object.assign(Object(this.rl), { prevRows: 0 });
-    return this.rl?.getCursorPos().rows ?? 0;
+    return this.cursorRow;
   }
 
   /**

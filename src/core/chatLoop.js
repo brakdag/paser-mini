@@ -47,7 +47,7 @@ export default class ChatLoop {
     if (!this.#request || this.#request.signal.aborted) return false;
     const { ui, turnProcessor } = this.#session;
     // Some commands take seconds to stop.
-    ui.showActivity?.("Stopping", "Press Ctrl+C again to exit.");
+    ui.showActivity?.("Stopping. Press Ctrl+C again to exit.");
     this.#request.abort(new UserInterruptException());
     turnProcessor.cancelPendingTurn();
     return true;

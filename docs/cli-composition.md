@@ -82,10 +82,11 @@ completion the view is erased and the whole response is rendered once through th
 normal renderer. Previews are displayed only when stderr is a TTY. Logs and history retain
 one complete reply. Failed attempts clear the preview before retrying.
 
-While there is no response, a line in the same place says what is happening: `Waiting for the model`, the tool that
+While there is no response, a line with a spinner in the same place says what is happening: `Waiting for the model`, the tool that
 runs, or your own `!` command. What you type goes below it, and it is shown again if something else is written
-meanwhile. It does not count the seconds, because some terminals go back to the end with every new output, and you
-could not read what is above while you wait. To add another one, call `showActivity` when it starts, and with an
+meanwhile. The spinner changes one character, ten times per second, and leaves the cursor where it was. Terminals
+that go back to the end with every new output do not let you read what is above while you wait: turn off that
+setting, often called "scroll on output". To add another one, call `showActivity` when it starts, and with an
 empty text when it ends.
 
 Only the replies of the model are formatted as Markdown. Code, in blocks or inside a line, is shown

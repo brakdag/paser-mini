@@ -248,18 +248,18 @@ test("the terminal says what it is waiting for, with what is typed below", { tim
   const reply = Promise.withResolvers();
   const h = await startChat(t, [() => reply.promise], { args: ["--no-system-instruction"] });
   h.type("Question");
-  await h.until(/<user> Question\nWaiting for the model\. Ctrl\+C stops it\.$/, () => h.screen);
+  await h.until(/<user> Question\n[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] Waiting for the model$/, () => h.screen);
   h.process.write("next");
-  await h.until(/<user> Question\nWaiting for the model\. Ctrl\+C stops it\.\n> next$/, () => h.screen);
+  await h.until(/<user> Question\n[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] Waiting for the model\n> next$/, () => h.screen);
   // What is shown meanwhile goes above.
   reply.resolve("First reply");
   await h.until(/<user> Question\n[^\n]*<assistant> First reply\n> next$/, () => h.screen);
   h.process.write(`\x15! echo one; sleep 300${ENTER}`);
-  await h.until(/<user> ! echo one; sleep 300\nRunning your command\. Ctrl\+C stops it\.$/, () => h.screen);
+  await h.until(/<user> ! echo one; sleep 300\n[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] Running your command$/, () => h.screen);
   h.type("/usage");
-  await h.until(/Token Usage[^]*┘\nRunning your command\. Ctrl\+C stops it\.$/, () => h.screen);
+  await h.until(/Token Usage[^]*┘\n[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] Running your command$/, () => h.screen);
   h.type("/clear");
-  await h.until(/^Running your command\. Ctrl\+C stops it\.$/, () => h.screen);
+  await h.until(/^[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] Running your command$/, () => h.screen);
   h.process.write(CTRL_C);
   await h.until(/Interrupted\.\n>$/, () => h.screen);
   assert.doesNotMatch(h.screen, /Waiting|Running|Stopping/);
@@ -335,6 +335,15 @@ async function checkScreens(t, steps) {
   const program = `import TerminalUI from ${JSON.stringify(UI_MODULE)};
     const ui = new TerminalUI();
     ui.initInput();
+    // Time only passes when a step says it.
+    let tick = () => {};
+    globalThis.setInterval = (run) => {
+      tick = run;
+      return { unref: () => run };
+    };
+    globalThis.clearInterval = (run) => {
+      if (run === tick) tick = () => {};
+    };
     const say = (text) => ui.previewResponse(text);
     const key = (text, name, ctrl = false) => process.stdin.emit("keypress", text, { name, ctrl, sequence: text });
     const type = (text) => Array.from(text).forEach((char) => key(char, char));
@@ -357,18 +366,18 @@ test("a response and what is typed meanwhile never share a row", { timeout: 1500
 
 test("what is happening is shown while there is no response", { timeout: 15000 }, async (t) => {
   await checkScreens(t, [
-    ["something starts", 'ui.showActivity("Busy", "Wait.")', ["Busy. Wait."]],
-    ["a key", 'type("hi")', ["Busy. Wait.", "> hi"]],
-    ["half a word of the response", 'say("On")', ["Busy. Wait.", "> hi"]],
+    ["something starts", 'ui.showActivity("Busy")', ["⠋ Busy"]],
+    ["a key", 'type("hi")', ["⠋ Busy", "> hi"]],
+    ["half a word of the response", 'say("On")', ["⠋ Busy", "> hi"]],
     ["the response", 'say("One two three four ")', ["One two three four", "> hi"]],
-    ["the response is lost", 'say("")', ["Busy. Wait.", "> hi"]],
-    ["another output", 'ui.displayThought("note"); await null', ["🗬  note", "Busy. Wait.", "> hi"]],
+    ["the response is lost", 'say("")', ["⠋ Busy", "> hi"]],
+    ["another output", 'ui.displayThought("note"); await null', ["🗬  note", "⠋ Busy", "> hi"]],
     ["Ctrl+Z", 'key("\\x1a", "z", true); process.stdout.write("$ fg\\n")', ["🗬  note", "$ fg", ""]],
-    ["it goes on", 'process.emit("SIGCONT"); await null', ["🗬  note", "$ fg", "Busy. Wait.", "> hi"]],
+    ["it goes on", 'process.emit("SIGCONT"); await null', ["🗬  note", "$ fg", "⠋ Busy", "> hi"]],
     [
       "a tool with a long argument of several lines",
       'ui.startToolMonitoring("run", "a\\n" + "b".repeat(60))',
-      ["🗬  note", "$ fg", "Running run (a bbbb", "b".repeat(19), `${"b".repeat(15)}).`, "Ctrl+C stops it.", "> hi"],
+      ["🗬  note", "$ fg", "⠋ Running run (a bb", "b".repeat(19), `${"b".repeat(17)})`, "> hi"],
     ],
     [
       "the tool ends",
@@ -377,13 +386,47 @@ test("what is happening is shown while there is no response", { timeout: 15000 }
     ],
     [
       "Ctrl+Z and fg with nothing typed",
-      'press("backspace"); press("backspace"); ui.showActivity("Busy", "Wait."); key("\\x1a", "z", true); process.emit("SIGCONT"); await null',
-      ["🗬  note", "$ fg", "🗬  x", "Busy. Wait."],
+      'press("backspace"); press("backspace"); ui.showActivity("Busy"); key("\\x1a", "z", true); process.emit("SIGCONT"); await null',
+      ["🗬  note", "$ fg", "🗬  x", "⠋ Busy"],
     ],
     [
       "an output after closing",
       'ui.showActivity("Busy"); ui.close(); ui.displayThought("y"); await null',
       ["🗬  note", "$ fg", "🗬  x", "🗬  y", ""],
+    ],
+  ]);
+});
+
+test("the spinner moves without touching anything else", { timeout: 15000 }, async (t) => {
+  await checkScreens(t, [
+    ["something starts", 'ui.showActivity("Busy")', ["⠋ Busy"]],
+    ["it moves", "tick()", ["⠙ Busy"]],
+    ["Enter with nothing typed", 'press("return"); press("return"); tick()', ["⠹ Busy"]],
+    ["a key", 'type("hi"); tick(); type(",")', ["⠸ Busy", "> hi,"]],
+    ["a second row", 'type(" how is it going?"); tick()', ["⠼ Busy", "> hi, how is it goin", "g?"]],
+    ["the cursor in the first row", 'press("home"); tick(); type("O")', ["⠴ Busy", "> Ohi, how is it goi", "ng?"]],
+    [
+      "outputs that move the screen",
+      'for (const text of ["one", "two", "three", "four"]) ui.displayMessage(text); await null; tick()',
+      ["one", "two", "three", "four", "⠦ Busy", "> Ohi, how is it goi", "ng?"],
+    ],
+    ["the line is sent", 'press("return"); tick()', ["one", "two", "three", "four", "⠧ Busy"]],
+    [
+      "a notice of two rows",
+      'ui.showActivity("b".repeat(30)); type("hi"); tick()',
+      ["one", "two", "three", "four", `⠇ ${"b".repeat(17)}`, "b".repeat(13), "> hi"],
+    ],
+    [
+      "another width",
+      "process.stderr.columns = 19; tick()",
+      ["one", "two", "three", "four", `⠏ ${"b".repeat(16)}`, "b".repeat(14), "> hi"],
+    ],
+    ["the response", 'tick(); say("One two "); tick()', ["one", "two", "three", "four", "One two", "> hi"]],
+    ["the end", 'say(""); ui.showActivity(""); tick()', ["one", "two", "three", "four", ""]],
+    [
+      "Ctrl+Z",
+      'ui.showActivity("Busy"); key("\\x1a", "z", true); process.stdout.write("$ fg\\n"); tick()',
+      ["one", "two", "three", "four", "$ fg", ""],
     ],
   ]);
 });

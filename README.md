@@ -48,7 +48,7 @@ receives both messages. Several pasted lines are one message, sent when you pres
 See [writing while the agent works](docs/runtime.md#writing-while-the-agent-works).
 
 [`Ctrl+C`](docs/runtime.md#stopping-with-ctrlc) stops the agent or a command, and the conversation goes on. With
-nothing in progress, press it twice to exit.
+nothing in progress, press it twice to exit. See [all the keys](docs/runtime.md#keys).
 
 If a project brings its own [instructions for agents](docs/operations.md#project-instructions) in `AGENTS.md`, MCP
 servers, endpoint, shell access, role or `.env` credentials, Paser Mini asks before using them.

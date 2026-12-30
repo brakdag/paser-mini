@@ -141,10 +141,9 @@ class TerminalUI {
   /**
    * Says what is happening, in a line that is erased when it ends or when something else is shown.
    * @param {string} text - Activity, or empty when it ends.
-   * @param {string} [hint] - What the user can do about it.
    */
-  showActivity(text, hint = "Ctrl+C stops it.") {
-    this.preview.notify(text && `${text}. ${hint}`);
+  showActivity(text) {
+    this.preview.notify(text);
   }
 
   /** Removes transient text before permanent output; what is still going on is shown again below it. */

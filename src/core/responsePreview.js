@@ -6,6 +6,9 @@ const DEFAULT_COLUMNS = 80;
 const DEFAULT_ROWS = 24;
 /** Unfinished words wider than this are shown without waiting for a space (URLs, CJK text). */
 const MAX_HELD_WIDTH = 20;
+/** What moves while something is happening. Every frame takes one column. */
+const FRAMES = Array.from("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏");
+const FRAME_MS = 100;
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 /**
@@ -25,7 +28,7 @@ const sanitize = (text) => terminalText(text).replace(/\t/g, "  ");
  * complete words are added on the right and long lines continue on the next row.
  * When the screen is full the view starts a new page, so it can always be erased.
  * What the user types meanwhile has its own rows, below the response.
- * While there is no response, a notice can say what is happening.
+ * While there is no response, a notice with a spinner can say what is happening.
  */
 export default class ResponsePreview {
   /** Characters of the response that are on the screen. */
@@ -47,6 +50,12 @@ export default class ResponsePreview {
 
   /** Whether the view has the notice, instead of a response. */
   noticeShown = false;
+
+  /** Frame of the spinner. */
+  frame = 0;
+
+  /** @type {ReturnType<typeof setInterval>|undefined} Moves the spinner while the notice is on the screen. */
+  timer = undefined;
 
   /**
    * @param {import("node:tty").WriteStream} [stream] - Terminal stream; defaults to stderr.
@@ -70,6 +79,7 @@ export default class ResponsePreview {
     this.rows = 0;
     this.inputShown = false;
     this.noticeShown = false;
+    clearInterval(this.timer);
   }
 
   /**
@@ -106,8 +116,22 @@ export default class ResponsePreview {
   /** Shows the notice again, after something else erased it. */
   restore() {
     if (!this.notice || this.visible || !this.stream.isTTY) return;
-    this._write(this.notice, chalk.dim);
+    this._write(`${FRAMES[this.frame]} ${this.notice}`, chalk.dim);
     this.noticeShown = true;
+    this.timer = setInterval(() => this._spin(), FRAME_MS).unref();
+  }
+
+  /** Changes only the character of the spinner. The cursor stays where the user is typing. */
+  _spin() {
+    this.frame = (this.frame + 1) % FRAMES.length;
+    if (this.stream.columns !== this.columns || this.stream.rows !== this.rows) {
+      // The terminal may have moved the rows.
+      this.clear();
+      this.restore();
+      return;
+    }
+    const up = this.rowWidths.length - 1 + (this.inputShown ? (this.input?.cursorRow ?? 0) + 1 : 0);
+    this.stream.write(`\x1b7\r${up ? `\x1b[${up}A` : ""}${chalk.dim(FRAMES[this.frame])}\x1b8`);
   }
 
   /**

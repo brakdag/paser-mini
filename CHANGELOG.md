@@ -9,6 +9,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 
 ### Changed
 
+- A spinner moves while the model, a tool or your own command works. The notice no longer mentions `Ctrl+C`: the keys are in [the documentation](docs/runtime.md#keys).
 - Changing the provider with `/connect`, `/fav` or `/custom` keeps the conversation, for example when a free quota runs out. It used to start again. The new provider receives everything said so far, and a notice says so: use `/reset` before the next message to start without it.
 - When a conversation does not fit in the model, the oldest part is left out and the message is sent again. It used to fail with every new message until you guessed a number for `/trunc`. It works with every provider that says that a request is too long, and also in `--pipeline` and `--github-mode`. A notice says it the first time, `/config` shows what the model accepts, and nothing is erased.
 - In a model with little room, or in a free plan with few tokens per minute, the answer takes a third of it at most. It used to keep 4096 tokens, half of the free plan of Groq.
