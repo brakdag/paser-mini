@@ -202,6 +202,20 @@ needs a terminal with bracketed paste, which most have. In the others each line 
 its own, so check for lines that start with `!` or `/`; the model receives all the messages with
 the last one.
 
+## Keys
+
+| Key | What it does |
+| --- | --- |
+| `Enter` | Sends the line, also [while the agent works](#writing-while-the-agent-works) |
+| `Ctrl+C` | [Stops](#stopping-with-ctrlc) the agent or a command. With nothing in progress, press it twice to exit |
+| `Ctrl+D` | Exits, if the line is empty and nothing is in progress |
+| `Ctrl+Z` | Suspends Paser Mini and goes back to the shell. `fg` returns to it |
+| `Ctrl+]` | Disconnects `/ssh` and returns to the chat |
+| `↑` / `↓` | Go through the lines that you sent before |
+| `Ctrl+A` / `Ctrl+E` | Go to the beginning or the end of the line |
+| `Ctrl+W` | Erases the word before the cursor |
+| `Ctrl+U` / `Ctrl+K` | Erase from the cursor to the beginning or the end of the line |
+
 ## Stopping with Ctrl+C
 
 `Ctrl+C` stops the message or command in progress, also your own `!`, and the conversation goes on. As when you

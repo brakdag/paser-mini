@@ -501,9 +501,9 @@ test("the user learns which server is being connected, and why one cannot be use
   };
   await manager.initialize();
   assert.deepEqual(activities, [
-    ["Connecting to the MCP server works", "Ctrl+C exits."],
+    ["Connecting to the MCP server works"],
     [""],
-    ["Connecting to the MCP server fails", "Ctrl+C exits."],
+    ["Connecting to the MCP server fails"],
     [""],
   ]);
   assert.deepEqual(errors, ["MCP server 'fails' is not connected: Request timed out. /reload tries again."]);
@@ -549,8 +549,7 @@ phases.forEach((phase) => {
       errors,
       ["first", "second"].map((name) => `MCP server '${name}' is not connected: interrupted. /reload tries again.`),
     );
-    // During a command, the hint is the common one: Ctrl+C stops it.
-    assert.deepEqual(activities[0], ["Connecting to the MCP server first", undefined]);
+    assert.deepEqual(activities[0], ["Connecting to the MCP server first"]);
     assert.equal(manager.clients.size, 0);
   });
 });

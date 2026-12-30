@@ -244,8 +244,7 @@ class McpManager {
   async _connectServer(serverName, serverConfig) {
     if (!this._canConnect(serverName, serverConfig)) return;
     const signal = currentSignal();
-    // Before the conversation starts, nobody can go on without the server.
-    this.ui?.showActivity?.(`Connecting to the MCP server ${serverName}`, signal ? undefined : "Ctrl+C exits.");
+    this.ui?.showActivity?.(`Connecting to the MCP server ${serverName}`);
     try {
       signal?.throwIfAborted();
       await this._publishServer(serverName, serverConfig, signal);

@@ -59,7 +59,7 @@
  * @property {(prompt?: string) => string|null|Promise<string|null>} requestInput - Waits for a message.
  * @property {() => string} getLogOpenedString - First line of the session, or nothing without a log.
  * @property {(text: string) => void} [previewResponse] - Shows a response while it arrives, or erases it if it is empty.
- * @property {(text: string, hint?: string) => void} [showActivity] - Says what is happening and what the user can do, until it ends, with an empty text.
+ * @property {(text: string) => void} [showActivity] - Says what is happening, until it ends, with an empty text.
  * @property {() => void} [initInput] - Starts reading what the user types.
  * @property {(text: string) => string} [expandPastes] - Puts back the pasted texts that a line mentions.
  * @property {() => Promise<void>} [flush] - Waits until everything is published.

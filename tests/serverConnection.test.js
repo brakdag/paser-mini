@@ -23,14 +23,14 @@ test(
       slow: { command: "sh", args: ["-c", "sleep 1"] },
       silent: { ...SILENT, enabled: false },
     });
-    const ready = /Connecting to the MCP server slow\. Ctrl\+C exits\./;
+    const ready = /Connecting to the MCP server slow/;
     const h = await startChat(t, [], { args: ["--trust-project"], files, ready });
     // What is typed meanwhile waits for the conversation.
     h.process.write("typed");
     await h.until(/^✖ MCP server 'slow' is not connected: [^\n]+\n(ies again\.\n)?> typed$/, () => h.screen);
     h.process.write("\x15");
     h.type("/mcp on 2");
-    await h.until(/Connecting to the MCP server silent\. Ctrl\+C stops it\.$/, () => h.screen);
+    await h.until(/Connecting to the MCP server silent$/, () => h.screen);
     h.process.write(CTRL_C);
     await h.until(/'silent' is not connected: interrupted\. \/reload tries again\.\n>$/, () => h.screen);
     h.type("/mcp");
@@ -45,7 +45,7 @@ test("Ctrl+C while a server connects at the start exits, and leaves nothing behi
   const ready = /Connecting to the MCP server silent/;
   const h = await startChat(t, [], { args: ["--trust-project"], files: projectWith({ silent: SILENT }), ready });
   h.process.write("typed");
-  await h.until(/Ctrl\+C exits\.\n> typed$/, () => h.screen);
+  await h.until(/MCP server silent\n> typed$/, () => h.screen);
   h.process.write(CTRL_C);
   assert.equal((await h.exit).exitCode, 130);
   assert.equal(h.screen.trim(), "Paser Mini interrupted");

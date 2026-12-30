@@ -334,11 +334,15 @@ test("interactive initial turn limit leaves the next input available", async () 
 
 /** @type {Array<[string, RegExp, string[]]>} What the user asks for, what the conversation keeps, and what is shown. */
 const interruptible = [
-  ["question", /question/, ["Waiting for the model", "Stopping", "", ""]],
-  ["/ping question", /question/, ["Waiting for the model", "Stopping", "", ""]],
-  ["/models", /^$/, ["Asking for the list of models", "Stopping", ""]],
-  ["/mchk", /^$/, ["Asking for the list of models", "", "Stopping", ""]],
-  ['/tool read("file")', /User invoked \/tool.*Interrupted by the user\./s, ["Stopping", ""]],
+  ["question", /question/, ["Waiting for the model", "Stopping. Press Ctrl+C again to exit.", "", ""]],
+  ["/ping question", /question/, ["Waiting for the model", "Stopping. Press Ctrl+C again to exit.", "", ""]],
+  ["/models", /^$/, ["Asking for the list of models", "Stopping. Press Ctrl+C again to exit.", ""]],
+  ["/mchk", /^$/, ["Asking for the list of models", "", "Stopping. Press Ctrl+C again to exit.", ""]],
+  [
+    '/tool read("file")',
+    /User invoked \/tool.*Interrupted by the user\./s,
+    ["Stopping. Press Ctrl+C again to exit.", ""],
+  ],
 ];
 interruptible.forEach(([input, kept, notices]) => {
   test(`${input} can be interrupted once, and the session goes on`, { timeout: 5000 }, async () => {
