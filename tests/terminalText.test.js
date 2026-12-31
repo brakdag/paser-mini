@@ -59,7 +59,6 @@ const outputs = [
   ["displaySystemMessage", (ui) => ui.displaySystemMessage(HOSTILE)],
   ["displayMessage", (ui) => ui.displayMessage(HOSTILE)],
   ["displayRawMessage", (ui) => ui.displayRawMessage(HOSTILE)],
-  ["displayThought", (ui) => ui.displayThought(HOSTILE)],
   ["displayInfo", (ui) => ui.displayInfo(HOSTILE)],
   ["displayError", (ui) => ui.displayError(HOSTILE)],
   ["displayInfoPanel", (ui) => ui.displayInfoPanel(HOSTILE, [[HOSTILE, HOSTILE]])],

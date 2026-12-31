@@ -1,4 +1,5 @@
 import { describeTokens } from "../../infrastructure/tokenUsage.js";
+import { thinkingLevel } from "../../shared/thinkingLevels.js";
 import { describeAccess } from "./system.js";
 
 /** @import ChatManager from "../chatManager.js" */
@@ -29,6 +30,15 @@ function describeLimit({ assistant, configManager }) {
 }
 
 /**
+ * @param {ChatManager} chatManager The chat manager instance.
+ * @returns {string} Level of `/think`, and whether the user chose it.
+ */
+function describeThinking({ configManager }) {
+  const level = thinkingLevel(configManager);
+  return configManager.get("thinking_level", null) === level ? level : `${level} (default)`;
+}
+
+/**
  * Handles configuration-related commands, providing visibility into the current system settings.
  */
 class ConfigCommands {
@@ -45,6 +55,7 @@ class ConfigCommands {
       ["Provider", chatManager.assistant.providerId || "Unknown"],
       ["Model", chatManager.assistant.currentModel],
       ["Temperature", String(chatManager.model.temperature)],
+      ["Thinking Level", describeThinking(chatManager)],
       ["Rendering Mode", ui.renderingMode],
       ["Truncation Limit", describeLimit(chatManager)],
       ["RPM Limit", describeRpm(chatManager)],

@@ -46,7 +46,7 @@
  * @property {string[]} [inputQueue] - Messages that wait until the turn ends.
  * @property {(nickname: string, text: string, time?: string|null) => unknown} displayChatMessage - Shows a message of the conversation, now or with the time when it was written.
  * @property {(text: string) => unknown} displayRawMessage - Shows a text as it is.
- * @property {(text: string) => void} displayThought - Shows what the model thought.
+ * @property {(text: string) => void} [displayThought] - Reports what the model says around its calls. A terminal does not show it: it is in the session log.
  * @property {(text: string) => void} displayInfo - Shows a notice.
  * @property {(text: string) => void} displayError - Shows a problem.
  * @property {(name: string, detail?: string) => void} startToolMonitoring - Reports a tool that starts.

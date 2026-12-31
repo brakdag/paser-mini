@@ -225,6 +225,7 @@ test("config: /config shows the current configuration panel", async (t) => {
         ["Provider", "GEMINI"],
         ["Model", "fixture-model"],
         ["Temperature", "0.5"],
+        ["Thinking Level", "medium (default)"],
         ["Rendering Mode", "IRC"],
         ["Truncation Limit", "Disabled (provider limits still apply)"],
         ["RPM Limit", "N/A"],
@@ -233,6 +234,13 @@ test("config: /config shows the current configuration panel", async (t) => {
       ],
     },
   ]);
+});
+
+test("config: /config shows the level chosen with /think", async (t) => {
+  const h = session(t);
+  h.chat.configManager.get = (key, fallback) => (key === "thinking_level" ? "minimal" : fallback);
+  await h.handler.handle("/config");
+  assert.equal(Object.fromEntries(h.panels[0].rows)["Thinking Level"], "minimal");
 });
 
 test("help: /help shows the exact rows of the help panel", async (t) => {

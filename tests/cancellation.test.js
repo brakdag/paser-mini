@@ -270,6 +270,23 @@ test("a message or /exit stops the command of the agent, and /help does not", { 
   assert.doesNotMatch(h.output.slice(h.output.lastIndexOf("/exit")), /Processing new request|rror:/);
 });
 
+test("what the model says before its calls is only in the session log", { timeout: 20000 }, async (t) => {
+  const h = await startChat(
+    t,
+    ['Two files mention it, so I read them.\nƏread("a.txt")\nThen the other.', "Final reply"],
+    {
+      files: { "a.txt": "text" },
+    },
+  );
+  h.type("Go");
+  await h.until(/<assistant> Final reply/);
+  assert.doesNotMatch(h.screen, /Two files|Then the other/);
+  h.type("/exit");
+  await h.exit;
+  const log = await fs.readFile(`${h.project}/.paser-mini/log/session.log`, "utf8");
+  assert.match(log, /\* thought: Two files mention it, so I read them\.\n[^]*\* thought: Then the other\.\n/);
+});
+
 test("/pause stops the agent without asking the model, and /resume goes on", { timeout: 20000 }, async (t) => {
   const h = await startChat(t, ['Əexecute("echo $$ > first; echo working; sleep 300")', "Final reply"], {
     config: { execute_enabled: true },

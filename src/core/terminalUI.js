@@ -196,15 +196,6 @@ class TerminalUI {
   }
 
   /**
-   * Displays a thought message in a specific style.
-   * @param {string} text The thought text to display.
-   */
-  displayThought(text) {
-    this._prepareOutput();
-    process.stdout.write(`${chalk.green.italic(`🗬  ${terminalText(text)}`)}\n`);
-  }
-
-  /**
    * Displays an information message in the terminal.
    * @param {string} text The info message to display.
    */

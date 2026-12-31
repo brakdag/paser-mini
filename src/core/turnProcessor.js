@@ -179,7 +179,7 @@ class TurnProcessor {
         currentResponse = ThoughtExtractor.extract(currentResponse, this.ui);
         const toolCalls = this.parser.extractToolCalls(currentResponse);
         if (toolCalls.length === 0) break;
-        this.#showRemainingText(currentResponse);
+        this.#recordRemainingText(currentResponse);
         // If the batch fails halfway, nobody knows which calls ran, and saying that none did would be worse.
         this.#unread = null;
         const batch = await ToolExecutor.execute(
@@ -202,13 +202,13 @@ class TurnProcessor {
   }
 
   /**
-   * Shows what the model writes between its calls, or after them. The text before the first one was shown already.
+   * Records what the model writes between its calls, or after them. The text before the first one is recorded already.
    * @param {string} response The response, with its calls.
    */
-  #showRemainingText(response) {
+  #recordRemainingText(response) {
     const text = this.parser.cleanResponse(response).trim();
     if (!text) return;
-    this.ui.displayThought(text);
+    this.ui.displayThought?.(text);
     logger.sessionLog(text);
   }
 

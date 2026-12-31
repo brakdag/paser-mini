@@ -7,9 +7,9 @@ import logger from "../shared/logger.js";
  */
 class ThoughtExtractor {
   /**
-   * Extracts thoughts from the AI response and displays them via the UI.
+   * Takes the thoughts out of the AI response, for the session log and for the interfaces that report them.
    * @param {string} response The AI response text.
-   * @param {Pick<Ui, "displayThought">} ui The UI instance for displaying thoughts.
+   * @param {Pick<Ui, "displayThought">} ui Interface of the session.
    * @returns {string} The response text with thoughts removed.
    */
   static extract(response, ui) {
@@ -17,7 +17,7 @@ class ThoughtExtractor {
     const match = response.match(thoughtRegex);
     if (match && match[1]) {
       const thought = match[1].trim();
-      ui.displayThought(thought);
+      ui.displayThought?.(thought);
       logger.sessionLog(thought);
       return response.replace(match[0], "").trim();
     }
@@ -26,7 +26,7 @@ class ThoughtExtractor {
     if (firstCallIndex > 0) {
       const thought = response.substring(0, firstCallIndex).trim();
       if (thought) {
-        ui.displayThought(thought);
+        ui.displayThought?.(thought);
         logger.sessionLog(thought);
         return response.substring(firstCallIndex).trim();
       }

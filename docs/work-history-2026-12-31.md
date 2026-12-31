@@ -8,3 +8,13 @@
 - **La tecla Pausa no se agregó:** las terminales, por lo general, no se la mandan a los programas.
 - **Pruebas:** en una terminal real con un modelo simulado: `/pause` detiene un comando del agente sin otro pedido al modelo, y `/resume` envía lo que se había hecho y el mensaje.
 - **Sin cubrir:** no se probó con un modelo real ni con el navegador por MCP. Una acción del navegador que ya empezó puede terminar igual.
+
+**D87 · Lo que el modelo dice entre sus pasos, en `session.log`, y el nivel de `/think` en `/config`.** Terminada. La pidió la persona: esas líneas `* thought:` le servían para recuperar el contexto, y ya casi no aparecían.
+
+- **Causa:** el prompt del sistema dejó de pedirlas el 2026-06-16, en `af203bc`. Desde entonces dependía de cada modelo, y muchos llaman a sus herramientas sin decir nada.
+- **Ahora** el prompt pide una oración corta antes de las llamadas: qué encontró, qué hace después y por qué. Es texto de la respuesta, así que también queda en la conversación y ocupa algunos tokens.
+- **La terminal ya no lo muestra,** porque la persona no quiere leerlo. Se ve mientras llega la respuesta y después se borra. `--pipeline` y `--github-mode` lo siguen informando en sus diagnósticos.
+- **El razonamiento interno no se guarda:** puede tener miles de tokens en cada paso, y no todos los proveedores lo envían.
+- **`/config`** muestra el nivel de `/think`, y si es el que viene por omisión.
+- **Pruebas:** en una terminal real con un modelo simulado, el texto está en `session.log` y no en la pantalla.
+- **Sin cubrir:** no se probó con un modelo real; alguno puede no hacer caso. Si un modelo explica algo importante junto a una llamada, solo queda en el log. Con Z.AI, sin un nivel elegido, `/config` dice `medium (default)`, pero se envía `low`.

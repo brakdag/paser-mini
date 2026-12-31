@@ -167,6 +167,13 @@ test("the default staff log is used as the injection when no file option is give
   assert.match(result.systemInstruction, /^PERSON AND ROLE:\nStaff role\n\nCORE OPERATIONAL PROTOCOLS:\nBase/);
 });
 
+test("the model is asked to say what it found before its calls, for the session log", async (t) => {
+  emptyCatalog(t);
+  await project(t);
+  const { systemInstruction } = await new SystemPromptManager().buildPrompt({});
+  assert.match(systemInstruction, /\n\* Before your calls, write one short sentence: what you found, .+ session\.log/);
+});
+
 test("only the GitHub mode tells the model that it works alone on an issue", async (t) => {
   emptyCatalog(t);
   const directory = await project(t);

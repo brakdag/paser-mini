@@ -104,7 +104,7 @@ const invalidResponses = [
   ["blank text", { candidates: [{ content: { parts: [{ text: " " }] } }] }, ModelEmptyResponseError],
 ];
 
-test("everything that the model writes around its calls is shown, once and in order", async (t) => {
+test("everything that the model writes around its calls is reported, once and in order", async (t) => {
   const texts = ['First I read.\nƏread("a.txt")ə\nThen the other.\nƏread("b.txt")ə And I wait.', "Done"];
   const h = harness(t, async () => reply(texts.shift()));
   const show = t.mock.method(h.processor.ui, "displayThought");

@@ -5,7 +5,7 @@ installation, credentials and configuration scopes, see the [operating reference
 
 ## Session history and diagnostics
 
-`.paser-mini/log/session.log` keeps the conversation and model tool events for context recovery. Only your user can read it. When it reaches 5 MB, the next start begins another one and keeps the previous one as `session.log.1`. In a folder that cannot be written, the session goes on without a log, and says so when it starts.
+`.paser-mini/log/session.log` keeps the conversation and model tool events for context recovery. What the model says around its tool calls appears there as `* thought:`, and not in the terminal; its internal reasoning is not kept. Only your user can read it. When it reaches 5 MB, the next start begins another one and keeps the previous one as `session.log.1`. In a folder that cannot be written, the session goes on without a log, and says so when it starts.
 
 The technical file `.paser-mini/log/paser_mini.log` is **disabled by default**. Existing technical logs are left untouched in normal use. Enable diagnostics explicitly when investigating a problem:
 
