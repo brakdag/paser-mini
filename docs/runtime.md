@@ -229,6 +229,17 @@ the warning.
 It exits at once in `--pipeline` and `--github-mode`, and before the conversation starts. During `/ssh`, it goes to
 the [remote terminal](local-tools.md#local-tool-call-contract).
 
+## Pausing the agent
+
+Any message gives the turn back to the model, even one that asks it to stop. `/pause` stops the agent, as `Ctrl+C`
+does, and nothing is sent until you write again. Meanwhile you can use the browser or change a file yourself.
+
+`/resume` asks the model to go on, and to look at the current state first, because you may have changed it. To tell
+it what you did or what to do now, write a message instead.
+
+What was running [is stopped](#stopping-commands-and-tools), not suspended: the model decides whether to repeat it.
+To go on with a conversation after closing, use [`/continue`](#going-on-with-a-conversation).
+
 ## Stopping commands and tools
 
 Interrupting a turn stops its command, download, MCP tool or `run` code. The model receives what a

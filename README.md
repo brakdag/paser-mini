@@ -61,6 +61,7 @@ See [project trust](docs/operations.md#project-trust).
 | `/connect [provider]` | Go on with another provider, for example when a free quota runs out |
 | `/continue` | Go on with [one of the last conversations](docs/runtime.md#going-on-with-a-conversation) of the project |
 | `/rewrite <message>` | Replace the latest turn, even while it is being answered; tool effects persist |
+| `/pause` / `/resume` | [Stop the agent](docs/runtime.md#pausing-the-agent) to do something yourself, and let it go on |
 | `/reload` | Rebuild the prompt and tool catalog, including MCP configuration |
 | `/usage` | Tokens of the last turn and of the session, as the provider counts them |
 | `/execute [on\|ask\|off]` | Let the agent run commands: always, [asking you each time](docs/local-tools.md#local-tool-call-contract), or never |

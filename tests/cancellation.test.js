@@ -270,6 +270,28 @@ test("a message or /exit stops the command of the agent, and /help does not", { 
   assert.doesNotMatch(h.output.slice(h.output.lastIndexOf("/exit")), /Processing new request|rror:/);
 });
 
+test("/pause stops the agent without asking the model, and /resume goes on", { timeout: 20000 }, async (t) => {
+  const h = await startChat(t, ['Əexecute("echo $$ > first; echo working; sleep 300")', "Final reply"], {
+    config: { execute_enabled: true },
+  });
+  h.type("Go");
+  const command = await startedProcess(`${h.project}/first`);
+  h.type("/pause");
+  await h.until(/The agent waits for you\./);
+  assert.equal(await isRunning(command), false);
+  // Another command shows that the chat is waiting, and that nothing was sent meanwhile.
+  h.type("/help");
+  await h.until(/Available Commands/);
+  assert.equal(h.requests.length, 1);
+  h.type("/resume");
+  await h.until(/<assistant> Final reply/);
+  assert.equal(h.requests.length, 2);
+  assert.match(
+    h.requests[1],
+    /^\[The user interrupted the turn\]\n\n\[execute\][^]*\nworking\n[^]*\n\nGo on with the task\./,
+  );
+});
+
 test(
   "closing the terminal stops the command, and deletes what was saved for the model",
   { timeout: 20000 },
