@@ -30,6 +30,7 @@ Son funciones nuevas o que por ahora no se usan. Falta elegir cuáles valen la p
 
 Los trabajos completados y sus verificaciones se conservan en:
 
+- [D86, `/pause` y `/resume` — 2026-12-31](docs/work-history-2026-12-31.md).
 - [D84 y D85, spinner mientras se espera y `/think` con Nemotron 3 Ultra — 2026-12-30](docs/work-history-2026-12-30.md).
 - [D63, descripciones que solo repiten el nombre, y cierre de D44 y D62 sin hacerlas — 2026-12-28](docs/work-history-2026-12-28.md).
 - [D32, D34, D35, D38 a D43, D45, D46, D48 a D53, D55, D57, D59, D60 y D64 a D83, y partes de D44 y D62: búsquedas con `grep` y `glob`, pegado de texto, mensajes durante una respuesta, comandos que no se detenían, `Ctrl+C`, aviso de lo que se está esperando, estado de los servidores MCP, cambio de proveedor sin perder la conversación, `--continue`, conversaciones que no entran en el modelo, instrucciones de `AGENTS.md`, permiso para cada comando, respuestas de Gemini a medida que llegan, esperas y bloqueos de Gemini, límites sin supervisión, tope para los resultados, lectura por líneas, resultados que se perdían al fallar el proveedor, control de los modelos predeterminados, memoria de `url`, prompt y catálogo de herramientas, tokens reales, arranque, código sin uso, repositorios ajenos, medición del agente, documentación y controles — 2026-12-27](docs/work-history-2026-12-27.md).

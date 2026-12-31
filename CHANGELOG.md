@@ -44,6 +44,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 
 ### Added
 
+- `/pause` stops the agent until you write again, for example to do something yourself in the browser that it is using. `/resume` asks it to go on, looking at the current state first.
 - Gemini shows the response while it arrives, like the other providers. It used to appear at the end, all at once.
 - `/execute ask` shows each command of the agent before it runs, and waits for you. `y` allows it, `a` allows all of them until you exit, and Enter refuses it. If you write something else, the model receives it as the reason. Until now it was all or nothing.
 - The model follows the `AGENTS.md` of the project, the file with instructions that many agents share. Paser Mini asks the first time and whenever it changes. The prompt has its first 10,000 characters, and the model can read the rest. `--pipeline` and `--github-mode` only use it if you have approved it, or with `--trust-project`.

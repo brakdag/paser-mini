@@ -105,6 +105,19 @@ export const COMMANDS = [
     run: ({ cm, ui, payload }) => SessionCommands.handleRewrite(cm, ui, payload),
   },
   {
+    // Any command that is not immediate has already stopped the turn when it runs.
+    names: ["/pause"],
+    args: "none",
+    help: [["/pause", "Stop the agent until you write again"]],
+    run: ({ ui }) => ui.displayInfo("The agent waits for you. Write to it, or use /resume to go on."),
+  },
+  {
+    names: ["/resume"],
+    args: "none",
+    help: [["/resume", "Go on with the task after /pause"]],
+    run: ({ cm, ui }) => SessionCommands.handleResume(cm, ui),
+  },
+  {
     names: ["/connect"],
     args: "optional",
     help: [["/connect [provider]", "Select a provider by menu, name or index"]],

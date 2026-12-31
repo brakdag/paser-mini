@@ -54,6 +54,19 @@ class SessionCommands {
   }
 
   /**
+   * Asks the model to go on with the task that the user stopped, maybe to do a part of it by hand.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
+   */
+  static async handleResume(chatManager, ui) {
+    const message =
+      "Go on with the task. I may have changed something meanwhile, such as a file or the page in the browser, " +
+      "so look at the current state first.";
+    ui.displayChatMessage(chatManager.user.nickname, message);
+    await chatManager.processTurn(message);
+  }
+
+  /**
    * Saves the last request payload to a JSON file for debugging purposes.
    * @param {ChatManager} chatManager The chat manager instance.
    * @param {TerminalUI} ui The terminal UI instance.
