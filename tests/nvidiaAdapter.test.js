@@ -95,6 +95,22 @@ const NEMOTRON_SUPER = "nvidia/nemotron-3.5-super-vl-120b-a12b";
   });
 });
 
+[
+  { config: {}, kwargs: { enable_thinking: true, medium_effort: true } },
+  { config: { thinking_level: "minimal" }, kwargs: { enable_thinking: false } },
+  { config: { thinking_level: "low" }, kwargs: { enable_thinking: true, medium_effort: true } },
+  { config: { thinking_level: "high" }, kwargs: { enable_thinking: true } },
+].forEach(({ config, kwargs }) => {
+  test(`Nemotron 3 Ultra maps the thinking level: ${JSON.stringify(config)}`, async () => {
+    const model = "nvidia/nemotron-3-ultra-550b-a55b";
+    const { adapter, payloads } = fixture(model, () => stream([{ delta: { content: "ok" } }]), config);
+    await adapter.sendMessage("question");
+    assert.deepEqual(payloads[0].chat_template_kwargs, kwargs);
+    assert.equal(payloads[0].reasoning_effort, undefined);
+    assert.equal(payloads[0].max_tokens, 8192);
+  });
+});
+
 /** @type {Array<[string, (content: string) => object]>} */
 const cutReplies = [
   ["streamed", (content) => stream([{ delta: { content } }, { delta: {}, finish_reason: "length" }])],

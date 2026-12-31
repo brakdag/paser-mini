@@ -277,6 +277,7 @@ Other models follow `thinking_level` with the efforts they accept:
 | Models | `minimal` | `low` | `medium` | `high` | Output limit |
 | --- | --- | --- | --- | --- | --- |
 | NVIDIA Nemotron 3.5 Super | `none` | `low` | `high` | `high` | 32768 |
+| NVIDIA Nemotron 3 Ultra | does not think | `medium` | `medium` | `high` | 8192 |
 | OpenRouter | `minimal` | `low` | `medium` | `high` | 8192 |
 | GPT-OSS on Groq | `low` | `low` | `medium` | `high` | 4096 |
 | Z.AI | `low` | `low` | `high` | `high` | 8192 |
