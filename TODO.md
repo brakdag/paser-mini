@@ -30,6 +30,7 @@ Son funciones nuevas o que por ahora no se usan. Falta elegir cuáles valen la p
 
 Los trabajos completados y sus verificaciones se conservan en:
 
+- [D88, `/budget` — 2026-12-31](docs/work-history-2026-12-31.md).
 - [D87, lo que el modelo dice entre sus pasos queda en `session.log` — 2026-12-31](docs/work-history-2026-12-31.md).
 - [D86, `/pause` y `/resume` — 2026-12-31](docs/work-history-2026-12-31.md).
 - [D84 y D85, spinner mientras se espera y `/think` con Nemotron 3 Ultra — 2026-12-30](docs/work-history-2026-12-30.md).

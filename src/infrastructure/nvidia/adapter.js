@@ -1,5 +1,4 @@
 import DEFAULT_MODELS from "../providerDefaults.js";
-import { contextSettings } from "../contextBudget.js";
 import OpenAICompatibleAdapter from "../openAICompatibleAdapter.js";
 import modelProfile from "./modelProfiles.js";
 import { thinkingLevel } from "../../shared/thinkingLevels.js";
@@ -35,8 +34,7 @@ export default class NvidiaAdapter extends OpenAICompatibleAdapter {
    * @returns {number} Configured output limit, or the model's own default.
    */
   getMaxOutputTokens() {
-    const { maxTokens, charsPerToken } = modelProfile(this.currentModel);
-    return contextSettings(0, this.configManager.get("max_tokens", maxTokens), charsPerToken).output;
+    return this._outputLimit(modelProfile(this.currentModel).maxTokens);
   }
 
   /**

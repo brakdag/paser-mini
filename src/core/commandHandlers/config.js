@@ -1,6 +1,6 @@
 import { describeTokens } from "../../infrastructure/tokenUsage.js";
 import { thinkingLevel } from "../../shared/thinkingLevels.js";
-import { describeAccess } from "./system.js";
+import { describeAccess, describeBudget } from "./system.js";
 
 /** @import ChatManager from "../chatManager.js" */
 /** @import TerminalUI from "../terminalUI.js" */
@@ -56,6 +56,7 @@ class ConfigCommands {
       ["Model", chatManager.assistant.currentModel],
       ["Temperature", String(chatManager.model.temperature)],
       ["Thinking Level", describeThinking(chatManager)],
+      ["Output Budget", describeBudget(chatManager)],
       ["Rendering Mode", ui.renderingMode],
       ["Truncation Limit", describeLimit(chatManager)],
       ["RPM Limit", describeRpm(chatManager)],

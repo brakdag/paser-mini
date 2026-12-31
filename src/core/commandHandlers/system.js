@@ -37,6 +37,30 @@ function accessNotice(access) {
   return `SYSTEM UPDATE: /execute is enabled. ${tools} available and run with user permissions.${asking}`;
 }
 
+/**
+ * @param {ChatManager} chatManager The chat manager instance.
+ * @returns {string} Tokens that the model has to think and answer, and whether the user chose them.
+ */
+export function describeBudget({ assistant, configManager }) {
+  const budget = assistant.getOutputBudget?.();
+  if (budget === undefined) return "N/A";
+  return `${budget} tokens${configManager.get("max_tokens", null) === null ? " (default)" : ""}`;
+}
+
+/**
+ * Warns when the output budget leaves less than a half of /trunc for the conversation.
+ * @param {ChatManager} chatManager The chat manager instance.
+ * @param {TerminalUI} ui The terminal UI instance.
+ */
+function warnAboutRoom({ assistant }, ui) {
+  const { limit = 0, output = 0, overhead = 0 } = assistant.getContextUsage?.() ?? {};
+  if (!limit || output * 2 <= limit) return;
+  const room = Math.max(0, limit - output - overhead);
+  ui.displayInfo(
+    `The output budget takes ${output} of the ${limit} tokens of /trunc: ~${room} are left for the instructions and the conversation.`,
+  );
+}
+
 const THINKING_SCOPE = "Gemini, OpenRouter, Z.AI, GPT-OSS on Groq and Nemotron 3.5 Super and 3 Ultra on NVIDIA use it.";
 
 /**
@@ -136,6 +160,26 @@ class SystemCommands {
         `Context truncation ENABLED. Approximate complete-turn budget: ${limit} tokens; active text is shortened if needed, with a minimum for instructions and response reserve.`,
       );
     }
+    warnAboutRoom(chatManager, ui);
+  }
+
+  /**
+   * Shows or sets how many tokens the model has to think and answer.
+   * @param {ChatManager} chatManager The chat manager instance.
+   * @param {TerminalUI} ui The terminal UI instance.
+   * @param {string} input Tokens, 0 to use the ones of each model, or nothing to show the current ones.
+   */
+  static async handleBudget(chatManager, ui, input) {
+    const value = input.trim();
+    if (value && !(/^\d+$/.test(value) && Number.isSafeInteger(Number(value)))) {
+      ui.displayError("Usage: /budget [tokens] (0 uses the one of each model)");
+      return;
+    }
+    if (value) chatManager.saveConfig("max_tokens", Number(value) || null);
+    ui.displayInfo(
+      `Output budget: ${describeBudget(chatManager)}, to think and answer. It does not make the model think less, as /think does: if it runs out while thinking, there is no answer.`,
+    );
+    warnAboutRoom(chatManager, ui);
   }
 
   /**

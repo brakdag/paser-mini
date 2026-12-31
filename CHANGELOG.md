@@ -51,6 +51,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 - `--continue`, or `-c`, goes on with the last conversation of the project, and `/continue` with one of the last ten. The model receives all of it again, with the results of its tools, also if the process died in the middle of a task. Conversations are saved in `~/.paser-mini/conversations/`, and only your user can read them. If one of your shortcuts is called `/continue`, give it another name.
 - `/think [minimal|low|medium|high]` shows or sets how much the model thinks in Gemini, OpenRouter, Z.AI, GPT-OSS on Groq and NVIDIA Nemotron 3.5 Super. In Gemini the output limit follows the level automatically.
 
+- `/budget <n>` sets how many tokens the model has to think and answer, `/budget 0` goes back to the limit of each model, and `/config` shows it. `/budget` and `/trunc` say how much is left for the conversation when the answer takes more than a half.
 - `/config` shows the level of `/think`.
 - The model is asked to say in one sentence what it found and what it does next, before it uses its tools. `session.log` keeps it as `* thought:`, which helps to recover the context. The terminal no longer shows what the model says around its calls, except while it arrives.
 - `/usage` shows the tokens of the last turn and of the session, as the provider counts them: input, cache, output and thinking.

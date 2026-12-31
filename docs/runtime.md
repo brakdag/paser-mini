@@ -190,7 +190,7 @@ explicitly after 1,000 pages rather than silently dropping further results.
 Whatever you submit interrupts the turn at once. With any provider, the pending request is
 cancelled, including rate-limit and retry waits; the provider may still count what it had
 generated. The tool in progress [is stopped](#stopping-commands-and-tools) and no other starts.
-Only `/help`, `/config`, `/usage`, `/tools`, `/sp`, `/clear`, `/think` and `/rpm` run without interrupting.
+Only `/help`, `/config`, `/usage`, `/tools`, `/sp`, `/clear`, `/think`, `/budget` and `/rpm` run without interrupting.
 
 The interrupted message stays in the history, so the next one can complete or correct it. To
 withdraw it, use `/rewrite`. See [what happens with tool results](#unlimited-turns-and-interruption).

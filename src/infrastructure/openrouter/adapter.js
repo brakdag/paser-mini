@@ -78,8 +78,13 @@ export default class OpenRouterAdapter extends OpenAICompatibleAdapter {
       messages: payloadMessages,
       temperature: this.temperature,
       reasoning: { effort: thinkingLevel(this.configManager) },
-      max_tokens: this.configManager.get("max_tokens", null) === null ? OUTPUT_LIMIT : this.getMaxOutputTokens(),
+      max_tokens: this.getOutputBudget(),
     };
+  }
+
+  /** @returns {number} Output limit that is requested. */
+  getOutputBudget() {
+    return this._outputLimit(OUTPUT_LIMIT);
   }
 
   /**

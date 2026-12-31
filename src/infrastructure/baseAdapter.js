@@ -252,7 +252,20 @@ export default class BaseAdapter {
    * @returns {number} The number of tokens to reserve for the response.
    */
   getMaxOutputTokens() {
-    return contextSettings(0, this.configManager.get("max_tokens", 4096), this.getCharsPerToken()).output;
+    return this._outputLimit(4096);
+  }
+
+  /**
+   * @param {number} usual - Limit of the provider or of the model.
+   * @returns {number} Tokens to think and answer: the ones of `/budget`, or the usual ones.
+   */
+  _outputLimit(usual) {
+    return contextSettings(0, this.configManager.get("max_tokens", null) ?? usual, this.getCharsPerToken()).output;
+  }
+
+  /** @returns {number} Output limit that is requested. Some providers reserve less than that in the context. */
+  getOutputBudget() {
+    return this.getMaxOutputTokens();
   }
 
   /** @type {string|null} */

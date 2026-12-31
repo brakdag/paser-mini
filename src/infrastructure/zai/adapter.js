@@ -1,6 +1,5 @@
 import DEFAULT_MODELS, { BUNDLED_MODELS } from "../providerDefaults.js";
 import OpenAICompatibleAdapter from "../openAICompatibleAdapter.js";
-import { contextSettings } from "../contextBudget.js";
 import { environmentVariable } from "../../shared/environment.js";
 import { thinkingLevel } from "../../shared/thinkingLevels.js";
 
@@ -78,7 +77,7 @@ export default class ZaiAdapter extends OpenAICompatibleAdapter {
    * @returns {number} Configured output limit, or the default for Z.AI.
    */
   getMaxOutputTokens() {
-    return contextSettings(0, this.configManager.get("max_tokens", MAX_TOKENS), this.getCharsPerToken()).output;
+    return this._outputLimit(MAX_TOKENS);
   }
 
   /**

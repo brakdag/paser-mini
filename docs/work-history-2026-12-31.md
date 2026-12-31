@@ -18,3 +18,14 @@
 - **`/config`** muestra el nivel de `/think`, y si es el que viene por omisión.
 - **Pruebas:** en una terminal real con un modelo simulado, el texto está en `session.log` y no en la pantalla.
 - **Sin cubrir:** no se probó con un modelo real; alguno puede no hacer caso. Si un modelo explica algo importante junto a una llamada, solo queda en el log. Con Z.AI, sin un nivel elegido, `/config` dice `medium (default)`, pero se envía `low`.
+
+**D88 · Elegir con `/budget` cuánto lugar tiene el modelo para pensar y responder.** Terminada. La pidió la persona, que prefiere regular a mano `/trunc`, `/think` y `/rpm` en vez de un ajuste automático.
+
+- **El problema:** Nemotron 3.5 Super reserva 32768 tokens para la salida, y `/trunc` los incluye. En una simulación con `/trunc 25000`, el modelo recibía 3 de 19 mensajes y el último resultado cortado a 128 caracteres, sin que se supiera por qué.
+- **`/budget <n>`** guarda `max_tokens`, que ya existía pero solo se cambiaba a mano en el archivo. `/budget 0` vuelve al límite de cada modelo. No interrumpe al agente ni agrega pedidos.
+- **Muestra lo que se envía,** no lo que se reserva: en Gemini y OpenRouter son distintos.
+- **El aviso:** `/budget` y `/trunc` dicen cuánto queda para la conversación si la salida ocupa más de la mitad. No cambian nada por su cuenta.
+- **No es un tope solo para el pensamiento:** la documentación de NVIDIA dice que en la variante VL de este modelo ese tope deja la respuesta vacía.
+- **Medición de la persona en build.nvidia.com:** sin 429 con `/trunc 25000` a unas 7 RPM, sin la reserva grande, y con `/trunc 60000` a 3 RPM. Los dos dan unos 180.000 tokens por minuto, contando la reserva. NVIDIA no lo documenta.
+- **Pruebas:** todos los proveedores reales, con transporte simulado, envían el valor elegido y vuelven al suyo con 0.
+- **Sin cubrir:** no se probó con un modelo real. Los reintentos por un 429 siguen sin respetar `/rpm`.

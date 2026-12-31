@@ -256,7 +256,7 @@ test("a model that almost has enough room only gives shorter answers", async () 
 /** @type {Array<[number, RegExp]>} */
 const advices = [
   [6000, /Lower \/think if the model uses it, or choose a model with more room with \/models\.$/],
-  [30_000, /Lower \/think if the model uses it, or raise max_tokens in \.paser-mini\/config\/config\.json\.$/],
+  [30_000, /Lower \/think if the model uses it, or raise it with \/budget\.$/],
 ];
 advices.forEach(([limit, advice]) => {
   test(`the advice about an answer that is cut depends on who limits it, with ${limit} tokens`, async () => {

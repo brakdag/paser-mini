@@ -74,7 +74,7 @@ STREAMING.forEach((providerId) => {
     assert.equal(adapter.getHistory().at(-1).content, "Half an answer");
     assert.equal(errors.length, 1);
     assert.match(errors[0], /reached the output limit of \d+ tokens and the response is cut/);
-    assert.match(errors[0], /max_tokens in \.paser-mini\/config\/config\.json/);
+    assert.match(errors[0], /raise it with \/budget\.$/);
   });
 });
 

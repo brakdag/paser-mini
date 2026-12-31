@@ -243,7 +243,7 @@ what is left out and about that minimum appear once per active turn and budget
 setting, including retries. A local budget never raises `CONTEXT_BUDGET` or stops
 the agent loop. Provider limits and transport errors still apply, and a failed
 request leaves the conversation as it was. Already completed tool effects
-persist. `max_tokens` must be a positive integer; any nonnegative integer local
+persist. `max_tokens`, set with `/budget <n>`, must be a positive integer or `null`; any nonnegative integer local
 budget is accepted, including values below the output reserve.
 
 ### When the conversation does not fit in the model
@@ -263,6 +263,17 @@ session, starts without it. A lower limit of `/trunc` still applies.
 - A rejection is recognized by the status 413, or by the words or the code of the error with 400 and 422. The ways of
   each provider are in `src/infrastructure/contextOverflow.js`. Some servers, such as Ollama, do not reject anything:
   they silently ignore the beginning, so set their context to a size that is enough.
+
+### Room to think and answer
+
+`/budget <n>` sets how many tokens the model has to think and answer, together, from the next request on. It is saved as
+`max_tokens` and applies to every provider. `/budget 0` goes back to the limit of each model, and `/budget` alone or
+`/config` shows the current one.
+
+- `/think` chooses how much the model wants to think. A lower budget does not make it think less: if it runs out
+  while thinking, there is no answer.
+- `/trunc` includes the budget, so what one takes is not left for the conversation. With `/trunc 60000` and
+  `/budget 15000`, about 44,500 tokens are left. A notice says how much is left when the budget takes more than a half.
 
 Gemini counts thinking tokens against its output limit, so the limit follows
 `thinking_level`, set with `/think <level>`: 17408 tokens for `minimal`, 20480 for

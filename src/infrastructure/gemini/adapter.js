@@ -13,7 +13,7 @@ import RetryHandler from "../../utils/retryHandler.js";
 import quotaDetails from "./quota.js";
 import recoverRejectedCalls from "./rejectedCalls.js";
 import readGeminiStream from "./stream.js";
-import thinkingSettings from "./thinking.js";
+import outputLimitOf from "./thinking.js";
 import {
   ModelSafetyError,
   ModelEmptyResponseError,
@@ -144,10 +144,8 @@ class GeminiAdapter extends BaseAdapter {
         temperature: this.temperature,
         top_p: 0.95,
         top_k: 64,
-        ...thinkingSettings(
-          thinkingLevel(this.configManager),
-          this.configManager.get("max_tokens", null) === null ? null : this.getMaxOutputTokens(),
-        ),
+        thinkingConfig: { thinkingLevel: thinkingLevel(this.configManager) },
+        maxOutputTokens: this.getOutputBudget(),
       },
     };
 
@@ -158,6 +156,11 @@ class GeminiAdapter extends BaseAdapter {
     }
 
     return payload;
+  }
+
+  /** @returns {number} Output limit that is requested, which follows the thinking level. */
+  getOutputBudget() {
+    return this._outputLimit(outputLimitOf(thinkingLevel(this.configManager)));
   }
 
   /**
@@ -309,7 +312,7 @@ class GeminiAdapter extends BaseAdapter {
    */
   _reportCut({ thoughtsTokenCount = 0 } = {}) {
     this.ui?.displayError?.(
-      `Gemini cut the response at the output limit (${thoughtsTokenCount} tokens used for thinking). Lower /think or raise max_tokens if it is configured.`,
+      `Gemini cut the response at the output limit (${thoughtsTokenCount} tokens used for thinking). Lower /think, or raise the limit with /budget.`,
     );
   }
 

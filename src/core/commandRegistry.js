@@ -188,6 +188,13 @@ export const COMMANDS = [
     run: ({ cm, ui, payload }) => SystemCommands.handleThink(cm, ui, payload),
   },
   {
+    names: ["/budget"],
+    args: "optional",
+    immediate: true,
+    help: [["/budget [n]", "Tokens to think and answer (0 uses the one of each model)"]],
+    run: ({ cm, ui, payload }) => SystemCommands.handleBudget(cm, ui, payload),
+  },
+  {
     names: ["/clear"],
     args: "none",
     immediate: true,

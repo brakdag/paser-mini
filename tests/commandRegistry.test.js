@@ -142,6 +142,8 @@ const DISPATCH = [
   ["/join #work", InterfaceCommands, "handleJoin", "#work"],
   ["/trunc 500", SystemCommands, "handleTrunc", "500"],
   ["/rpm 30", SystemCommands, "handleRpm", "30"],
+  ["/budget", SystemCommands, "handleBudget", ""],
+  ["/budget 5000", SystemCommands, "handleBudget", "5000"],
   ["/think", SystemCommands, "handleThink", ""],
   ["/think low", SystemCommands, "handleThink", "low"],
   ["/paim hola", AICommands, "handlePaim", "hola"],
@@ -226,6 +228,7 @@ test("config: /config shows the current configuration panel", async (t) => {
         ["Model", "fixture-model"],
         ["Temperature", "0.5"],
         ["Thinking Level", "medium (default)"],
+        ["Output Budget", "N/A"],
         ["Rendering Mode", "IRC"],
         ["Truncation Limit", "Disabled (provider limits still apply)"],
         ["RPM Limit", "N/A"],
@@ -277,6 +280,7 @@ test("help: /help shows the exact rows of the help panel", async (t) => {
         ["/mchk", "Check configured models"],
         ["/rpm <n>", "Set RPM (Requests Per Minute) limit"],
         ["/think [level]", "Model thinking: minimal, low, medium or high"],
+        ["/budget [n]", "Tokens to think and answer (0 uses the one of each model)"],
         ["/clear", "Clear terminal"],
         ["/tools", "List all available tools (Native + MCP)"],
         ["/mcp", "List configured MCP servers"],
@@ -365,7 +369,7 @@ test("help: /help shows the exact rows of the help panel", async (t) => {
 test("interrupts: every input stops the turn and only a model change goes first", async (t) => {
   const h = session(t);
   // These only show or save something, so they do not have to interrupt the agent.
-  const immediate = ["  /CONFIG ", "/usage", "/help", "/sp", "/tools", "/clear", "/think low", "/rpm 30"];
+  const immediate = ["  /CONFIG ", "/usage", "/help", "/sp", "/tools", "/clear", "/think low", "/budget 9", "/rpm 30"];
   const others = ["/config x", "/models", "/reset", "/execute on", "! ls", "hola", "[Pasted #1: 2 lines]"];
   assert.deepEqual(
     immediate.filter((input) => !h.handler.isNonBlocking(input)),
@@ -475,6 +479,7 @@ test("shortcuts: every built-in name and invalid entry is rejected", async (t) =
     "c",
     "mchk",
     "rpm",
+    "budget",
     "clear",
     "tools",
     "mcp",
