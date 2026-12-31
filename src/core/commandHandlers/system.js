@@ -37,7 +37,7 @@ function accessNotice(access) {
   return `SYSTEM UPDATE: /execute is enabled. ${tools} available and run with user permissions.${asking}`;
 }
 
-const THINKING_SCOPE = "Gemini, OpenRouter, Z.AI, GPT-OSS on Groq and NVIDIA Nemotron 3.5 Super use it.";
+const THINKING_SCOPE = "Gemini, OpenRouter, Z.AI, GPT-OSS on Groq and Nemotron 3.5 Super and 3 Ultra on NVIDIA use it.";
 
 /**
  * Handles system-level commands such as clearing the terminal,

@@ -28,10 +28,7 @@ export default class NvidiaAdapter extends OpenAICompatibleAdapter {
    */
   getPayloadExtras() {
     const { extras, efforts } = modelProfile(this.currentModel);
-    return {
-      ...structuredClone(extras),
-      ...(efforts ? { reasoning_effort: efforts.get(thinkingLevel(this.configManager)) } : {}),
-    };
+    return structuredClone({ ...extras, ...efforts?.[thinkingLevel(this.configManager)] });
   }
 
   /**
