@@ -171,7 +171,9 @@ test("a start only loads what every session uses, and keeps the compiled modules
   `,
   );
   const args = ["--import", preload, mainUrl.pathname];
-  const result = spawnSync(process.execPath, args, { ...options, cwd: project, input: "/exit\n" });
+  // Since 26.15.1, Node does not keep the compiled modules while it measures the coverage.
+  const env = { ...options.env, NODE_V8_COVERAGE: undefined };
+  const result = spawnSync(process.execPath, args, { ...options, env, cwd: project, input: "/exit\n" });
   assert.ifError(result.error);
   assert.equal(result.status, 0, result.stderr);
   const urls = await fs.readFile(loaded, "utf8");
