@@ -44,6 +44,7 @@ Earlier work is recorded in `docs/work-history-*.md`.
 
 ### Added
 
+- The model can wait with `sleep(ms)`, from 1 to 60 seconds, for example while a page of the browser loads a video. It does not need `/execute`, and `Ctrl+C` or a message ends the wait.
 - `/pause` stops the agent until you write again, for example to do something yourself in the browser that it is using. `/resume` asks it to go on, looking at the current state first.
 - Gemini shows the response while it arrives, like the other providers. It used to appear at the end, all at once.
 - `/execute ask` shows each command of the agent before it runs, and waits for you. `y` allows it, `a` allows all of them until you exit, and Enter refuses it. If you write something else, the model receives it as the reason. Until now it was all or nothing.

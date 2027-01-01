@@ -4,7 +4,7 @@ const MAX_DETAIL_LENGTH = 50;
 
 const PATH_KEYS = ["path", "filepath", "file_path", "filePath"];
 const TRUNCATED_KEYS = ["command", "message", "user_message"];
-const PASSTHROUGH_KEYS = ["url", "query", "pattern", "scene", "title", "ids", "action", "newNickname", "filter"];
+const PASSTHROUGH_KEYS = ["url", "query", "pattern", "scene", "title", "ids", "action", "newNickname", "filter", "ms"];
 
 /** @type {Record<string, string>} */
 const TOOL_DEFAULTS = {

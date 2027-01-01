@@ -7,7 +7,7 @@ import { mcpSignature, toolSignature } from "../src/infrastructure/toolSignature
 import { PROTECTED_NAMES } from "../src/utils/pathValidator.js";
 
 const NAMES = Object.keys(TOOL_DEFINITIONS);
-const SAMPLES = { issue_number: 1, lines: 5, action: "detect", crop: [0, 0, 1, 1] };
+const SAMPLES = { issue_number: 1, lines: 5, ms: 1000, action: "detect", crop: [0, 0, 1, 1] };
 
 /**
  * @param {string} name - Tool name.

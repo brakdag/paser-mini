@@ -117,6 +117,8 @@ const SCHEMAS = {
     })
     .strict(),
   search: z.object({ query: z.string().min(1, "Search query cannot be empty") }),
+  // Less than a second is usually a number of seconds by mistake.
+  sleep: z.object({ ms: z.number().int().min(1000).max(60000) }).strict(),
   structure: z.object({ filePath: z.string().min(1), nodePath: ROOT_NODE }).strict(),
   token: z.object({}).strict(),
   tree: z.object({}).strict(),

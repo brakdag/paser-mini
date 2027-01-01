@@ -27,6 +27,7 @@ const values = {
   crop: [0, 0, 1, 1],
   limit: 10,
   lines: 5,
+  ms: 1000,
   from: 2,
   to: 4,
   headers: "{}",

@@ -103,12 +103,12 @@ const TOOL_DEFINITIONS = {
   copy: define("", "fileTools", "copy", SCHEMAS.copy),
   rename: define("Rename or move", "fileTools", "rename", SCHEMAS.rename),
   mkdir: define("", "fileTools", "mkdir", SCHEMAS.mkdir),
-  remove: define("Delete a file or a whole folder", "fileTools", "remove", SCHEMAS.remove),
+  remove: define("Delete a file or folder", "fileTools", "remove", SCHEMAS.remove),
 
   // Git
-  tree: define("List the files that Git tracks", "gitTools", "getTrackedFiles", SCHEMAS.tree),
-  diff: define("Show the changes that are not staged", "gitTools", "gitDiffAll", SCHEMAS.diff),
-  restore: define("Discard the changes that are not staged", "gitTools", "restoreFile", SCHEMAS.restore, {
+  tree: define("List the files in Git", "gitTools", "getTrackedFiles", SCHEMAS.tree),
+  diff: define("Show the unstaged changes", "gitTools", "gitDiffAll", SCHEMAS.diff),
+  restore: define("Discard the unstaged changes", "gitTools", "restoreFile", SCHEMAS.restore, {
     aliases: { filepath: "path" },
   }),
   patch: define("Apply a git diff", "gitTools", "applyPatch", SCHEMAS.patch),
@@ -125,7 +125,7 @@ const TOOL_DEFINITIONS = {
   ),
   eslint: define("", "systemTools", "lintCode", SCHEMAS.eslint, { requiresBash: true }),
   analysis: define(
-    "Check types with TypeScript: a JS/TS file, or a folder with tsconfig.json or jsconfig.json",
+    "Check the types of a JS/TS file, or a folder with tsconfig.json or jsconfig.json",
     "systemTools",
     "analyzeCode",
     SCHEMAS.analysis,
@@ -164,10 +164,11 @@ const TOOL_DEFINITIONS = {
     "fetchRaw",
     SCHEMAS.fetch,
   ),
+  sleep: define("Wait 1000 to 60000, such as for a video to load", "utilTools", "sleep", SCHEMAS.sleep),
 
   // GitHub
   issues: define(
-    "List the open GitHub issues. repo: owner/name, by default the one of this project",
+    "List the open GitHub issues. repo: owner/name, by default this project",
     "githubTools",
     "summarizeIssues",
     SCHEMAS.issues,

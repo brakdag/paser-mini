@@ -30,6 +30,7 @@ Son funciones nuevas o que por ahora no se usan. Falta elegir cuáles valen la p
 
 Los trabajos completados y sus verificaciones se conservan en:
 
+- [D89, esperar con `sleep` — 2027-01-01](docs/work-history-2027-01-01.md).
 - [D88, `/budget` — 2026-12-31](docs/work-history-2026-12-31.md).
 - [D87, lo que el modelo dice entre sus pasos queda en `session.log` — 2026-12-31](docs/work-history-2026-12-31.md).
 - [D86, `/pause` y `/resume` — 2026-12-31](docs/work-history-2026-12-31.md).

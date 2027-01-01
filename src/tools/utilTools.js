@@ -1,6 +1,8 @@
 import fs from "fs/promises";
 import path from "path";
 import os from "os";
+import timers from "node:timers/promises";
+import { currentSignal } from "../shared/cancellation.js";
 import ConfigManager from "../shared/configManager.js";
 import PathValidator from "../utils/pathValidator.js";
 import runCommand from "../utils/runCommand.js";
@@ -12,7 +14,7 @@ const IMAGE_RESIZE_DIMENSION = "512x512";
 const IMAGE_QUALITY = "75";
 
 /**
- * Tools for the identity of the agent and for images.
+ * Tools for the identity of the agent, for images and for waiting.
  */
 export default class UtilTools {
   /** @type {ModelIdentity|null} */
@@ -63,6 +65,16 @@ export default class UtilTools {
     } catch (e) {
       throw new Error(`Failed to update nickname: ${e.message}`);
     }
+  }
+
+  /**
+   * Waits without using the processor. An interruption of the turn ends it at once.
+   * @param {number} ms - Milliseconds.
+   * @returns {Promise<string>} How long it waited.
+   */
+  async sleep(ms) {
+    await timers.setTimeout(ms, undefined, { signal: currentSignal() });
+    return `Waited ${ms / 1000} s`;
   }
 
   /**

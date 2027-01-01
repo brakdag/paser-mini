@@ -335,6 +335,7 @@ projections and explicit unsupported-content responses.
 | `fetch`, `url`, `search` | Make network requests and may start renderers; results use the documented limits and cache policies. `url` converts up to 1 MB of a page, without counting scripts, styles and drawings, because `elinks` needs up to 250 times that memory |
 | GitHub create/edit/close/post | Publish changes to the selected remote repository |
 | `notify` | Plays a sound, and waits until it ends |
+| `sleep` | Waits from 1 to 60 seconds, for example between two calls of a browser connected by MCP. It does not need `/execute`, and interrupting the turn ends it |
 | `push` | Appends to memory and may update ranks of referenced entries |
 | `/continue [n]` | Replaces the conversation with a saved one; the current one stays saved |
 | `/s [file]` | Saves the last request payload, including conversation content, to JSON; defaults to `last_request.json` |
